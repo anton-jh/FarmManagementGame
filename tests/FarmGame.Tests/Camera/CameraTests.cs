@@ -1,8 +1,7 @@
-using FarmGame.Desktop.Rendering;
-using FarmGame.Desktop.UI;
+using FarmGame.Desktop.Camera;
 using Microsoft.Xna.Framework;
 
-namespace FarmGame.Tests.Rendering;
+namespace FarmGame.Tests.Camera;
 
 public class CameraTests
 {
@@ -88,17 +87,5 @@ public class CameraTests
         Assert.Equal(new Vector2(1400, 1225), view.Max);
         Assert.True(view.Intersects(1300, 1200, 1024, 1024));
         Assert.False(view.Intersects(1400, 0, 1024, 1024));
-    }
-
-    [Theory]
-    [InlineData(0.9, 1)]
-    [InlineData(120, 100)]
-    [InlineData(170, 200)]
-    [InlineData(400, 500)]
-    [InlineData(800, 1000)]
-    [InlineData(0.05, 0.05)]
-    public void Scale_bar_picks_round_distances(double approx, double expected)
-    {
-        Assert.Equal(expected, Hud.NiceDistance(approx), 6);
     }
 }

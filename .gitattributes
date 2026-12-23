@@ -1,0 +1,6 @@
+# Text is stored with LF and checked out in the platform's native style: CRLF on Windows, LF elsewhere.
+* text=auto
+
+*.png binary
+*.ico binary
+*.bmp binary

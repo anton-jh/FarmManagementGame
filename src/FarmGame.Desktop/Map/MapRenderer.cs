@@ -1,8 +1,9 @@
 using FarmGame.Core.World;
+using FarmGame.Desktop.Camera;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
-namespace FarmGame.Desktop.Rendering;
+namespace FarmGame.Desktop.Map;
 
 /// <summary>
 /// Draws the map imagery. The image is cut into fixed-size GPU tiles so maps larger than the
@@ -11,26 +12,24 @@ namespace FarmGame.Desktop.Rendering;
 /// </summary>
 public sealed class MapRenderer : IDisposable
 {
-    /// <summary>1024 keeps every tile within the Reach profile's 2048 limit with margin.</summary>
-    public const int TileSize = 1024;
+    /// <summary>Edge length of the GPU textures the image is cut into.</summary>
+    public const int TileSizePx = 1024;
 
     private readonly Tile[] _tiles;
 
-    public int TileCount => _tiles.Length;
-
     public MapRenderer(GraphicsDevice device, RasterImage imagery)
     {
-        var tilesX = (imagery.Width + TileSize - 1) / TileSize;
-        var tilesY = (imagery.Height + TileSize - 1) / TileSize;
+        var tilesX = (imagery.Width + TileSizePx - 1) / TileSizePx;
+        var tilesY = (imagery.Height + TileSizePx - 1) / TileSizePx;
         _tiles = new Tile[tilesX * tilesY];
 
         for (var ty = 0; ty < tilesY; ty++)
         for (var tx = 0; tx < tilesX; tx++)
         {
-            var x = tx * TileSize;
-            var y = ty * TileSize;
-            var w = Math.Min(TileSize, imagery.Width - x);
-            var h = Math.Min(TileSize, imagery.Height - y);
+            var x = tx * TileSizePx;
+            var y = ty * TileSizePx;
+            var w = Math.Min(TileSizePx, imagery.Width - x);
+            var h = Math.Min(TileSizePx, imagery.Height - y);
             _tiles[ty * tilesX + tx] = new Tile(new Rectangle(x, y, w, h), CreateTexture(device, imagery, x, y, w, h));
         }
     }

@@ -47,13 +47,17 @@ A map is a folder holding a `map.json` and an image:
 }
 ```
 
-- `image` is relative to `map.json`. PNG, JPEG, BMP and TGA all load.
-- Any image size works. The renderer cuts the image into 1024×1024 GPU tiles and draws only the tiles in view.
+- `image` is relative to `map.json`. It is decoded with StbImageSharp; only PNG has been tested.
+- Images up to 268,435,456 pixels (16384 × 16384) load. Larger ones are refused at load with a message.
+- The renderer cuts the image into 1024×1024 GPU tiles and draws only the tiles in view, so the map can be larger
+  than the GPU's texture size limit.
 - `metresPerPixel` is the ground size of one map pixel. All spatial simulation state is per pixel, and the
   real pixel size is still open (docs/06, question 2).
 
 Everything under `maps/` is copied next to the executable when the game is built. The game loads
 `maps/placeholder/map.json` unless you pass `--map`.
+
+If a map can't be loaded, the game shows why and writes full details to `farmgame.log` next to the executable.
 
 ### The placeholder map
 
@@ -71,7 +75,7 @@ dotnet run --project tools/FarmGame.MapGen -c Release -- --size 4096 --seed 2026
 | Project | Role |
 |---|---|
 | `src/FarmGame.Core` | World and simulation. Doesn't reference MonoGame, so it runs headless (docs/01). |
-| `src/FarmGame.Desktop` | The MonoGame app: rendering (camera, map tiles), input and HUD |
+| `src/FarmGame.Desktop` | The MonoGame app, grouped by feature: `Map`, `Camera`, `Hud`, `Input`, `Errors`, `Ui` (shared style) |
 | `tests/FarmGame.Tests` | xUnit tests for Core and for the camera maths |
 | `tools/FarmGame.MapGen` | Generates the placeholder map |
 

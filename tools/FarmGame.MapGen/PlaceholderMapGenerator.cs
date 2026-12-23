@@ -235,7 +235,7 @@ internal sealed class PlaceholderMapGenerator(int size, int seed)
                 break;
         }
 
-        // Tramlines in combinable crops: a pair of wheel tracks every 24 m.
+        // Tramlines in combinable crops: a pair of wheel tracks every 24 px.
         if (field.Kind is Kind.Wheat or Kind.Barley or Kind.YoungCereal or Kind.Rapeseed && edge >= headland)
         {
             var m = Mod(across, 24f);

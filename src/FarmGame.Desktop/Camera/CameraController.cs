@@ -1,8 +1,8 @@
-using FarmGame.Desktop.Rendering;
+using FarmGame.Desktop.Input;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 
-namespace FarmGame.Desktop.Input;
+namespace FarmGame.Desktop.Camera;
 
 /// <summary>
 /// Map navigation:
@@ -11,15 +11,13 @@ namespace FarmGame.Desktop.Input;
 /// </summary>
 public sealed class CameraController(Camera2D camera)
 {
-    /// <summary>Keyboard pan speed in screen pixels per second, so it feels the same at any zoom.</summary>
-    public float PanSpeed { get; set; } = 900f;
+    // Pan speed is in screen pixels so it feels the same at any zoom.
+    private const float PanSpeedScreenPxPerSecond = 900f;
+    private const float FastPanMultiplier = 3f;
+    private const float WheelZoomFactorPerNotch = 1.2f;
+    private const float KeyZoomFactorPerSecond = 3f;
 
-    public float WheelZoomStep { get; set; } = 1.2f;
-
-    /// <summary>Keyboard zoom rate: multiplier per second while held.</summary>
-    public float KeyZoomRate { get; set; } = 3f;
-
-    public void Update(InputState input, float deltaSeconds, bool mouseInWindow)
+    public void Update(InputState input, float deltaSeconds, bool mouseActive)
     {
         // Keyboard pan.
         var direction = Vector2.Zero;
@@ -29,20 +27,20 @@ public sealed class CameraController(Camera2D camera)
         if (input.IsDown(Keys.S) || input.IsDown(Keys.Down)) direction.Y += 1;
         if (direction != Vector2.Zero)
         {
-            var fast = input.IsDown(Keys.LeftShift) || input.IsDown(Keys.RightShift) ? 3f : 1f;
-            camera.PanScreen(Vector2.Normalize(direction) * PanSpeed * fast * deltaSeconds);
+            var fast = input.IsDown(Keys.LeftShift) || input.IsDown(Keys.RightShift) ? FastPanMultiplier : 1f;
+            camera.PanScreen(Vector2.Normalize(direction) * PanSpeedScreenPxPerSecond * fast * deltaSeconds);
         }
 
         // Keyboard zoom around the screen centre.
-        var centre = new Vector2(camera.ViewportSize.X, camera.ViewportSize.Y) / 2f;
+        var centre = new Vector2(camera.ViewportSizePx.X, camera.ViewportSizePx.Y) / 2f;
         if (input.IsDown(Keys.E) || input.IsDown(Keys.PageUp) || input.IsDown(Keys.OemPlus) || input.IsDown(Keys.Add))
-            camera.ZoomAt(centre, MathF.Pow(KeyZoomRate, deltaSeconds));
+            camera.ZoomAt(centre, MathF.Pow(KeyZoomFactorPerSecond, deltaSeconds));
         if (input.IsDown(Keys.Q) || input.IsDown(Keys.PageDown) || input.IsDown(Keys.OemMinus) || input.IsDown(Keys.Subtract))
-            camera.ZoomAt(centre, MathF.Pow(KeyZoomRate, -deltaSeconds));
+            camera.ZoomAt(centre, MathF.Pow(KeyZoomFactorPerSecond, -deltaSeconds));
 
         if (input.WasPressed(Keys.Home)) camera.FitToWorld();
 
-        if (!mouseInWindow) return;
+        if (!mouseActive) return;
 
         // Drag to pan: the world point under the cursor stays under the cursor.
         var dragging = input.Mouse.RightButton == ButtonState.Pressed || input.Mouse.MiddleButton == ButtonState.Pressed;
@@ -52,6 +50,6 @@ public sealed class CameraController(Camera2D camera)
 
         // Wheel zoom at the cursor.
         if (input.WheelNotches != 0)
-            camera.ZoomAt(input.MousePosition, MathF.Pow(WheelZoomStep, input.WheelNotches));
+            camera.ZoomAt(input.MousePosition, MathF.Pow(WheelZoomFactorPerNotch, input.WheelNotches));
     }
 }

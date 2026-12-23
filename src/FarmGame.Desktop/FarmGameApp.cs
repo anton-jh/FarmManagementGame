@@ -1,8 +1,8 @@
-using System.Diagnostics;
 using FarmGame.Core.World;
+using FarmGame.Desktop.Errors;
 using FarmGame.Desktop.Input;
-using FarmGame.Desktop.Rendering;
-using FarmGame.Desktop.UI;
+using FarmGame.Desktop.Map;
+using FarmGame.Desktop.Ui;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -15,21 +15,15 @@ namespace FarmGame.Desktop;
 /// </summary>
 public sealed class FarmGameApp : Game
 {
+    private const string WindowTitle = "Farm Management Game";
+
     private readonly GraphicsDeviceManager _graphics;
     private readonly string _mapPath;
     private readonly InputState _input = new();
 
     private SpriteBatch _spriteBatch = null!;
-    private Texture2D _pixel = null!;
-    private WorldMap _world = null!;
-    private MapRenderer _mapRenderer = null!;
-    private Camera2D _camera = null!;
-    private CameraController _cameraController = null!;
-    private Hud _hud = null!;
-
-    private readonly Stopwatch _fpsClock = Stopwatch.StartNew();
-    private int _framesSinceSample;
-    private double _fps;
+    private UiStyle _ui = null!;
+    private IScreen _screen = null!;
 
     public FarmGameApp(string mapPath)
     {
@@ -44,32 +38,36 @@ public sealed class FarmGameApp : Game
         Content.RootDirectory = "Content";
         IsMouseVisible = true;
         Window.AllowUserResizing = true;
-        Window.Title = "Farm Management Game";
+        Window.Title = WindowTitle;
     }
 
     protected override void LoadContent()
     {
         _spriteBatch = new SpriteBatch(GraphicsDevice);
-        _pixel = new Texture2D(GraphicsDevice, 1, 1);
-        _pixel.SetData([Color.White]);
+        _ui = new UiStyle(GraphicsDevice, Content.Load<SpriteFont>("Fonts/Hud"));
+        _screen = CreateMapScreen();
+        Window.ClientSizeChanged += (_, _) => _screen.SetViewport(ViewportSizePx);
+    }
 
-        var loaded = MapLoader.Load(_mapPath);
-        _world = loaded.World;
-        _mapRenderer = new MapRenderer(GraphicsDevice, loaded.Imagery);
-        // The imagery now lives on the GPU; `loaded` goes out of scope so the CPU copy can be collected.
-
-        _camera = new Camera2D(new Vector2(_world.Width, _world.Height), ViewportSize);
-        _cameraController = new CameraController(_camera);
-        _hud = new Hud(Content.Load<SpriteFont>("Fonts/Hud"), _pixel);
-
-        Window.Title = $"Farm Management Game — {_world.Name}";
-        Window.ClientSizeChanged += (_, _) => _camera.SetViewport(ViewportSize);
+    private IScreen CreateMapScreen()
+    {
+        try
+        {
+            var map = MapLoader.Load(_mapPath);
+            Window.Title = $"{WindowTitle} — {map.World.Name}";
+            return new MapScreen(GraphicsDevice, map, _ui, ViewportSizePx);
+        }
+        catch (MapLoadException ex)
+        {
+            ErrorLog.Write("Map load failed", ex);
+            return new ErrorScreen(_ui, ViewportSizePx, "Couldn't load the map.", $"{ex.FilePath}{Environment.NewLine}{ex.Reason}");
+        }
     }
 
     protected override void UnloadContent()
     {
-        _mapRenderer.Dispose();
-        _pixel.Dispose();
+        _screen.Dispose();
+        _ui.Dispose();
         _spriteBatch.Dispose();
     }
 
@@ -79,36 +77,21 @@ public sealed class FarmGameApp : Game
 
         if (_input.WasPressed(Keys.Escape)) Exit();
         if (_input.WasPressed(Keys.F11)) _graphics.ToggleFullScreen();
-        if (_input.WasPressed(Keys.F1)) _hud.ShowControls = !_hud.ShowControls;
 
-        _cameraController.Update(_input, (float)gameTime.ElapsedGameTime.TotalSeconds, IsActive && MouseInWindow);
+        _screen.Update(_input, (float)gameTime.ElapsedGameTime.TotalSeconds, IsActive && MouseInWindow);
 
         base.Update(gameTime);
     }
 
     protected override void Draw(GameTime gameTime)
     {
-        GraphicsDevice.Clear(new Color(24, 26, 28));
-
-        _mapRenderer.Draw(_spriteBatch, _camera);
-        _hud.Draw(_spriteBatch, _camera, _world, MouseInWindow ? _input.MousePosition : null, _fps);
-
-        SampleFps();
+        GraphicsDevice.Clear(UiStyle.BackgroundColour);
+        _screen.Draw(_spriteBatch);
         base.Draw(gameTime);
     }
 
-    private Point ViewportSize => new(GraphicsDevice.Viewport.Width, GraphicsDevice.Viewport.Height);
+    private Point ViewportSizePx => new(GraphicsDevice.Viewport.Width, GraphicsDevice.Viewport.Height);
 
     private bool MouseInWindow =>
-        _input.Mouse.X >= 0 && _input.Mouse.Y >= 0 && _input.Mouse.X < ViewportSize.X && _input.Mouse.Y < ViewportSize.Y;
-
-    private void SampleFps()
-    {
-        _framesSinceSample++;
-        var elapsed = _fpsClock.Elapsed.TotalSeconds;
-        if (elapsed < 0.5) return;
-        _fps = _framesSinceSample / elapsed;
-        _framesSinceSample = 0;
-        _fpsClock.Restart();
-    }
+        _input.Mouse.X >= 0 && _input.Mouse.Y >= 0 && _input.Mouse.X < ViewportSizePx.X && _input.Mouse.Y < ViewportSizePx.Y;
 }
