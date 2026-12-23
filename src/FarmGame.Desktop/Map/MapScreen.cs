@@ -2,16 +2,17 @@ using FarmGame.Core.World;
 using FarmGame.Desktop.Camera;
 using FarmGame.Desktop.Hud;
 using FarmGame.Desktop.Input;
-using FarmGame.Desktop.Ui;
+using FarmGame.Desktop.Screens;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 
 namespace FarmGame.Desktop.Map;
 
-/// <summary>The loaded map with camera navigation and the HUD.</summary>
+/// <summary>The game view: the loaded map with camera navigation and the HUD.</summary>
 public sealed class MapScreen : IScreen
 {
+    private readonly ScreenContext _context;
     private readonly WorldMap _world;
     private readonly MapRenderer _renderer;
     private readonly Camera2D _camera;
@@ -20,20 +21,26 @@ public sealed class MapScreen : IScreen
     private readonly FrameRateCounter _frameRate = new();
     private Vector2? _cursorScreen;
 
-    /// <param name="map">Its imagery is uploaded to the GPU here and not kept.</param>
-    public MapScreen(GraphicsDevice device, LoadedMap map, UiStyle ui, Point viewportSizePx)
+    /// <param name="renderer">Owned by this screen from here on.</param>
+    public MapScreen(ScreenContext context, WorldMap world, MapRenderer renderer)
     {
-        _world = map.World;
-        _renderer = new MapRenderer(device, map.Imagery);
-        _camera = new Camera2D(new Vector2(_world.WidthPx, _world.HeightPx), viewportSizePx);
+        _context = context;
+        _world = world;
+        _renderer = renderer;
+        _camera = new Camera2D(new Vector2(_world.WidthPx, _world.HeightPx), context.ViewportSizePx);
         _cameraController = new CameraController(_camera);
-        _hud = new HudOverlay(ui);
+        _hud = new HudOverlay(context.Ui);
     }
 
     public void SetViewport(Point viewportSizePx) => _camera.SetViewport(viewportSizePx);
 
     public void Update(InputState input, float deltaSeconds, bool mouseActive)
     {
+        if (input.WasPressed(Keys.Escape))
+        {
+            _context.Screens.PopToRoot();
+            return;
+        }
         if (input.WasPressed(Keys.F1)) _hud.ShowControls = !_hud.ShowControls;
         _cameraController.Update(input, deltaSeconds, mouseActive);
         _cursorScreen = mouseActive ? input.MousePosition : null;

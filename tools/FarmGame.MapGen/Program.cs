@@ -1,15 +1,16 @@
 ﻿using System.Diagnostics;
-using FarmGame.Core.World;
+using FarmGame.Core.Maps;
 using FarmGame.MapGen;
 using StbImageWriteSharp;
 
-// Generates a procedural, satellite-style placeholder map (map.png + map.json).
+// Generates a procedural, satellite-style placeholder map (map.png + map.json) for development.
+// By default it writes into the player's map folder, where the game lists it.
 //
-//   dotnet run --project tools/FarmGame.MapGen -- [--size 4096] [--seed 20261223] [--out maps/placeholder]
+//   dotnet run --project tools/FarmGame.MapGen -c Release -- [--size 4096] [--seed 20261223] [--out <dir>]
 
 var size = 4096;
 var seed = 20261223;
-var outDir = Path.Combine("maps", "placeholder");
+var outDir = Path.Combine(MapLibrary.DefaultRootPath, "placeholder");
 
 for (var i = 0; i < args.Length; i++)
 {
@@ -34,7 +35,7 @@ using (var stream = File.Create(imagePath))
     new ImageWriter().WritePng(rgb, size, size, ColorComponents.RedGreenBlue, stream);
 
 var definition = new MapDefinition { Name = "Placeholder Farm", Image = "map.png", MetresPerPixel = 1.0 };
-File.WriteAllText(Path.Combine(outDir, "map.json"), definition.ToJson() + Environment.NewLine);
+File.WriteAllText(Path.Combine(outDir, MapLibrary.DefinitionFileName), definition.ToJson() + Environment.NewLine);
 
 Console.WriteLine($"Wrote {Path.GetFullPath(imagePath)} ({new FileInfo(imagePath).Length / 1_048_576.0:F1} MB) in {stopwatch.Elapsed.TotalSeconds:F1} s.");
 return 0;

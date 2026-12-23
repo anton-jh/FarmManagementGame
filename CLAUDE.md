@@ -64,8 +64,8 @@ Commands (from the repository root):
 
 - Build: `dotnet build FarmGame.sln`
 - Test: `dotnet test FarmGame.sln`
-- Run: `dotnet run --project src/FarmGame.Desktop` (add `-- --map <path to map.json>` for another map)
-- Regenerate the placeholder map: `dotnet run --project tools/FarmGame.MapGen -c Release` (the first build does this when `maps/placeholder/map.png` is missing)
+- Run: `dotnet run --project src/FarmGame.Desktop` (opens the main menu; maps are listed from the user maps folder, see README)
+- Generate the development placeholder map into the user maps folder: `dotnet run --project tools/FarmGame.MapGen -c Release`
 
 ## Git
 

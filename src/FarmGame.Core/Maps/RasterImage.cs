@@ -1,7 +1,7 @@
 using System.Globalization;
 using StbImageSharp;
 
-namespace FarmGame.Core.World;
+namespace FarmGame.Core.Maps;
 
 /// <summary>
 /// A decoded image held in memory as tightly packed 8-bit RGBA, row-major, top row first.
@@ -33,17 +33,19 @@ public sealed class RasterImage
         Rgba = rgba;
     }
 
+    /// <summary>Reads only the image header: its size in pixels.</summary>
+    /// <exception cref="InvalidDataException">The image is unreadable or too large; the message is plain words.</exception>
+    public static (int Width, int Height) ReadSize(string path)
+    {
+        using var stream = File.OpenRead(path);
+        return ReadSize(stream);
+    }
+
     /// <exception cref="InvalidDataException">The image is unreadable or too large; the message is plain words.</exception>
     public static RasterImage LoadFile(string path)
     {
         using var stream = File.OpenRead(path);
-
-        var info = ImageInfo.FromStream(stream)
-                   ?? throw new InvalidDataException(string.Create(CultureInfo.InvariantCulture,
-                       $"It isn't a supported image, or it has more than {MaxPixelCount:N0} pixels."));
-        if ((long)info.Width * info.Height > MaxPixelCount)
-            throw new InvalidDataException(string.Create(CultureInfo.InvariantCulture,
-                $"It is {info.Width}×{info.Height} px; at most {MaxPixelCount:N0} pixels are supported."));
+        ReadSize(stream);
 
         stream.Position = 0;
         ImageResult image;
@@ -57,5 +59,16 @@ public sealed class RasterImage
             throw new InvalidDataException("Its image data is damaged or unsupported.", ex);
         }
         return new RasterImage(image.Width, image.Height, image.Data);
+    }
+
+    private static (int Width, int Height) ReadSize(Stream stream)
+    {
+        var info = ImageInfo.FromStream(stream)
+                   ?? throw new InvalidDataException(string.Create(CultureInfo.InvariantCulture,
+                       $"It isn't a supported image, or it has more than {MaxPixelCount:N0} pixels."));
+        if ((long)info.Width * info.Height > MaxPixelCount)
+            throw new InvalidDataException(string.Create(CultureInfo.InvariantCulture,
+                $"It is {info.Width}×{info.Height} px; at most {MaxPixelCount:N0} pixels are supported."));
+        return (info.Width, info.Height);
     }
 }

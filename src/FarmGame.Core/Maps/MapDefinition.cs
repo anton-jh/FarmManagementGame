@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 
-namespace FarmGame.Core.World;
+namespace FarmGame.Core.Maps;
 
 /// <summary>The data file that describes a map (<c>map.json</c>).</summary>
 public sealed record MapDefinition

@@ -68,7 +68,11 @@ This matters most at high time acceleration (see 03-simulation-time).
 
 ## Map files (2026-12-23)
 
-A map is a `map.json` (name, image path, `metresPerPixel`) and an image. The image's pixel grid is the world's pixel grid. Its size sets the world size. The renderer splits the image into GPU tiles, so the map can be bigger than the largest texture the GPU allows. Format details are in the README. Whether real maps come from satellite imagery or are generated is still open (06, question 6). The current placeholder is generated.
+A map is a `map.json` (name, image path, `metresPerPixel`) and an image. The image's pixel grid is the world's pixel grid. Its size sets the world size. The renderer splits the image into GPU tiles, so the map can be bigger than the largest texture the GPU allows. Format details are in the README.
+
+## Map source (decided, 2026-12-24)
+
+Maps are made by players from their own imagery, in the map editor. The game ships no maps and has no generated maps. Each player's maps live in a per-user maps folder, one folder per map (README). The procedurally generated placeholder map is a development tool only.
 
 ## Camera and level of detail
 

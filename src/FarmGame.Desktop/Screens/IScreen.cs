@@ -2,9 +2,9 @@ using FarmGame.Desktop.Input;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
-namespace FarmGame.Desktop;
+namespace FarmGame.Desktop.Screens;
 
-/// <summary>What the window shows: the map, or an error when the map couldn't be loaded.</summary>
+/// <summary>One full-window screen: a menu, the map view, a loading screen. Lives on a <see cref="ScreenStack"/>.</summary>
 public interface IScreen : IDisposable
 {
     void SetViewport(Point viewportSizePx);
@@ -13,4 +13,9 @@ public interface IScreen : IDisposable
     void Update(InputState input, float deltaSeconds, bool mouseActive);
 
     void Draw(SpriteBatch spriteBatch);
+
+    /// <summary>The screen above this one was closed, so this one is on top again.</summary>
+    void OnResumed()
+    {
+    }
 }

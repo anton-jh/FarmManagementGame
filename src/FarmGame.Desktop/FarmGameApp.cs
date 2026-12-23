@@ -1,7 +1,7 @@
-using FarmGame.Core.World;
-using FarmGame.Desktop.Errors;
+using FarmGame.Core.Maps;
 using FarmGame.Desktop.Input;
-using FarmGame.Desktop.Map;
+using FarmGame.Desktop.Menu;
+using FarmGame.Desktop.Screens;
 using FarmGame.Desktop.Ui;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -10,7 +10,7 @@ using Microsoft.Xna.Framework.Input;
 namespace FarmGame.Desktop;
 
 /// <summary>
-/// MonoGame host: visualises world state and handles input (01-architecture).
+/// MonoGame host: runs the screen stack, visualises world state and handles input (01-architecture).
 /// Owns no simulation logic of its own.
 /// </summary>
 public sealed class FarmGameApp : Game
@@ -18,16 +18,14 @@ public sealed class FarmGameApp : Game
     private const string WindowTitle = "Farm Management Game";
 
     private readonly GraphicsDeviceManager _graphics;
-    private readonly string _mapPath;
     private readonly InputState _input = new();
 
     private SpriteBatch _spriteBatch = null!;
     private UiStyle _ui = null!;
-    private IScreen _screen = null!;
+    private ScreenStack _screens = null!;
 
-    public FarmGameApp(string mapPath)
+    public FarmGameApp()
     {
-        _mapPath = mapPath;
         _graphics = new GraphicsDeviceManager(this)
         {
             PreferredBackBufferWidth = 1600,
@@ -45,28 +43,16 @@ public sealed class FarmGameApp : Game
     {
         _spriteBatch = new SpriteBatch(GraphicsDevice);
         _ui = new UiStyle(GraphicsDevice, Content.Load<SpriteFont>("Fonts/Hud"));
-        _screen = CreateMapScreen();
-        Window.ClientSizeChanged += (_, _) => _screen.SetViewport(ViewportSizePx);
-    }
-
-    private IScreen CreateMapScreen()
-    {
-        try
-        {
-            var map = MapLoader.Load(_mapPath);
-            Window.Title = $"{WindowTitle} — {map.World.Name}";
-            return new MapScreen(GraphicsDevice, map, _ui, ViewportSizePx);
-        }
-        catch (MapLoadException ex)
-        {
-            ErrorLog.Write("Map load failed", ex);
-            return new ErrorScreen(_ui, ViewportSizePx, "Couldn't load the map.", $"{ex.FilePath}{Environment.NewLine}{ex.Reason}");
-        }
+        _screens = new ScreenStack(ViewportSizePx);
+        var context = new ScreenContext(GraphicsDevice, _ui, _screens, new MapLibrary(MapLibrary.DefaultRootPath));
+        _screens.Push(new MainMenuScreen(context));
+        _screens.ApplyPending();
+        Window.ClientSizeChanged += (_, _) => _screens.SetViewport(ViewportSizePx);
     }
 
     protected override void UnloadContent()
     {
-        _screen.Dispose();
+        _screens.Dispose();
         _ui.Dispose();
         _spriteBatch.Dispose();
     }
@@ -74,11 +60,11 @@ public sealed class FarmGameApp : Game
     protected override void Update(GameTime gameTime)
     {
         _input.Update();
-
-        if (_input.WasPressed(Keys.Escape)) Exit();
         if (_input.WasPressed(Keys.F11)) _graphics.ToggleFullScreen();
 
-        _screen.Update(_input, (float)gameTime.ElapsedGameTime.TotalSeconds, IsActive && MouseInWindow);
+        _screens.Current.Update(_input, (float)gameTime.ElapsedGameTime.TotalSeconds, IsActive && MouseInWindow);
+        _screens.ApplyPending();
+        if (_screens.QuitRequested) Exit();
 
         base.Update(gameTime);
     }
@@ -86,7 +72,7 @@ public sealed class FarmGameApp : Game
     protected override void Draw(GameTime gameTime)
     {
         GraphicsDevice.Clear(UiStyle.BackgroundColour);
-        _screen.Draw(_spriteBatch);
+        _screens.Current.Draw(_spriteBatch);
         base.Draw(gameTime);
     }
 

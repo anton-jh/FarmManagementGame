@@ -66,9 +66,7 @@ Will an ECS be used at all? If so, which library (MonoGame.Extended or another),
 
 ## 6. Map source
 
-"Satellite-image-style" could mean derived from real satellite imagery or procedurally generated to look like it. Which is intended?
-
-(02-world-and-map)
+Decided (2026-12-24): players make maps from their own imagery in the map editor; the game has no generated maps (02-world-and-map, Map source).
 
 ## 7. Multiplayer networking model
 

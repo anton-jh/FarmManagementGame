@@ -33,25 +33,4 @@
   <ItemGroup>
     <ProjectReference Include="..\FarmGame.Core\FarmGame.Core.csproj" />
   </ItemGroup>
-  <PropertyGroup>
-    <MapsDir>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\maps'))</MapsDir>
-    <PlaceholderMapImage>$(MapsDir)\placeholder\map.png</PlaceholderMapImage>
-    <MapGenProject>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\tools\FarmGame.MapGen\FarmGame.MapGen.csproj'))</MapGenProject>
-  </PropertyGroup>
-
-  <!-- The placeholder map image is generated, not committed (it is ~30 MB): make it on the first build. -->
-  <Target Name="GeneratePlaceholderMap"
-          Condition="!Exists('$(PlaceholderMapImage)') And '$(DesignTimeBuild)' != 'true'">
-    <Message Importance="high" Text="Placeholder map image missing; generating $(PlaceholderMapImage)…" />
-    <Exec Command="dotnet run --project &quot;$(MapGenProject)&quot; -c Release -- --out &quot;$(MapsDir)\placeholder&quot;" />
-  </Target>
-
-  <!-- Maps are runtime data (not content-pipeline assets): copied as-is next to the executable.
-       Collected inside a target so a map generated during this build is included. -->
-  <Target Name="IncludeMaps" BeforeTargets="AssignTargetPaths" DependsOnTargets="GeneratePlaceholderMap">
-    <ItemGroup>
-      <_MapFile Include="$(MapsDir)\**\*" />
-      <None Include="@(_MapFile)" Link="maps\%(_MapFile.RecursiveDir)%(_MapFile.Filename)%(_MapFile.Extension)" CopyToOutputDirectory="PreserveNewest" />
-    </ItemGroup>
-  </Target>
 </Project>

@@ -1,7 +1,8 @@
 using System.Buffers.Binary;
+using FarmGame.Core.Maps;
 using FarmGame.Core.World;
 
-namespace FarmGame.Tests.World;
+namespace FarmGame.Tests.Maps;
 
 public sealed class MapLoadingTests : IDisposable
 {
@@ -62,14 +63,27 @@ public sealed class MapLoadingTests : IDisposable
     }
 
     [Fact]
-    public void Placeholder_map_loads_with_image_size_and_scale()
+    public void Map_loads_with_image_size_scale_and_pixels()
     {
-        var map = MapLoader.Load(Path.Combine(RepoRoot(), "maps", "placeholder", "map.json"));
+        TestImages.WriteBmp(Path.Combine(_tempDir.FullName, "small.bmp"), 5, 3, (x, y) => ((byte)(x * 50), (byte)(y * 100), 7));
+        var map = MapLoader.Load(WriteDefinition("small.bmp"));
 
-        Assert.Equal(map.Imagery.Width, map.World.WidthPx);
-        Assert.Equal(map.Imagery.Height, map.World.HeightPx);
-        Assert.Equal((long)map.World.WidthPx * map.World.HeightPx * 4, map.Imagery.Rgba.LongLength);
-        Assert.True(map.World.MetresPerPixel > 0);
+        Assert.Equal(5, map.World.WidthPx);
+        Assert.Equal(3, map.World.HeightPx);
+        Assert.Equal(1.0, map.World.MetresPerPixel);
+        var i = (2 * 5 + 4) * 4; // pixel (4, 2)
+        Assert.Equal(new byte[] { 200, 200, 7, 255 }, map.Imagery.Rgba[i..(i + 4)]);
+    }
+
+    [Fact]
+    public void Header_reads_the_image_size_without_decoding()
+    {
+        TestImages.WriteBmp(Path.Combine(_tempDir.FullName, "small.bmp"), 7, 2, (_, _) => (1, 2, 3));
+        var header = MapLoader.ReadHeader(WriteDefinition("small.bmp"));
+
+        Assert.Equal("Test", header.Definition.Name);
+        Assert.Equal((7, 2), (header.WidthPx, header.HeightPx));
+        Assert.Equal(Path.Combine(_tempDir.FullName, "small.bmp"), header.ImagePath);
     }
 
     [Fact]
@@ -153,12 +167,5 @@ public sealed class MapLoadingTests : IDisposable
         bytes[25] = (byte)colourType;
         "IDAT"u8.CopyTo(bytes.AsSpan(37));
         return bytes;
-    }
-
-    private static string RepoRoot()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "FarmGame.sln"))) dir = dir.Parent;
-        return dir?.FullName ?? throw new InvalidOperationException("Repository root not found.");
     }
 }

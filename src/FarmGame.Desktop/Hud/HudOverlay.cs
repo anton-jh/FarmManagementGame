@@ -24,7 +24,7 @@ public sealed class HudOverlay(UiStyle ui)
         "Home   fit map\n" +
         "F11   fullscreen\n" +
         "F1   hide this help\n" +
-        "Esc   quit");
+        "Esc   main menu");
 
     public bool ShowControls { get; set; } = true;
 

@@ -1,4 +1,4 @@
-namespace FarmGame.Core.World;
+namespace FarmGame.Core.Maps;
 
 /// <summary>A map could not be loaded. <see cref="Reason"/> is plain words, fit to show the player.</summary>
 public sealed class MapLoadException(string filePath, string reason, Exception? innerException = null)

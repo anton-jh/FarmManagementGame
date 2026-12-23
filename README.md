@@ -16,13 +16,15 @@ The MonoGame content builder is a local dotnet tool and restores on the first bu
 dotnet run --project src/FarmGame.Desktop
 ```
 
-To load another map:
-
-```powershell
-dotnet run --project src/FarmGame.Desktop -- --map path/to/map.json
-```
+The game opens on the main menu. **New game** lists the maps in the maps folder (see Maps below); choose one to
+open it. There is no simulation yet, so a new game is the map view.
 
 ## Controls
+
+Menus: click, or Up/Down to select, Enter to choose, Delete to delete a map (asks first), Esc to go back.
+Esc on the main menu quits.
+
+Map view:
 
 | Input | Action |
 |---|---|
@@ -33,11 +35,16 @@ dotnet run --project src/FarmGame.Desktop -- --map path/to/map.json
 | Home | Fit the whole map in view |
 | F11 | Borderless fullscreen |
 | F1 | Show or hide the controls help |
-| Esc | Quit |
+| Esc | Back to the main menu |
 
 ## Maps
 
-A map is a folder holding a `map.json` and an image:
+Maps live in the player's maps folder, one folder per map:
+
+- Windows: `%LOCALAPPDATA%\FarmGame\Maps`
+- Linux and macOS: the folder .NET returns for `LocalApplicationData`, plus `FarmGame/Maps`
+
+The menu shows the full path. A map folder holds a `map.json` and an image:
 
 ```json
 {
@@ -47,37 +54,38 @@ A map is a folder holding a `map.json` and an image:
 }
 ```
 
-- `image` is relative to `map.json`. It is decoded with StbImageSharp; only PNG has been tested.
+- `image` is relative to `map.json`. It is decoded with StbImageSharp; PNG and BMP have been tested.
 - Images up to 268,435,456 pixels (16384 × 16384) load. Larger ones are refused at load with a message.
 - The renderer cuts the image into 1024×1024 GPU tiles and draws only the tiles in view, so the map can be larger
-  than the GPU's texture size limit.
+  than the GPU's texture size limit. Tiles are prepared on a background thread while a progress bar shows.
 - `metresPerPixel` is the ground size of one map pixel. All spatial simulation state is per pixel, and the
   real pixel size is still open (docs/06, question 2).
 
-Everything under `maps/` is copied next to the executable when the game is built. The game loads
-`maps/placeholder/map.json` unless you pass `--map`.
+A map that can't be read is listed with the reason and can't be started. Failures are written in full to
+`farmgame.log` next to the executable.
 
-If a map can't be loaded, the game shows why and writes full details to `farmgame.log` next to the executable.
+### The placeholder map (development only)
 
-### The placeholder map
-
-`maps/placeholder` is procedurally generated: fields, tramlines, hedges, woodland, a river, roads and a farmyard.
-Its `map.png` (about 30 MB) is gitignored. When it's missing, the first build of `FarmGame.Desktop` generates it,
-which takes a few seconds. The output is the same every time for the same seed. To regenerate it by hand, or with
-another size or seed:
+The game ships no maps. For development, `tools/FarmGame.MapGen` generates a procedural map (fields, tramlines,
+hedges, woodland, a river, roads and a farmyard) into the maps folder as `placeholder`. The output is the same every
+time for the same seed:
 
 ```powershell
-dotnet run --project tools/FarmGame.MapGen -c Release -- --size 4096 --seed 20261223 --out maps/placeholder
+dotnet run --project tools/FarmGame.MapGen -c Release
+```
+
+```powershell
+dotnet run --project tools/FarmGame.MapGen -c Release -- --size 4096 --seed 20261223 --out <folder>
 ```
 
 ## Layout
 
 | Project | Role |
 |---|---|
-| `src/FarmGame.Core` | World and simulation. Doesn't reference MonoGame, so it runs headless (docs/01). |
-| `src/FarmGame.Desktop` | The MonoGame app, grouped by feature: `Map`, `Camera`, `Hud`, `Input`, `Errors`, `Ui` (shared style) |
+| `src/FarmGame.Core` | World, map files and simulation. Doesn't reference MonoGame, so it runs headless (docs/01). |
+| `src/FarmGame.Desktop` | The MonoGame app, grouped by feature: `Screens` (screen stack), `Menu`, `Map` (loading and map view), `Camera`, `Hud`, `Input`, `Errors`, `Ui` (shared style and controls) |
 | `tests/FarmGame.Tests` | xUnit tests for Core and for the camera maths |
-| `tools/FarmGame.MapGen` | Generates the placeholder map |
+| `tools/FarmGame.MapGen` | Generates the placeholder map (development only) |
 
 ```powershell
 dotnet test

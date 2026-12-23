@@ -25,6 +25,7 @@ The reference point is Farming Simulator, as a baseline to beat on agronomic and
 - **Architecture:** the direction is agreed but not finalized.
 - **Multiplayer:** required (01). The networking model is open (06).
 - **Simulation clock:** an event-queue design is considered but not committed (03). Machines don't collide (decided, 03).
+- **Map source:** decided — players make maps from their own imagery in the map editor (02).
 - **Spatial resolution:** decided — all spatial state is per pixel (02). Pixel size and storage layout are open (06).
 - **Soil model:** the spec is complete and stored in the project (04a). Open review issues are listed in 04.
 - **Implementation:** four phases are planned. No progress on them is recorded here yet.
