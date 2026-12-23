@@ -4,6 +4,7 @@
 
 - The soil simulation spec is complete and stored in the project (04a). It includes the design, the C# configuration schema (§7) and the ten validation scenarios (§8). Issues found in review are listed in 04-soil-model.
 - The overall architecture direction is agreed but not finalized (see 01-architecture).
+- **Boilerplate (2026-12-23):** the game launches, loads a map (`map.json` + image) and lets the player pan and zoom around it. A procedurally generated placeholder map is in `maps/placeholder`. There is no simulation code yet.
 - Progress on the implementation phases is not recorded yet. Update this section as the phases move.
 
 ## Implementation phases (spec §9)

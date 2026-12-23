@@ -1,0 +1,57 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <PublishReadyToRun>false</PublishReadyToRun>
+    <TieredCompilation>false</TieredCompilation>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>FarmGame.Desktop</RootNamespace>
+    <AssemblyName>FarmGame</AssemblyName>
+  </PropertyGroup>
+  <PropertyGroup>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Icon.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Remove="Icon.ico" />
+    <None Remove="Icon.bmp" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Icon.ico">
+      <LogicalName>Icon.ico</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Icon.bmp">
+      <LogicalName>Icon.bmp</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.4.1" />
+    <PackageReference Include="MonoGame.Content.Builder.Task" Version="3.8.4.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\FarmGame.Core\FarmGame.Core.csproj" />
+  </ItemGroup>
+  <PropertyGroup>
+    <MapsDir>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\maps'))</MapsDir>
+    <PlaceholderMapImage>$(MapsDir)\placeholder\map.png</PlaceholderMapImage>
+    <MapGenProject>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\tools\FarmGame.MapGen\FarmGame.MapGen.csproj'))</MapGenProject>
+  </PropertyGroup>
+
+  <!-- The placeholder map image is generated, not committed (it is ~30 MB): make it on the first build. -->
+  <Target Name="GeneratePlaceholderMap"
+          Condition="!Exists('$(PlaceholderMapImage)') And '$(DesignTimeBuild)' != 'true'">
+    <Message Importance="high" Text="Placeholder map image missing; generating $(PlaceholderMapImage)…" />
+    <Exec Command="dotnet run --project &quot;$(MapGenProject)&quot; -c Release -- --out &quot;$(MapsDir)\placeholder&quot;" />
+  </Target>
+
+  <!-- Maps are runtime data (not content-pipeline assets): copied as-is next to the executable.
+       Collected inside a target so a map generated during this build is included. -->
+  <Target Name="IncludeMaps" BeforeTargets="AssignTargetPaths" DependsOnTargets="GeneratePlaceholderMap">
+    <ItemGroup>
+      <_MapFile Include="$(MapsDir)\**\*" />
+      <None Include="@(_MapFile)" Link="maps\%(_MapFile.RecursiveDir)%(_MapFile.Filename)%(_MapFile.Extension)" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+</Project>

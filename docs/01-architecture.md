@@ -2,7 +2,8 @@
 
 ## Decided
 
-- **Language and framework:** C# with MonoGame.
+- **Language and framework:** C# with MonoGame, DesktopGL backend (cross-platform), targeting .NET 10 (2026-12-23).
+- **Project split** (2026-12-23): `FarmGame.Core` holds the world and simulation and doesn't reference MonoGame, so it runs headless. `FarmGame.Desktop` is the MonoGame app (rendering, input, UI). `FarmGame.Tests` holds the tests. See the README for the layout.
 - **The simulation is authoritative.** MonoGame visualises the simulation's state and handles player input.
 - **The simulation doesn't depend on rendering.** It shouldn't care whether a field is visible, zoomed out, off-screen, drawn in high detail, drawn as a simple coloured polygon, or not drawn at all. Drawing or inspecting a pixel never changes simulation state (2026-12-23).
 - **Multiplayer is a requirement** (2026-12-23). The networking model is open (see 06, question 7).

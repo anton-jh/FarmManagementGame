@@ -66,6 +66,10 @@ Per-pixel storage keeps the first three. The fourth is what has to be cut: pixel
 
 This matters most at high time acceleration (see 03-simulation-time).
 
+## Map files (2026-12-23)
+
+A map is a `map.json` (name, image path, `metresPerPixel`) and an image. The image's pixel grid is the world's pixel grid. Its size sets the world size. The renderer splits the image into GPU tiles, so the map can be bigger than the largest texture the GPU allows. Format details are in the README. Whether real maps come from satellite imagery or are generated is still open (06, question 6). The current placeholder is generated.
+
 ## Camera and level of detail
 
 The player moves around a large map while the simulation keeps running underneath. The renderer asks "what part of the world is visible?" and draws only that part.
