@@ -7,7 +7,7 @@
 
 - **Same result at every speed (decided, 2026-12-23):** a day played in real time ends in exactly the same state as the same day at maximum speed. The simulation never uses coarser steps at higher speeds.
 
-- **Important events lower time acceleration (decided, 2026-12-23):** when something happens that players may need to react to (combine full, machine out of fuel), the game drops to a lower speed so they have time to. In real time nothing needs to change. This only affects the clock, never the simulation's result. Details are open (06, question 1).
+- **Important events lower time acceleration (decided, 2026-12-23):** when something happens that players may need to react to (combine full, machine out of fuel), the game drops to a lower speed so they have time to. In real time nothing needs to change. This only affects the clock, never the simulation's result. How it could work is under Clock model, Interrupting events. Details are open (06, question 1).
 
 ## Field passes (decided, 2026-12-23)
 
@@ -16,7 +16,13 @@ A field pass is calculated as a path with known timing, not by moving the vehicl
 - **Simulation:** applies the pass's soil effects along the path in the same fixed order at any speed.
 - **Renderer:** works out where the vehicle is along the path at the current simulation time and draws it there. It never affects the result.
 
-How a pass handles changes while it is under way is open (06, question 1).
+How a pass handles changes while it is under way: re-planning is considered (Clock model, Driving). It isn't decided (06, question 1).
+
+## No collisions (decided, 2026-12-23)
+
+Machines don't collide. The game neither handles nor shows collisions: its level of detail is abstract enough not to need them.
+
+This also means no vehicle has to be watched continuously, so all movement can be predicted (see Clock model, Only predictable things).
 
 ## Simulation clock vs render clock
 
@@ -43,7 +49,8 @@ The design must avoid "1 real second → thousands or millions of expensive obje
 |---|---|
 | Rendering | ~60 Hz |
 | Player input | Every frame |
-| Field passes | Calculated as a timed path; soil effects apply in a fixed order along it |
+| Field passes | Calculated as a timed path; soil effects apply in a fixed order along it, one piece per event (considered, Clock model) |
+| Driving outside field passes | Timed path; events only at transitions such as arrival (considered, Clock model) |
 | Vehicle position on screen | Every frame, read from the path (rendering only) |
 | Weather | Minutes to hours |
 | Crop growth | Hourly or daily |
@@ -53,6 +60,96 @@ The design must avoid "1 real second → thousands or millions of expensive obje
 | Contracts | When events happen |
 | Economic simulation | Periodic or when events happen |
 
-This points to a **discrete-event or variable-frequency** simulation architecture, where not everything is evaluated on every tick.
+This points to a **discrete-event or variable-frequency** simulation architecture, where not everything is evaluated on every tick. The clock model below is the design considered for it.
 
 What triggers a soil cell's catch-up, and how event-counted weather fits that model, is still open (06, question 3).
+
+## Clock model (considered, 2026-12-23)
+
+A discrete-event clock. It was discussed and recommended but isn't committed yet (06, question 1). Numbers in this section are suggested starting points, not decisions.
+
+### Events and time
+
+- The simulation keeps a **priority queue of events**, each stamped with an exact simulation time.
+- **Time is an integer:** a `long` counting milliseconds, never a floating-point number. Results must be identical on every run and every machine (multiplayer, 06 question 7).
+- **There are no global ticks.** Events are processed one at a time, in time order. Each event sees the world exactly as all earlier events left it.
+- **Events at the same time** are ordered by a fixed tie-break: system order, then the order they were scheduled in. The order is arbitrary but always the same.
+- **Each system's resolution is fixed in simulation time:** for example weather every 10 minutes, crops hourly, finances daily, a field pass in pieces of about 1 m. Recurring work is a recurring event. Speed never changes how often a system runs.
+- **Between events, state is a function of time.** A vehicle's position is `path.PositionAt(t)`. Fuel is `fuel0 − rate × (t − t0)`. Values that other events read, such as a tank level, are stored this way (value at t0 plus a rate), so a read at any time gives the right answer.
+
+### Advancing each frame
+
+Each frame asks the simulation to advance to a target time:
+
+```csharp
+public SimEvent? AdvanceTo(long target, Stopwatch frame, long budgetTicks)
+{
+    while (queue.TryPeek(out var e, out var key) && key.Time <= target)
+    {
+        if (frame.ElapsedTicks > budgetTicks) return null; // fall behind, never coarsen
+        queue.Dequeue();
+        if (e.Cancelled) continue;
+        Now = key.Time;
+        e.Execute(this);
+        if (e.Interrupts) return e;                        // stop exactly here
+    }
+    Now = target;
+    return null;
+}
+
+// Each frame:
+long target = clock.Now + (long)(realDtMs * speed);
+var hit = clock.AdvanceTo(target, frameTimer, budget);
+if (hit != null) speed = interruptPolicy.SpeedAfter(hit); // 1× or paused
+```
+
+- Advancing to a time where no event falls changes no state. Where the frame boundaries fall therefore has no effect on the result, which is what makes the result the same at every speed.
+- Between frames the simulation is always stopped at one consistent instant, `Now`, with no half-finished events.
+
+### Player commands
+
+1. The frame's player commands are applied at `Now`, before advancing.
+2. A command that causes something instantly schedules an event at `Now`.
+3. The advance then runs that event first: after everything already done at `Now`, before anything later.
+
+- An event can schedule further events at the same instant, and they run in the same advance. A guard is needed against endless chains of zero-time events.
+- The simulation time a click lands at depends on the speed. That's expected: the player acted at a different moment of the game. Commands are recorded with their simulation time, so a replay reproduces the result.
+- In multiplayer, each command is stamped slightly in the future (`Now` plus network delay) so every machine applies it at the same simulation time.
+
+### Interrupting events
+
+These are the events that lower time acceleration (Time scale, above).
+
+- **Predicted, not polled.** For a constant rate (fuel burn while driving), the crossing time is solved when the activity starts and the event is scheduled there. For a rate that varies in space (yield as a combine moves), each pass piece is computed at its start. If the tank would fill inside the piece, the piece is cut at the crossing point and the event is scheduled there.
+- **Stopping.** The advance returns right after an interrupting event. Nothing later has been applied, so there's nothing to roll back or rerun.
+- **Slowing on approach.** Interrupts are in the queue ahead of time, so the clock can lower the speed when the next one is less than about 2 real seconds away. The player sees it coming.
+- **Random events** (breakdowns) roll their randomness when they're scheduled. They're then predictable too, and stay deterministic.
+- **Policy per event type:** notify only, drop to 1×, or pause, configurable by the player. By default the game doesn't speed up again by itself.
+- **Cancelling.** When a plan changes (the player reroutes, a machine stops), its predicted events are cancelled with a cancelled flag or a generation number, and new ones are scheduled.
+
+### Driving
+
+Movement is never stepped.
+
+- **A trip is planned once:** a path of segments (lines, arcs) with cumulative distances, plus a speed profile (accelerate, cruise, slow for corners, stop) that gives each segment a start time.
+- **`PositionAt(t)`** finds the segment by binary search on the start times and computes the position inside it. The renderer calls it every frame. Events call it when they need a position. At high speed the vehicle jumps across the map between frames, which is purely visual.
+- **Events only at meaningful transitions:** arrival; predicted crossings such as running out of fuel, which ends the trip if it comes before arrival; and boundaries where something has to happen, such as entering a field. A two-hour road trip can be just two events: depart and arrive.
+- **Pieces only where the machine writes to the world.** Road driving writes nothing, so it has no pieces. Field work writes per-pixel soil state, so it's processed in pieces. Driving across a field without working gets pieces too, because wheel traffic compacts the soil (04a §5). The pieces apply the ground effects. Position is still a function of time.
+- **In field work, each piece schedules the next one,** so timing is planned only one piece ahead. Soil-dependent speed (06, question 1) fits this: each piece reads the soil ahead and sets its own duration. A road trip planned hours ahead can't react like that and is re-planned instead.
+- **Re-planning.** Whatever changes a plan (a player command, a breakdown, weather making the field unworkable) is itself an event. It cancels the trip's future events, takes `PositionAt(Now)` as the new start, plans a new path and schedules its events.
+- **A small inaccuracy.** A piece's effects are applied at its start, so the ground under the end of a piece changes a fraction of a second early. A machine following closer than one piece length could see that. It's negligible, and still deterministic.
+
+### Machines working together
+
+A joint activity, such as a combine unloading into a grain cart, is a segment of its own: "transfer from A to B at X kg/s, starting at t". Both machines refer to it. Its end (cart full or combine empty, whichever comes first) is predicted and scheduled like any other event.
+
+### Only predictable things
+
+The model works only for things that can be predicted. Anything that needs constant watching, such as checking moving vehicles against each other, would fall back to small fixed steps: deterministic, but expensive at high speed. Collisions aren't simulated (decided, above), which removes the main case.
+
+### Cost at high speed
+
+- **The total work in one game day is the same at every speed.** At maximum speed that work has to fit into one real second. The event queue removes per-frame overhead, not that work.
+- **The heaviest expected load** is the per-pixel soil effects of field passes. As a rough figure, one 6 m implement working 10 hours on 0.5 m pixels touches a few million pixels a day. Several machines working at once at maximum speed will saturate the CPU.
+- **Frame budget.** If the advance can't reach its target within the budget (for example 10 ms of a frame), it stops early and the next frame continues from `Now`. The effective speed drops; the resolution never does. The UI shows the actual speed next to the requested one. Maximum speed is a ceiling, not a promise.
+- **Nothing loops over all entities each frame.** Idle machines, idle fields and untouched soil cost nothing until an event reaches them. This fits the lazy soil catch-up (`lastUpdatedTick`, spec §1.3), which would hold the simulation time of the cell's last update. The spec declares it as an `int`. Counted in milliseconds, an `int` overflows after about 24.8 days, so adopting this model means changing it to a `long` or storing a coarser unit (an edit to 04a, logged in 04).

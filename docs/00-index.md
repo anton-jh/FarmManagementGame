@@ -14,7 +14,7 @@ The reference point is Farming Simulator, as a baseline to beat on agronomic and
 |---|---|
 | 01-architecture | Engine, how the simulation is separated from rendering, layer stack, ECS, headless simulation |
 | 02-world-and-map | Raster world, per-pixel spatial state, field objects vs field masks, large-world cost, camera and level of detail |
-| 03-simulation-time | Time scale, simulation clock vs render clock, how often each system updates |
+| 03-simulation-time | Time scale, field passes, no collisions, simulation clock vs render clock, how often each system updates, the considered event-queue clock model (driving, player commands, interrupting events, cost at high speed) |
 | 04-soil-model | Guide to the soil spec, its load-bearing mechanics, open issues, and a change log for 04a |
 | 04a-soil-implement-effects-spec | The full soil spec: state vector, primitives, 19 implements, traffic, natural events, C# schema, validation scenarios, phases |
 | 05-roadmap | Current status, the four implementation phases, eventual simulation scope |
@@ -24,6 +24,7 @@ The reference point is Farming Simulator, as a baseline to beat on agronomic and
 
 - **Architecture:** the direction is agreed but not finalized.
 - **Multiplayer:** required (01). The networking model is open (06).
+- **Simulation clock:** an event-queue design is considered but not committed (03). Machines don't collide (decided, 03).
 - **Spatial resolution:** decided — all spatial state is per pixel (02). Pixel size and storage layout are open (06).
 - **Soil model:** the spec is complete and stored in the project (04a). Open review issues are listed in 04.
 - **Implementation:** four phases are planned. No progress on them is recorded here yet.
