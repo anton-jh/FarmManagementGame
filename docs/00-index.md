@@ -1,0 +1,37 @@
+# Farm Management Game — Documentation Index
+
+A 2D farming management/tycoon game written in C# on MonoGame. The farm is a real simulated system, not a set of UI values:
+
+- a large, spatially detailed world (possibly based on satellite-style imagery), with all spatial state stored per pixel
+- a simulation that runs at anything from real time up to about 1 in-game day per real second
+- soil modelled as continuous, layered state instead of discrete flags
+
+The reference point is Farming Simulator, as a baseline to beat on agronomic and mechanical realism. The game is presented as a management game, not a first-person sim.
+
+## Documents
+
+| Doc | Covers |
+|---|---|
+| 01-architecture | Engine, how the simulation is separated from rendering, layer stack, ECS, headless simulation |
+| 02-world-and-map | Raster world, per-pixel spatial state, field objects vs field masks, large-world cost, camera and level of detail |
+| 03-simulation-time | Time scale, simulation clock vs render clock, how often each system updates |
+| 04-soil-model | Guide to the soil spec, its load-bearing mechanics, open issues, and a change log for 04a |
+| 04a-soil-implement-effects-spec | The full soil spec: state vector, primitives, 19 implements, traffic, natural events, C# schema, validation scenarios, phases |
+| 05-roadmap | Current status, the four implementation phases, eventual simulation scope |
+| 06-open-questions | Unresolved design-level questions |
+
+## Status at a glance
+
+- **Architecture:** the direction is agreed but not finalized.
+- **Multiplayer:** required (01). The networking model is open (06).
+- **Spatial resolution:** decided — all spatial state is per pixel (02). Pixel size and storage layout are open (06).
+- **Soil model:** the spec is complete and stored in the project (04a). Open review issues are listed in 04.
+- **Implementation:** four phases are planned. No progress on them is recorded here yet.
+- **Not specified yet:** the crop model (see 06).
+
+## Conventions
+
+- Every topic lives in exactly one doc. Other docs link to it and don't repeat it.
+- Items are labelled **Decided**, **Considered** (discussed but not committed) or **Open** (see 06).
+- Every edit to 04a is recorded in the change log at the bottom of 04.
+- "Summary of previous discussions" is the original source for 01–03 and 05. Its content has been moved into these docs. Where the docs and the summary disagree, the docs win (for example, the summary's field-level state was rejected on 2026-12-04).
