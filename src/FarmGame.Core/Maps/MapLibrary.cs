@@ -1,15 +1,15 @@
 namespace FarmGame.Core.Maps;
 
-/// <summary>One map in a <see cref="MapLibrary"/>, read without decoding its image.</summary>
-/// <param name="Header">Null when the map can't be read; <paramref name="Problem"/> then says why.</param>
-public sealed record MapListing(MapId Id, string DefinitionPath, MapHeader? Header, string? Problem)
+/// <summary>One map in a <see cref="MapLibrary"/>, read and checked without decoding its image.</summary>
+/// <param name="Map">Null when the map can't be read; <paramref name="LoadError"/> then says why.</param>
+public sealed record MapListing(MapId Id, string DefinitionPath, CheckedMap? Map, string? LoadError)
 {
     /// <summary>The map's name, or its folder name when the map can't be read.</summary>
-    public string Name => Header?.Definition.Name ?? Id.FolderName;
+    public string Name => Map?.Definition.Name ?? Id.FolderName;
 }
 
 /// <summary>The player's maps: one folder per map under <see cref="RootPath"/>, each holding a <c>map.json</c> and its image.</summary>
-public sealed class MapLibrary(string rootPath)
+public sealed class MapLibrary(string rootPath, MapRules rules)
 {
     public const string DefinitionFileName = "map.json";
 
@@ -20,11 +20,14 @@ public sealed class MapLibrary(string rootPath)
 
     public string RootPath { get; } = Path.GetFullPath(rootPath);
 
+    /// <summary>The rules maps are checked against.</summary>
+    public MapRules Rules { get; } = rules;
+
     public string FolderPath(MapId id) => Path.Combine(RootPath, id.FolderName);
 
     public string DefinitionPath(MapId id) => Path.Combine(FolderPath(id), DefinitionFileName);
 
-    /// <summary>Every map folder, sorted by map name. A folder without a <c>map.json</c> isn't a map and is skipped.</summary>
+    /// <summary>Every map folder, checked and sorted by map name. A folder without a <c>map.json</c> isn't a map and is skipped.</summary>
     /// <exception cref="IOException">The library folder itself can't be read.</exception>
     /// <exception cref="UnauthorizedAccessException">The library folder itself can't be read.</exception>
     public IReadOnlyList<MapListing> List()
@@ -40,7 +43,7 @@ public sealed class MapLibrary(string rootPath)
 
             try
             {
-                listings.Add(new MapListing(id, definitionPath, MapLoader.ReadHeader(definitionPath), null));
+                listings.Add(new MapListing(id, definitionPath, CheckedMap.Check(MapLoader.ReadHeader(definitionPath), Rules), null));
             }
             catch (MapLoadException ex)
             {

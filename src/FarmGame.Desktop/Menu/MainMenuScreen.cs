@@ -25,8 +25,8 @@ public sealed class MainMenuScreen : IScreen
         _title = new Label(context.Ui, "Farm Management Game");
 
         var newGame = new Button("New game") { Primary = true };
-        newGame.Clicked += () => context.Screens.Push(new MapPickerScreen(context, "New game", "Start",
-            (world, renderer) => new MapScreen(context, world, renderer)));
+        newGame.Clicked += () => context.Screens.Push(new MapPickerScreen(context, "New game", "Start", playableOnly: true,
+            (map, renderer) => new MapScreen(context, map, renderer)));
         var quit = new Button("Quit");
         quit.Clicked += context.Screens.Quit;
         _buttons = [newGame, quit];

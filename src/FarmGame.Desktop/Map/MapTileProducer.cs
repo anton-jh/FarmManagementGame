@@ -1,11 +1,10 @@
 using System.Threading.Channels;
 using FarmGame.Core.Maps;
-using FarmGame.Core.World;
 
 namespace FarmGame.Desktop.Map;
 
 /// <summary>
-/// Loads a map on a background thread: decodes the image, then prepares its tiles one by one into a small
+/// Loads a map on a background thread: decodes the image and checks the map, then prepares its tiles one by one into a small
 /// bounded queue that the main thread drains. Every failure is caught and kept in <see cref="Failure"/> for the
 /// main thread to handle; nothing escapes the background task.
 /// </summary>
@@ -21,19 +20,19 @@ public sealed class MapTileProducer : IDisposable
     private readonly CancellationTokenSource _cancellation = new();
     private readonly Task _task;
 
-    private WorldMap? _world;
+    private CheckedMap? _map;
     private int _tileCount;
     private Exception? _failure;
 
-    public MapTileProducer(string definitionPath)
+    public MapTileProducer(string definitionPath, MapRules rules)
     {
-        _task = Task.Run(() => ProduceAsync(definitionPath, _cancellation.Token));
+        _task = Task.Run(() => ProduceAsync(definitionPath, rules, _cancellation.Token));
     }
 
-    /// <summary>Known once the image is decoded; null until then.</summary>
-    public WorldMap? World => Volatile.Read(ref _world);
+    /// <summary>Known once the image is decoded and the map checked; null until then.</summary>
+    public CheckedMap? Map => Volatile.Read(ref _map);
 
-    /// <summary>The number of tiles the map has; valid once <see cref="World"/> is set.</summary>
+    /// <summary>The number of tiles the map has; valid once <see cref="Map"/> is set.</summary>
     public int TileCount => Volatile.Read(ref _tileCount);
 
     /// <summary>Prepared tiles, in <see cref="MapTileData.TileBounds"/> order.</summary>
@@ -48,16 +47,16 @@ public sealed class MapTileProducer : IDisposable
     /// <summary>Asks the background work to stop. It stops at the next tile; decoding the image can't be interrupted.</summary>
     public void Dispose() => _cancellation.Cancel();
 
-    private async Task ProduceAsync(string definitionPath, CancellationToken cancellation)
+    private async Task ProduceAsync(string definitionPath, MapRules rules, CancellationToken cancellation)
     {
         try
         {
-            var loaded = MapLoader.Load(definitionPath);
+            var loaded = MapLoader.Load(definitionPath, rules);
             cancellation.ThrowIfCancellationRequested();
 
             var bounds = MapTileData.TileBounds(loaded.Imagery.Width, loaded.Imagery.Height);
             Volatile.Write(ref _tileCount, bounds.Count);
-            Volatile.Write(ref _world, loaded.World);
+            Volatile.Write(ref _map, loaded.Map);
 
             foreach (var tileBounds in bounds)
             {

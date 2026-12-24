@@ -7,13 +7,14 @@ namespace FarmGame.MapGen;
 /// </summary>
 internal sealed class PlaceholderMapGenerator(int size, int seed)
 {
-    private enum Kind { Wheat, Barley, YoungCereal, Rapeseed, Ploughed, Tilled, Stubble, GrassLey, Maize, Pasture, Forest }
+    internal enum Kind { Wheat, Barley, YoungCereal, Rapeseed, Ploughed, Tilled, Stubble, GrassLey, Maize, Pasture, Forest }
 
-    private sealed record Field(Kind Kind, Rgb Colour, bool WorkAlongX, bool TopHedge);
+    internal sealed record Cell(Kind Kind, Rgb Colour, bool WorkAlongX, bool TopHedge);
 
-    private sealed record Column(float Start, float End, bool LeftHedge, bool LeftTrack, float[] RowEdges, Field[] Fields);
+    /// <summary>A column of the field grid in warped space: cell i spans RowEdges[i] to RowEdges[i + 1].</summary>
+    internal sealed record Column(float Start, float End, bool LeftHedge, bool LeftTrack, float[] RowEdges, Cell[] Cells);
 
-    private readonly record struct Rgb(float R, float G, float B)
+    internal readonly record struct Rgb(float R, float G, float B)
     {
         public static Rgb operator *(Rgb c, float k) => new(c.R * k, c.G * k, c.B * k);
         public static Rgb Lerp(Rgb a, Rgb b, float t) => new(a.R + (b.R - a.R) * t, a.G + (b.G - a.G) * t, a.B + (b.B - a.B) * t);
@@ -83,15 +84,15 @@ internal sealed class PlaceholderMapGenerator(int size, int seed)
             var rows = new List<float> { -300f };
             while (rows[^1] < size + 300) rows.Add(rows[^1] + _random.Next(180, 480));
 
-            var fields = new Field[rows.Count - 1];
-            for (var i = 0; i < fields.Length; i++)
+            var cells = new Cell[rows.Count - 1];
+            for (var i = 0; i < cells.Length; i++)
             {
                 var (kind, colour) = PickKind();
                 colour *= 0.92f + (float)_random.NextDouble() * 0.16f;
-                fields[i] = new Field(kind, colour, _random.Next(2) == 0, _random.NextDouble() < 0.55);
+                cells[i] = new Cell(kind, colour, _random.Next(2) == 0, _random.NextDouble() < 0.55);
             }
 
-            columns.Add(new Column(x, x + width, _random.NextDouble() < 0.6, _random.NextDouble() < 0.25, rows.ToArray(), fields));
+            columns.Add(new Column(x, x + width, _random.NextDouble() < 0.6, _random.NextDouble() < 0.25, rows.ToArray(), cells));
             x += width;
         }
 
@@ -138,7 +139,7 @@ internal sealed class PlaceholderMapGenerator(int size, int seed)
         // Main road and its verge win over everything.
         var roadDist = MathF.Abs(y - MainRoadY(x)) / MathF.Sqrt(1 + Sq(MainRoadSlope(x)));
         if (roadDist < 4.5f) return Asphalt * (MathF.Abs(roadDist) < 0.5f && (x / 6) % 2 == 0 ? 1.9f : 1f);
-        if (roadDist < 7f) return Verge;
+        if (roadDist < MainRoadCorridorHalfWidthPx) return Verge;
 
         // Farmyard: buildings, silos, gravel, access track to the road.
         if (InYard(x, y, out var yardColour)) return yardColour;
@@ -153,13 +154,12 @@ internal sealed class PlaceholderMapGenerator(int size, int seed)
         if (riverDist < bank && CanopyAt(x, y) > 0.42f) return TreeShade(x, y);
 
         // Field grid in warped space.
-        var wx = x + (Fbm(x / 700f, y / 700f, 3, 1) - 0.5f) * 140f;
-        var wy = y + (Fbm(x / 700f, y / 700f, 3, 2) - 0.5f) * 140f;
+        var (wx, wy) = Warp(x, y);
 
         var ci = FindColumn(wx);
         var col = _columns[ci];
         var ri = FindRow(col.RowEdges, wy);
-        var field = col.Fields[ri];
+        var field = col.Cells[ri];
 
         var dLeft = wx - col.Start;
         var dRight = col.End - wx;
@@ -175,7 +175,7 @@ internal sealed class PlaceholderMapGenerator(int size, int seed)
         var leftHedge = col.LeftHedge;
         var rightHedge = ci + 1 < _columns.Length && _columns[ci + 1].LeftHedge;
         var topHedge = field.TopHedge;
-        var bottomHedge = ri + 1 < col.Fields.Length && col.Fields[ri + 1].TopHedge;
+        var bottomHedge = ri + 1 < col.Cells.Length && col.Cells[ri + 1].TopHedge;
 
         var hedgeReach = 3f + 5f * Fbm(x / 12f, y / 12f, 2, 9);
         if ((leftHedge && dLeft < hedgeReach) || (rightHedge && dRight < hedgeReach) ||
@@ -190,7 +190,7 @@ internal sealed class PlaceholderMapGenerator(int size, int seed)
         return FieldShade(field, x, y, wx, wy, edge);
     }
 
-    private Rgb FieldShade(Field field, int x, int y, float wx, float wy, float edge)
+    private Rgb FieldShade(Cell field, int x, int y, float wx, float wy, float edge)
     {
         var variability = 0.88f + 0.24f * Fbm(wx / 160f, wy / 160f, 3, 3);
         var c = field.Colour * variability;
@@ -284,9 +284,24 @@ internal sealed class PlaceholderMapGenerator(int size, int seed)
 
     // ---------------------------------------------------------------- curves
 
-    private float MainRoadY(float x) => size * 0.46f + 120f * MathF.Sin(x / 800f + 0.5f) + 40f * MathF.Sin(x / 270f);
+    /// <summary>Where a map pixel lands in the field grid's warped space; field cells are rectangles there.</summary>
+    internal (float X, float Y) Warp(float x, float y) =>
+        (x + (Fbm(x / 700f, y / 700f, 3, 1) - 0.5f) * 140f, y + (Fbm(x / 700f, y / 700f, 3, 2) - 0.5f) * 140f);
+
+    internal int Size => size;
+    internal IReadOnlyList<Column> Columns => _columns;
+    internal int SecondaryRoadColumn => _secondaryRoadColumn;
+    internal (int X0, int Y0, int X1, int Y1) Yard => _yard;
+
+    /// <summary>Half the width of the main road with its verges, in pixels.</summary>
+    internal const float MainRoadCorridorHalfWidthPx = 7f;
+
+    /// <summary>Half the width of the river with its wooded banks, at most, in pixels.</summary>
+    internal const float RiverCorridorHalfWidthPx = 22f;
+
+    internal float MainRoadY(float x) => size * 0.46f + 120f * MathF.Sin(x / 800f + 0.5f) + 40f * MathF.Sin(x / 270f);
     private float MainRoadSlope(float x) => 120f / 800f * MathF.Cos(x / 800f + 0.5f) + 40f / 270f * MathF.Cos(x / 270f);
-    private float RiverX(float y) => size * 0.72f + 160f * MathF.Sin(y / 610f) + 70f * MathF.Sin(y / 230f + 1.3f) + 30f * MathF.Sin(y / 97f + 0.4f);
+    internal float RiverX(float y) => size * 0.72f + 160f * MathF.Sin(y / 610f) + 70f * MathF.Sin(y / 230f + 1.3f) + 30f * MathF.Sin(y / 97f + 0.4f);
     private float RiverSlope(float y) => 160f / 610f * MathF.Cos(y / 610f) + 70f / 230f * MathF.Cos(y / 230f + 1.3f) + 30f / 97f * MathF.Cos(y / 97f + 0.4f);
 
     // ---------------------------------------------------------------- lookup helpers

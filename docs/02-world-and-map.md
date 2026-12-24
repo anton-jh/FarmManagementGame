@@ -44,12 +44,19 @@ A field is still a simulation object, but it holds only what belongs to the fiel
 Field
  ├── identity (name, ID)
  ├── ownership / rental, contracts
- └── spatial mask
+ └── outline → spatial mask
 ```
 
 - The **field object** answers "what is this field?": its logical and business properties.
 - The **mask** answers "where is this field?": which map pixels belong to it.
-- Soil properties, crop state and yield potential are **not** stored on the field object. Any field-wide figure (average yield, area worked) is derived from the pixels under the mask.
+- Soil properties, crop state and yield potential are **not** stored on the field object. Any field-wide figure (average yield, area worked, area) is derived from the pixels under the mask.
+
+The outline is what the map stores (decided, 2026-12-24):
+
+- A field has one or more parts. Each part is an outer ring with islands (ponds, copses, pylons) cut out of it.
+- Ring corners lie on pixel corners, so they are whole numbers.
+- The mask is worked out from the outline. A pixel belongs to a part when its centre is inside the outer ring and outside every island (even-odd rule). The field is the union of its parts.
+- The maths is exact integer arithmetic, so every machine gets the same mask. Two fields that share an edge share no pixel and leave no gap between them.
 
 ## Large-world cost
 
@@ -66,9 +73,48 @@ Per-pixel storage keeps the first three. The fourth is what has to be cut: pixel
 
 This matters most at high time acceleration (see 03-simulation-time).
 
-## Map files (2026-12-23)
+## Map files (decided, 2026-12-24)
 
-A map is a `map.json` (name, image path, `metresPerPixel`) and an image. The image's pixel grid is the world's pixel grid. Its size sets the world size. The renderer splits the image into GPU tiles, so the map can be bigger than the largest texture the GPU allows. Format details are in the README.
+A map is a `map.json` and an image. The image's pixel grid is the world's pixel grid. Its size sets the world size. The renderer splits the image into GPU tiles, so the map can be bigger than the largest texture the GPU allows.
+
+`map.json` holds:
+
+- a format version. A map in any other format is refused with a message.
+- the name, the image path and the scale (metres per pixel). The scale may be unset while a map is being made. The image is never resampled.
+- the fields' outlines (see Fields above)
+- the road network: nodes, and straight segments between them with a width in metres
+- entrances, boundaries and farmyards (see Access below)
+
+Format details are in the README.
+
+## Access (decided, 2026-12-24)
+
+Vehicles reach fields from a farmyard along the road network.
+
+- **Farmyards:** one or more per map. Each has a name and sits on a road node, which is also its position. Only roads connected to a farmyard count.
+- **Entrances** are explicit, and come in two kinds:
+  - a **point**: a road node close to a field's edge
+  - a **section**: a stretch of road running along a field's edge, close to it
+- "Close" means at most 10 m from the road's edge to the field's edge, for both kinds. The limit is a tuning value in `data/map-rules.json`.
+- **Implied access** needs no entrance:
+  - between two fields, across an edge they share
+  - from a road into a field, where the road runs inside the field
+- Roads may overlap fields.
+- **Boundaries** (hedges, ditches, fences) have a single type, "Boundary". A boundary blocks implied access where it lies. It doesn't affect entrances. So boundaries matter only between touching fields and where a road runs inside a field.
+
+## Playable maps (decided, 2026-12-24)
+
+A map is checked when it is listed and when it is loaded. There are two levels:
+
+- **Errors** stop the map from loading. Examples: a broken reference, a duplicate ID, a point outside the image, a section entrance whose road segments don't connect.
+- **Problems** make the map unplayable, but it can still be opened in the editor and saved:
+  - the scale isn't set
+  - there is no farmyard, or a farmyard isn't on a road
+  - an entrance isn't on a road, is too far from its field, or runs past the end of its road
+  - two fields overlap, a field's edge crosses itself, or a field covers no pixels
+  - a field, or part of one, can't be reached from a farmyard (see Access)
+
+Only a map without problems can start a game.
 
 ## Map source (decided, 2026-12-24)
 

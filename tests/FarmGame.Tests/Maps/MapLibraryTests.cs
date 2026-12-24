@@ -8,12 +8,12 @@ public sealed class MapLibraryTests : IDisposable
 
     public void Dispose() => _root.Delete(recursive: true);
 
-    private MapLibrary Library => new(_root.FullName);
+    private MapLibrary Library => new(_root.FullName, TestMaps.Rules);
 
     [Fact]
     public void A_missing_root_folder_lists_no_maps()
     {
-        Assert.Empty(new MapLibrary(Path.Combine(_root.FullName, "nothing-here")).List());
+        Assert.Empty(new MapLibrary(Path.Combine(_root.FullName, "nothing-here"), TestMaps.Rules).List());
     }
 
     [Fact]
@@ -26,8 +26,8 @@ public sealed class MapLibraryTests : IDisposable
         var maps = Library.List();
 
         Assert.Equal(["apple orchard", "Mill", "Zebra Farm"], maps.Select(m => m.Name));
-        Assert.All(maps, m => Assert.Null(m.Problem));
-        Assert.Equal((4, 3), (maps[2].Header!.WidthPx, maps[2].Header!.HeightPx));
+        Assert.All(maps, m => Assert.Null(m.LoadError));
+        Assert.Equal((4, 3), (maps[2].Map!.Header.WidthPx, maps[2].Map!.Header.HeightPx));
         Assert.Equal(new MapId("b"), maps[2].Id);
         Assert.Equal(Path.Combine(_root.FullName, "b", "map.json"), maps[2].DefinitionPath);
     }
@@ -47,13 +47,13 @@ public sealed class MapLibraryTests : IDisposable
     {
         var folder = Path.Combine(_root.FullName, "broken");
         Directory.CreateDirectory(folder);
-        File.WriteAllText(Path.Combine(folder, "map.json"), """{ "name": "Broken", "image": "gone.png" }""");
+        File.WriteAllText(Path.Combine(folder, "map.json"), """{ "formatVersion": 1, "name": "Broken", "image": "gone.png" }""");
 
         var map = Assert.Single(Library.List());
 
         Assert.Equal("broken", map.Name);
-        Assert.Null(map.Header);
-        Assert.Equal("The image 'gone.png' doesn't exist.", map.Problem);
+        Assert.Null(map.Map);
+        Assert.Equal("The image 'gone.png' doesn't exist.", map.LoadError);
     }
 
     [Fact]

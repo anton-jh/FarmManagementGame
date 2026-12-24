@@ -1,4 +1,5 @@
 using System.Text;
+using FarmGame.Core.Maps;
 using FarmGame.Core.World;
 using FarmGame.Desktop.Camera;
 using FarmGame.Desktop.Ui;
@@ -22,15 +23,16 @@ public sealed class HudOverlay(UiStyle ui)
         "Mouse wheel   zoom at cursor\n" +
         "Q / E   zoom out / in\n" +
         "Home   fit map\n" +
+        "Tab   show / hide map content\n" +
         "F11   fullscreen\n" +
         "F1   hide this help\n" +
         "Esc   main menu");
 
     public bool ShowControls { get; set; } = true;
 
-    public void Draw(SpriteBatch spriteBatch, Camera2D camera, WorldMap world, Vector2? cursorScreen, double framesPerSecond)
+    public void Draw(SpriteBatch spriteBatch, Camera2D camera, WorldMap world, FieldLayer fields, Vector2? cursorScreen, double framesPerSecond)
     {
-        HudText.WriteInfo(_info, camera, world, cursorScreen, framesPerSecond);
+        HudText.WriteInfo(_info, camera, world, fields, cursorScreen, framesPerSecond);
 
         spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
 

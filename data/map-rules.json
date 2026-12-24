@@ -1,0 +1,4 @@
+{
+  // How far a road's edge may be from a field's edge for an entrance between them. A tuning starting point.
+  "entranceMaxGapMetres": 10
+}

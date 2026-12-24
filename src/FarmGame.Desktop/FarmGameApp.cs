@@ -44,7 +44,8 @@ public sealed class FarmGameApp : Game
         _spriteBatch = new SpriteBatch(GraphicsDevice);
         _ui = new UiStyle(GraphicsDevice, Content.Load<SpriteFont>("Fonts/Hud"));
         _screens = new ScreenStack(ViewportSizePx);
-        var context = new ScreenContext(GraphicsDevice, _ui, _screens, new MapLibrary(MapLibrary.DefaultRootPath));
+        var rules = MapRules.LoadFile(Path.Combine(AppContext.BaseDirectory, "data", "map-rules.json"));
+        var context = new ScreenContext(GraphicsDevice, _ui, _screens, new MapLibrary(MapLibrary.DefaultRootPath, rules));
         _screens.Push(new MainMenuScreen(context));
         _screens.ApplyPending();
         Window.ClientSizeChanged += (_, _) => _screens.SetViewport(ViewportSizePx);

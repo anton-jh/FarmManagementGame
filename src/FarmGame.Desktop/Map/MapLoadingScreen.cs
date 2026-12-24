@@ -1,5 +1,4 @@
 using FarmGame.Core.Maps;
-using FarmGame.Core.World;
 using FarmGame.Desktop.Errors;
 using FarmGame.Desktop.Input;
 using FarmGame.Desktop.Screens;
@@ -20,7 +19,8 @@ public sealed class MapLoadingScreen : IScreen
 
     private readonly ScreenContext _context;
     private readonly MapListing _map;
-    private readonly Func<WorldMap, MapRenderer, IScreen> _createScreen;
+    private readonly bool _playableOnly;
+    private readonly Func<CheckedMap, MapRenderer, IScreen> _createScreen;
     private readonly Action<string> _onFailed;
     private readonly MapImageryLoader _loader;
     private readonly UiRoot _ui;
@@ -30,15 +30,17 @@ public sealed class MapLoadingScreen : IScreen
     private readonly Button _cancel = new("Cancel");
     private bool _done;
 
+    /// <param name="playableOnly">Refuse the map if it has problems, which it may have gained since it was listed.</param>
     /// <param name="createScreen">Makes the screen that takes over the map; it then owns the renderer.</param>
     /// <param name="onFailed">Called with a plain-words reason when the map can't be loaded, after this screen has closed itself.</param>
-    public MapLoadingScreen(ScreenContext context, MapListing map, Func<WorldMap, MapRenderer, IScreen> createScreen, Action<string> onFailed)
+    public MapLoadingScreen(ScreenContext context, MapListing map, bool playableOnly, Func<CheckedMap, MapRenderer, IScreen> createScreen, Action<string> onFailed)
     {
         _context = context;
         _map = map;
+        _playableOnly = playableOnly;
         _createScreen = createScreen;
         _onFailed = onFailed;
-        _loader = new MapImageryLoader(context.Device, map.DefinitionPath);
+        _loader = new MapImageryLoader(context.Device, map.DefinitionPath, context.Maps.Rules);
 
         _ui = new UiRoot(context.Ui);
         _title = new Label(context.Ui, $"Loading {map.Name}");
@@ -79,17 +81,21 @@ public sealed class MapLoadingScreen : IScreen
             if (_loader.Pump(UploadBudgetPerFrame))
             {
                 _done = true;
-                var (world, renderer) = _loader.TakeResult();
-                _context.Screens.Replace(_createScreen(world, renderer));
+                var (map, renderer) = _loader.TakeResult();
+                if (_playableOnly && !map.IsPlayable)
+                {
+                    renderer.Dispose();
+                    Fail(MapStatus.ProblemSummary(map));
+                    return;
+                }
+                _context.Screens.Replace(_createScreen(map, renderer));
                 return;
             }
         }
         catch (MapLoadException ex)
         {
             ErrorLog.Write($"Loading map '{_map.Id}' failed", ex);
-            _done = true;
-            _context.Screens.Pop();
-            _onFailed(ex.Reason);
+            Fail(ex.Reason);
             return;
         }
 
@@ -100,6 +106,13 @@ public sealed class MapLoadingScreen : IScreen
     public void Draw(SpriteBatch spriteBatch) => _ui.Draw(spriteBatch);
 
     public void Dispose() => _loader.Dispose();
+
+    private void Fail(string reason)
+    {
+        _done = true;
+        _context.Screens.Pop();
+        _onFailed(reason);
+    }
 
     private void Cancel()
     {

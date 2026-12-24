@@ -58,12 +58,12 @@ public sealed class MapTileTests : IDisposable
     public void Producer_prepares_every_tile_in_order()
     {
         var path = TestImages.WriteMap(_tempDir.FullName, "Tiles", 1500, 20);
-        using var producer = new MapTileProducer(path);
+        using var producer = new MapTileProducer(path, TestMaps.Rules);
 
         var tiles = DrainUntilFinished(producer);
 
         Assert.Null(producer.Failure);
-        Assert.Equal(1500, producer.World!.WidthPx);
+        Assert.Equal(1500, producer.Map!.Header.WidthPx);
         Assert.Equal(MapTileData.TileBounds(1500, 20), tiles.Select(t => t.Bounds));
         Assert.Equal(producer.TileCount, tiles.Count);
     }
@@ -71,21 +71,21 @@ public sealed class MapTileTests : IDisposable
     [Fact]
     public void Producer_reports_a_map_that_cannot_be_loaded()
     {
-        File.WriteAllText(Path.Combine(_tempDir.FullName, "map.json"), """{ "name": "x", "image": "gone.png" }""");
-        using var producer = new MapTileProducer(Path.Combine(_tempDir.FullName, "map.json"));
+        File.WriteAllText(Path.Combine(_tempDir.FullName, "map.json"), """{ "formatVersion": 1, "name": "x", "image": "gone.png" }""");
+        using var producer = new MapTileProducer(Path.Combine(_tempDir.FullName, "map.json"), TestMaps.Rules);
 
         Assert.Empty(DrainUntilFinished(producer));
 
         var failure = Assert.IsType<MapLoadException>(producer.Failure);
         Assert.Equal("The image 'gone.png' doesn't exist.", failure.Reason);
-        Assert.Null(producer.World);
+        Assert.Null(producer.Map);
     }
 
     [Fact]
     public void Producer_stops_when_disposed()
     {
         var path = TestImages.WriteMap(_tempDir.FullName, "Wide", 6 * MapTileData.TileSizePx, 1); // more tiles than the queue holds
-        var producer = new MapTileProducer(path);
+        var producer = new MapTileProducer(path, TestMaps.Rules);
         producer.Dispose(); // nobody reads the queue, so without cancelling it would wait forever
 
         SpinWait.SpinUntil(() => producer.IsFinished, TimeSpan.FromSeconds(30));

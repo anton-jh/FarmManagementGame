@@ -27,15 +27,18 @@ for (var i = 0; i < args.Length; i++)
 
 var stopwatch = Stopwatch.StartNew();
 Console.WriteLine($"Generating {size}×{size} placeholder map (seed {seed})…");
-var rgb = new PlaceholderMapGenerator(size, seed).Generate();
+var generator = new PlaceholderMapGenerator(size, seed);
+var rgb = generator.Generate();
+var rules = MapRules.LoadFile(Path.Combine(AppContext.BaseDirectory, "data", "map-rules.json"));
+var definition = PlaceholderMapContent.Build(generator, "Placeholder Farm", "map.png", rules, Console.Out);
 
 Directory.CreateDirectory(outDir);
 var imagePath = Path.Combine(outDir, "map.png");
 using (var stream = File.Create(imagePath))
     new ImageWriter().WritePng(rgb, size, size, ColorComponents.RedGreenBlue, stream);
 
-var definition = new MapDefinition { Name = "Placeholder Farm", Image = "map.png", MetresPerPixel = 1.0 };
 File.WriteAllText(Path.Combine(outDir, MapLibrary.DefinitionFileName), definition.ToJson() + Environment.NewLine);
 
+Console.WriteLine($"{definition.Fields.Count} fields, {definition.RoadSegments.Count} road segments, {definition.Entrances.Count} entrances, {definition.Boundaries.Count} hedges.");
 Console.WriteLine($"Wrote {Path.GetFullPath(imagePath)} ({new FileInfo(imagePath).Length / 1_048_576.0:F1} MB) in {stopwatch.Elapsed.TotalSeconds:F1} s.");
 return 0;

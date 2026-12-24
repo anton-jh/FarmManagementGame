@@ -1,6 +1,5 @@
 using System.Globalization;
 using FarmGame.Core.Maps;
-using FarmGame.Core.World;
 using FarmGame.Desktop.Errors;
 using FarmGame.Desktop.Input;
 using FarmGame.Desktop.Map;
@@ -13,7 +12,7 @@ using Microsoft.Xna.Framework.Input;
 namespace FarmGame.Desktop.Menu;
 
 /// <summary>
-/// Lists the maps in the player's map folder. Choosing one loads it and opens it in the screen
+/// Lists the maps in the player's map folder with their state. Choosing one loads it and opens it in the screen
 /// <c>openMap</c> makes. Keys: Up/Down select, Enter chooses, Delete deletes (after confirming), Esc goes back.
 /// </summary>
 public sealed class MapPickerScreen : IScreen
@@ -23,20 +22,24 @@ public sealed class MapPickerScreen : IScreen
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     private readonly ScreenContext _context;
-    private readonly Func<WorldMap, MapRenderer, IScreen> _openMap;
+    private readonly bool _playableOnly;
+    private readonly Func<CheckedMap, MapRenderer, IScreen> _openMap;
     private readonly UiRoot _ui;
     private readonly Label _title;
     private readonly Label _folder;
     private readonly ListView _list;
+    private readonly Label _detail;
     private readonly Button _choose;
     private readonly Button _delete = new("Delete");
     private readonly Button _back = new("Back");
     private IReadOnlyList<MapListing> _maps = [];
 
+    /// <param name="playableOnly">Only maps without problems can be chosen.</param>
     /// <param name="openMap">Makes the screen that takes over a loaded map; that screen owns the renderer.</param>
-    public MapPickerScreen(ScreenContext context, string title, string chooseText, Func<WorldMap, MapRenderer, IScreen> openMap)
+    public MapPickerScreen(ScreenContext context, string title, string chooseText, bool playableOnly, Func<CheckedMap, MapRenderer, IScreen> openMap)
     {
         _context = context;
+        _playableOnly = playableOnly;
         _openMap = openMap;
         var ui = context.Ui;
         _ui = new UiRoot(ui);
@@ -53,6 +56,7 @@ public sealed class MapPickerScreen : IScreen
         {
             EmptyText = "No maps yet.",
         };
+        _detail = new Label(ui, "") { Colour = UiStyle.WarningColour };
         _choose = new Button(chooseText) { Primary = true };
 
         _list.SelectionChanged += UpdateButtons;
@@ -64,6 +68,7 @@ public sealed class MapPickerScreen : IScreen
         _ui.Add(_title);
         _ui.Add(_folder);
         _ui.Add(_list);
+        _ui.Add(_detail);
         _ui.Add(_choose);
         _ui.Add(_delete);
         _ui.Add(_back);
@@ -83,8 +88,10 @@ public sealed class MapPickerScreen : IScreen
         _title.Bounds = new Rectangle(x, top, width, row);
         _folder.Bounds = new Rectangle(x, top + row, width, row);
         var buttonsY = bottom - row;
+        var detailY = buttonsY - UiStyle.SpacingPx - row;
         var listTop = top + row * 2 + UiStyle.SpacingPx;
-        _list.Bounds = new Rectangle(x, listTop, width, Math.Max(row * 2, buttonsY - UiStyle.SpacingPx * 2 - listTop));
+        _list.Bounds = new Rectangle(x, listTop, width, Math.Max(row * 2, detailY - UiStyle.SpacingPx - listTop));
+        _detail.Bounds = new Rectangle(x, detailY, width, row);
 
         var chooseWidth = ui.ButtonWidthPx(_choose.Text);
         var deleteWidth = ui.ButtonWidthPx(_delete.Text);
@@ -145,31 +152,42 @@ public sealed class MapPickerScreen : IScreen
         return -1;
     }
 
-    private static ListRow ToRow(MapListing map)
+    private static ListRow ToRow(MapListing listing)
     {
-        if (map.Header is not { } header)
-            return new ListRow([new ListCell(map.Name), new ListCell(""), new ListCell(""), new ListCell(map.Problem ?? "", Warning: true)]);
+        var (status, warning) = MapStatus.Of(listing);
+        if (listing.Map?.Definition.MetresPerPixel is not { } metresPerPixel)
+            return new ListRow([new ListCell(listing.Name), new ListCell(""), new ListCell(""), new ListCell(status, warning)]);
 
-        var world = header.ToWorld();
+        var header = listing.Map.Header;
+        var widthKm = header.WidthPx * metresPerPixel / 1000;
+        var heightKm = header.HeightPx * metresPerPixel / 1000;
         return new ListRow(
         [
-            new ListCell(map.Name),
-            new ListCell(string.Create(Inv, $"{world.WidthMetres / 1000:0.0} × {world.HeightMetres / 1000:0.0} km")),
-            new ListCell(string.Create(Inv, $"{world.AreaHectares:N0} ha")),
-            new ListCell("Ready"),
+            new ListCell(listing.Name),
+            new ListCell(string.Create(Inv, $"{widthKm:0.0} × {heightKm:0.0} km")),
+            new ListCell(string.Create(Inv, $"{widthKm * heightKm * 100:N0} ha")),
+            new ListCell(status, warning),
         ]);
     }
 
+    private bool CanChoose(MapListing? listing) => listing?.Map is { } map && (map.IsPlayable || !_playableOnly);
+
     private void UpdateButtons()
     {
-        _choose.Enabled = Selected is { Problem: null };
+        _choose.Enabled = CanChoose(Selected);
         _delete.Enabled = Selected is not null;
+        _detail.Text = Selected switch
+        {
+            { Map: null } listing => listing.LoadError ?? "",
+            { Map: { } map } => MapStatus.ProblemSummary(map),
+            null => "",
+        };
     }
 
     private void ChooseSelected()
     {
-        if (Selected is not { Problem: null } map) return;
-        _context.Screens.Push(new MapLoadingScreen(_context, map, _openMap,
+        if (Selected is not { } map || !CanChoose(map)) return;
+        _context.Screens.Push(new MapLoadingScreen(_context, map, _playableOnly, _openMap,
             reason => _ui.ShowDialog(Dialog.Message("Couldn't load the map.", reason))));
     }
 

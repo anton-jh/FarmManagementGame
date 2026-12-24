@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using FarmGame.Core.Maps;
 using FarmGame.Core.World;
 using FarmGame.Desktop.Camera;
 using Microsoft.Xna.Framework;
@@ -14,7 +15,7 @@ public static class HudText
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
-    public static void WriteInfo(StringBuilder text, Camera2D camera, WorldMap world, Vector2? cursorScreen, double framesPerSecond)
+    public static void WriteInfo(StringBuilder text, Camera2D camera, WorldMap world, FieldLayer fields, Vector2? cursorScreen, double framesPerSecond)
     {
         text.Clear();
         text.Append(Inv, $"{world.Name}   {world.WidthPx}×{world.HeightPx} px   {world.WidthMetres / 1000:F1}×{world.HeightMetres / 1000:F1} km   {world.AreaHectares:N0} ha");
@@ -27,10 +28,17 @@ public static class HudText
         var cursorWorld = camera.ScreenToWorld(cursor);
         var xPx = (int)MathF.Floor(cursorWorld.X);
         var yPx = (int)MathF.Floor(cursorWorld.Y);
-        if (world.Contains(xPx, yPx))
-            text.Append(Inv, $"Cursor pixel ({xPx}, {yPx})   {world.ToMetres(cursorWorld.X):F1} m E, {world.ToMetres(cursorWorld.Y):F1} m S");
-        else
+        if (!world.Contains(xPx, yPx))
+        {
             text.Append("Cursor off map");
+            return;
+        }
+        text.Append(Inv, $"Cursor pixel ({xPx}, {yPx})   {world.ToMetres(cursorWorld.X):F1} m E, {world.ToMetres(cursorWorld.Y):F1} m S");
+        if (fields.FieldAt(xPx, yPx) is { } field)
+        {
+            text.AppendLine();
+            text.Append(Inv, $"{field.Field.Name}   {field.AreaHectares(world.MetresPerPixel):0.00} ha");
+        }
     }
 
     public static void WriteDistance(StringBuilder text, double metres)
