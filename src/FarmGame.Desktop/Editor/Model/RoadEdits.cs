@@ -29,15 +29,14 @@ public static class RoadEdits
     /// A road through the anchors in order, joined to the nodes and segments they snapped to. A point snapped to a
     /// segment that an earlier point of the same road has split goes onto whichever piece it lies on now.
     /// </summary>
-    public static EditResult AddRoad(MapDefinition map, IReadOnlyList<RoadAnchor> anchors, double widthMetres)
+    public static EditResult AddRoad(MapDefinition map, IReadOnlyList<RoadAnchor> anchors)
     {
-        if (!(widthMetres > 0) || !double.IsFinite(widthMetres)) return EditResult.Refused("A road's width must be more than 0 m.");
         RoadNodeId? previous = null;
         var added = new List<MapItem>();
         foreach (var anchor in anchors)
         {
             var (next, node) = Place(map, Reresolve(map, anchor));
-            map = previous is { } from ? Connect(next, from, node, widthMetres) : next;
+            map = previous is { } from ? Connect(next, from, node) : next;
             if (map.RoadSegments.Count > next.RoadSegments.Count) added.Add(new RoadSegmentItem(map.RoadSegments[^1].Id));
             previous = node;
         }
@@ -45,11 +44,11 @@ public static class RoadEdits
     }
 
     /// <summary>Adds a segment between two nodes, unless they are the same node or already joined.</summary>
-    public static MapDefinition Connect(MapDefinition map, RoadNodeId a, RoadNodeId b, double widthMetres)
+    public static MapDefinition Connect(MapDefinition map, RoadNodeId a, RoadNodeId b)
     {
         if (a == b || map.RoadSegments.Any(s => (s.From == a && s.To == b) || (s.From == b && s.To == a))) return map;
         var id = NextId.After(map.RoadSegments, s => s.Id);
-        return map with { RoadSegments = map.RoadSegments.Add(new RoadSegment(id, a, b, widthMetres)) };
+        return map with { RoadSegments = map.RoadSegments.Add(new RoadSegment(id, a, b)) };
     }
 
     /// <summary>
@@ -64,7 +63,7 @@ public static class RoadEdits
         if (roads.Node(segment.To).Position == position) return (map, segment.To);
 
         var (withNode, node) = AddNode(map, position);
-        var rest = new RoadSegment(NextId.After(map.RoadSegments, s => s.Id), node, segment.To, segment.WidthMetres);
+        var rest = new RoadSegment(NextId.After(map.RoadSegments, s => s.Id), node, segment.To);
         var index = IndexOf(map.RoadSegments, s => s.Id == id);
         var entrances = map.Entrances.Select(e => e is SectionEntrance section && section.Segments.Contains(id)
             ? section with { Segments = SplitInChain(roads, section.Segments, id, segment.From, rest.Id) }
@@ -115,13 +114,6 @@ public static class RoadEdits
             RoadNodes = map.RoadNodes.Where(n => !nodes.Contains(n.Id)).ToValueList(),
             RoadSegments = map.RoadSegments.Where(s => !segments.Contains(s.Id)).ToValueList(),
         });
-
-    public static EditResult SetWidth(MapDefinition map, IReadOnlyCollection<RoadSegmentId> ids, double widthMetres)
-    {
-        if (!(widthMetres > 0) || !double.IsFinite(widthMetres)) return EditResult.Refused("A road's width must be more than 0 m.");
-        var segments = map.RoadSegments.Select(s => ids.Contains(s.Id) ? s with { WidthMetres = widthMetres } : s).ToValueList();
-        return EditResult.Done(map with { RoadSegments = segments }, ids.Select(id => (MapItem)new RoadSegmentItem(id)).ToList());
-    }
 
     /// <summary>
     /// Fits an anchor taken from an earlier version of the map to this one: a free point on a node joins it, and a

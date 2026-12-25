@@ -77,7 +77,7 @@ public sealed class RoadEditTests
     [Fact]
     public void Connecting_joined_nodes_again_adds_nothing()
     {
-        Assert.Same(Road, RoadEdits.Connect(Road, new RoadNodeId(2), new RoadNodeId(1), 4));
+        Assert.Same(Road, RoadEdits.Connect(Road, new RoadNodeId(2), new RoadNodeId(1)));
     }
 
     [Fact]
@@ -151,7 +151,7 @@ public sealed class RoadEditTests
             new OnSegment(new RoadSegmentId(1), new PixelPoint(50, 100)),
             new OnSegment(new RoadSegmentId(1), new PixelPoint(70, 100)),
             new FreePoint(new PixelPoint(70, 150)),
-        ], widthMetres: 4);
+        ]);
 
         var applied = Assert.IsType<Applied>(result);
         var map = applied.Map;
@@ -165,10 +165,9 @@ public sealed class RoadEditTests
     }
 
     [Fact]
-    public void A_road_needs_a_width_and_two_points()
+    public void A_road_needs_two_points()
     {
-        Assert.IsType<Refusal>(RoadEdits.AddRoad(Road, [new FreePoint(new PixelPoint(5, 5)), new FreePoint(new PixelPoint(9, 9))], widthMetres: 0));
-        Assert.IsType<Refusal>(RoadEdits.AddRoad(Road, [new FreePoint(new PixelPoint(5, 5)), new FreePoint(new PixelPoint(5, 5))], widthMetres: 4));
+        Assert.IsType<Refusal>(RoadEdits.AddRoad(Road, [new FreePoint(new PixelPoint(5, 5)), new FreePoint(new PixelPoint(5, 5))]));
     }
 
     [Fact]
@@ -176,7 +175,7 @@ public sealed class RoadEditTests
     {
         PixelPoint a = new(10, 10), b = new(40, 10), c = new(40, 30);
 
-        var map = Applied(RoadEdits.AddRoad(Road, [new FreePoint(a), new FreePoint(b), new FreePoint(c), new FreePoint(a)], widthMetres: 4));
+        var map = Applied(RoadEdits.AddRoad(Road, [new FreePoint(a), new FreePoint(b), new FreePoint(c), new FreePoint(a)]));
 
         Assert.Null(map.Validate());
         Assert.Single(map.RoadNodes, n => n.Position == a);

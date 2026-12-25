@@ -30,13 +30,13 @@ public static class MapLoader
 
     /// <summary>Loads a <c>map.json</c>, decodes the image it points to and checks the map.</summary>
     /// <exception cref="MapLoadException">Any problem with the files; names the definition file.</exception>
-    public static LoadedMap Load(string definitionPath, MapRules rules)
+    public static LoadedMap Load(string definitionPath)
     {
         var header = ReadHeader(definitionPath);
         var imagery = ReadImage(header.DefinitionPath, header.Definition, () => RasterImage.LoadFile(header.ImagePath));
         if (imagery.Width != header.WidthPx || imagery.Height != header.HeightPx)
             throw new MapLoadException(header.DefinitionPath, $"The image '{header.Definition.Image}' changed while it was being read.");
-        return new LoadedMap(CheckedMap.Check(header, rules), imagery);
+        return new LoadedMap(CheckedMap.Check(header), imagery);
     }
 
     private static T ReadImage<T>(string definitionPath, MapDefinition definition, Func<T> read)

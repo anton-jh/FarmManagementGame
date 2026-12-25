@@ -54,7 +54,7 @@ public sealed class MapEditingSupportTests : IDisposable
     {
         var image = Path.Combine(_root.FullName, "Aerial Photo.BMP");
         TestImages.WriteBmp(image, 4, 3, (_, _) => (10, 20, 30));
-        var library = new MapLibrary(Path.Combine(_root.FullName, "maps"), Rules);
+        var library = new MapLibrary(Path.Combine(_root.FullName, "maps"));
 
         var first = library.Create(new MapDefinition { Name = "Hill Farm: North", Image = "unused" }, image);
         var second = library.Create(new MapDefinition { Name = "Hill Farm: North", Image = "unused" }, image);
@@ -69,7 +69,7 @@ public sealed class MapEditingSupportTests : IDisposable
     [Fact]
     public void A_map_that_cant_be_made_leaves_no_folder_behind()
     {
-        var library = new MapLibrary(Path.Combine(_root.FullName, "maps"), Rules);
+        var library = new MapLibrary(Path.Combine(_root.FullName, "maps"));
 
         Assert.ThrowsAny<IOException>(() => library.Create(new MapDefinition { Name = "Lost", Image = "x" }, Path.Combine(_root.FullName, "missing.png")));
         Assert.False(Directory.Exists(library.FolderPath(new MapId("Lost"))));

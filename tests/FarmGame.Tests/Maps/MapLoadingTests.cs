@@ -69,7 +69,7 @@ public sealed class MapLoadingTests : IDisposable
     public void Map_loads_with_image_size_scale_and_pixels()
     {
         TestImages.WriteBmp(Path.Combine(_tempDir.FullName, "small.bmp"), 5, 3, (x, y) => ((byte)(x * 50), (byte)(y * 100), 7));
-        var map = MapLoader.Load(WriteDefinition("small.bmp"), TestMaps.Rules);
+        var map = MapLoader.Load(WriteDefinition("small.bmp"));
 
         Assert.Equal(5, map.Map.Header.WidthPx);
         Assert.Equal(3, map.Map.Header.HeightPx);
@@ -92,7 +92,7 @@ public sealed class MapLoadingTests : IDisposable
     public void Missing_definition_is_reported_plainly()
     {
         var path = Path.Combine(_tempDir.FullName, "map.json");
-        var ex = Assert.Throws<MapLoadException>(() => MapLoader.Load(path, TestMaps.Rules));
+        var ex = Assert.Throws<MapLoadException>(() => MapLoader.Load(path));
         Assert.Equal(path, ex.FilePath);
         Assert.Equal("The file doesn't exist.", ex.Reason);
     }
@@ -101,7 +101,7 @@ public sealed class MapLoadingTests : IDisposable
     public void Missing_image_is_reported_plainly()
     {
         var path = WriteDefinition("missing.png");
-        var ex = Assert.Throws<MapLoadException>(() => MapLoader.Load(path, TestMaps.Rules));
+        var ex = Assert.Throws<MapLoadException>(() => MapLoader.Load(path));
         Assert.Equal("The image 'missing.png' doesn't exist.", ex.Reason);
     }
 
@@ -109,7 +109,7 @@ public sealed class MapLoadingTests : IDisposable
     public void Unreadable_image_is_reported_plainly()
     {
         File.WriteAllBytes(Path.Combine(_tempDir.FullName, "noise.png"), [1, 2, 3, 4, 5, 6, 7, 8]);
-        var ex = Assert.Throws<MapLoadException>(() => MapLoader.Load(WriteDefinition("noise.png"), TestMaps.Rules));
+        var ex = Assert.Throws<MapLoadException>(() => MapLoader.Load(WriteDefinition("noise.png")));
         Assert.Equal("The image 'noise.png' can't be used. It isn't a supported image, or it has more than 268,435,456 pixels.", ex.Reason);
     }
 
@@ -118,7 +118,7 @@ public sealed class MapLoadingTests : IDisposable
     {
         // Header only, RGB: 17000×17000 is above the pixel limit but within stb_image's own byte limit.
         File.WriteAllBytes(Path.Combine(_tempDir.FullName, "huge.png"), PngHeader(17_000, 17_000, PngColourType.Rgb));
-        var ex = Assert.Throws<MapLoadException>(() => MapLoader.Load(WriteDefinition("huge.png"), TestMaps.Rules));
+        var ex = Assert.Throws<MapLoadException>(() => MapLoader.Load(WriteDefinition("huge.png")));
         Assert.Equal("The image 'huge.png' can't be used. It is 17000×17000 px; at most 268,435,456 pixels are supported.", ex.Reason);
     }
 

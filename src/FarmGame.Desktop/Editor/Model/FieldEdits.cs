@@ -186,7 +186,7 @@ public static class FieldEdits
                 return (p.X, p.Y);
             case SectionEntrance section when ChainPath.Resolve(roads, section) is { } path:
                 var middlePx = metresPerPixel is { } mpp ? (section.StartMetres + section.EndMetres) / 2 / mpp : path.LengthPx / 2;
-                var (x, y, _) = path.PointAt(middlePx);
+                var (x, y) = path.PointAt(middlePx);
                 return (x, y);
             default:
                 return null;

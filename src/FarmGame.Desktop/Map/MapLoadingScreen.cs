@@ -40,7 +40,7 @@ public sealed class MapLoadingScreen : IScreen
         _playableOnly = playableOnly;
         _createScreen = createScreen;
         _onFailed = onFailed;
-        _loader = new MapImageryLoader(context.Device, map.DefinitionPath, context.Maps.Rules);
+        _loader = new MapImageryLoader(context.Device, map.DefinitionPath);
 
         _ui = new UiRoot(context.Ui);
         _title = new Label(context.Ui, $"Loading {map.Name}");

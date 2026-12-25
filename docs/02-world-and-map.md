@@ -82,7 +82,7 @@ A map is a `map.json` and an image. The image's pixel grid is the world's pixel 
 - a format version. A map in any other format is refused with a message.
 - the name, the image path and the scale (metres per pixel). The scale may be unset while a map is being made. The image is never resampled.
 - the fields' outlines (see Fields above)
-- the road network: nodes, and straight segments between them with a width in metres
+- the road network: nodes, and straight segments between them. Roads have no width.
 - entrances, boundaries and farmyards (see Access below)
 
 Format details are in the README.
@@ -93,12 +93,12 @@ Vehicles reach fields from a farmyard along the road network.
 
 - **Farmyards:** one or more per map. Each has a name and sits on a road node, which is also its position. Only roads connected to a farmyard count.
 - **Entrances** are explicit, and come in two kinds:
-  - a **point**: a road node close to a field's edge
-  - a **section**: a stretch of road running along a field's edge, close to it
-- "Close" means at most 10 m from the road's edge to the field's edge, for both kinds. The limit is a tuning value in `data/map-rules.json`.
+  - a **point**: a road node, linked to a field
+  - a **section**: a stretch of road, linked to a field
+- An entrance may be any distance from its field.
 - **Implied access** needs no entrance:
   - between two fields, across an edge they share
-  - from a road into a field, where the road runs inside the field
+  - from a road into a field, where the road's centre line touches the field's pixels (this includes a road running exactly along the field's edge)
 - Roads may overlap fields.
 - **Boundaries** (hedges, ditches, fences) have a single type, "Boundary". A boundary blocks implied access where it lies. It doesn't affect entrances. So boundaries matter only between touching fields and where a road runs inside a field.
 
@@ -110,7 +110,7 @@ A map is checked when it is listed and when it is loaded. There are two levels:
 - **Problems** make the map unplayable, but it can still be opened in the editor and saved:
   - the scale isn't set
   - there is no farmyard, or a farmyard isn't on a road
-  - an entrance isn't on a road, is too far from its field, or runs past the end of its road
+  - an entrance isn't on a road, or runs past the end of its road
   - two fields overlap, a field's edge crosses itself, or a field covers no pixels
   - a field, or part of one, can't be reached from a farmyard (see Access)
 
@@ -125,13 +125,13 @@ Maps are made by players from their own imagery, in the map editor. The game shi
 The editor is part of the game app. The main menu opens it on an existing map, or makes a new map from an image: the image is copied into a new map folder and the editor starts with the Scale tool. Keys and mouse controls are in the README.
 
 - **Scale:** the player picks two points and types how far apart they are on the ground. The image is never resampled.
-- **Tools:** Select, Field, Island, Split, Road, Entrance, Boundary, Farmyard, Scale. Road and Entrance measure in metres, so they wait for the scale.
+- **Tools:** Select, Field, Island, Split, Road, Entrance, Boundary, Farmyard, Scale. Entrance measures in metres, so it waits for the scale.
 - **Fields never overlap.** A new or reshaped field gives way to the fields around it: it loses any area they already cover. The result is checked on the pixel mask, and an edit that would still leave an overlap is refused with a reason.
 - **Shared corners and edges:** points in the same place (field corners, boundary points) move together. A point placed on an edge is added to every outline and boundary that has that edge, so the edge stays shared.
 - **Islands:** drawn inside the selected field. An island drawn over the field's edge cuts the edge back.
 - **Split and join:** a line drawn across a field cuts it in two. Join makes one field of the selected fields; fields that don't touch become parts of it.
 - **Roads** may run over fields. A road point on a road or junction joins the road there.
-- **Entrances:** a click on a road or junction makes a point entrance; a drag along the road makes a section entrance. Either goes to the nearest field within the entrance limit (Access above).
+- **Entrances:** a click on a road or junction makes a point entrance; a drag along the road makes a section entrance. Either goes to the nearest field.
 - **Undo and redo:** every edit is one step, up to 500 steps. Save as makes a new map folder with a copy of the image, and its history starts there.
 - **Problems** (Playable maps above) are checked in the background after every edit and listed beside the map. Choosing one shows where it is. Pixels no farmyard can reach are tinted red.
 - A map with problems can be saved but not played. Saving writes a temporary file and then moves it into place.
@@ -140,7 +140,6 @@ The editor is part of the game app. The main menu opens it on an existing map, o
 - **Join:** the first selected field keeps its ID and name and takes over the others' entrances.
 - **Deleting** takes what depends on it: a field's entrances, a junction's roads, and the entrances and farmyards on those roads. A farmyard's junction goes with it when nothing else uses the junction.
 - **A farmyard moves with its junction.**
-- New roads are 4 m wide.
 
 ## Camera and level of detail
 

@@ -19,7 +19,7 @@ public sealed class MapOverlay(GraphicsDevice device, UiStyle ui) : IDisposable
     private readonly FieldFills _fills = new(device);
     private readonly PixelMeshRenderer _meshRenderer = new(device);
     private Vector2[][] _fieldRings = [];
-    private (Vector2 A, Vector2 B, float WidthPx)[] _roads = [];
+    private (Vector2 A, Vector2 B)[] _roads = [];
     private Vector2[][] _boundaries = [];
     private Vector2[] _pointEntrances = [];
     private Vector2[][] _sectionEntrances = [];
@@ -41,8 +41,7 @@ public sealed class MapOverlay(GraphicsDevice device, UiStyle ui) : IDisposable
             .Select(ring => ring.Select(ToVector).ToArray())
             .ToArray();
         _roads = roads.Segments
-            .Select(s => (ToVector(roads.Node(s.From).Position), ToVector(roads.Node(s.To).Position),
-                metresPerPixel is { } mpp ? (float)(s.WidthMetres / mpp) : 0f))
+            .Select(s => (ToVector(roads.Node(s.From).Position), ToVector(roads.Node(s.To).Position)))
             .ToArray();
         _boundaries = definition.Boundaries.Select(b => b.Points.Select(ToVector).ToArray()).ToArray();
         _pointEntrances = definition.Entrances.OfType<PointEntrance>().Select(e => ToVector(roads.Node(e.Node).Position)).ToArray();
@@ -73,9 +72,8 @@ public sealed class MapOverlay(GraphicsDevice device, UiStyle ui) : IDisposable
 
         foreach (var ring in _fieldRings) DrawPolyline(spriteBatch, camera, screen, ring, closed: true, OverlayStyle.FieldOutlineThicknessPx, OverlayStyle.FieldOutlineColour);
         foreach (var boundary in _boundaries) DrawPolyline(spriteBatch, camera, screen, boundary, closed: false, OverlayStyle.BoundaryThicknessPx, OverlayStyle.BoundaryColour);
-        foreach (var (a, b, widthPx) in _roads)
-            ScreenLines.Line(spriteBatch, pixel, screen, camera.WorldToScreen(a), camera.WorldToScreen(b),
-                MathF.Max(OverlayStyle.MinRoadThicknessPx, widthPx * camera.Zoom), OverlayStyle.RoadColour);
+        foreach (var (a, b) in _roads)
+            ScreenLines.Line(spriteBatch, pixel, screen, camera.WorldToScreen(a), camera.WorldToScreen(b), OverlayStyle.RoadThicknessPx, OverlayStyle.RoadColour);
         foreach (var section in _sectionEntrances) DrawPolyline(spriteBatch, camera, screen, section, closed: false, OverlayStyle.EntranceSectionThicknessPx, OverlayStyle.EntranceColour);
         foreach (var point in _pointEntrances) ScreenLines.Square(spriteBatch, pixel, camera.WorldToScreen(point), OverlayStyle.EntranceMarkerSizePx, OverlayStyle.EntranceColour);
         foreach (var farmyard in _farmyards) ScreenLines.Square(spriteBatch, pixel, camera.WorldToScreen(farmyard.WorldPosition), OverlayStyle.FarmyardMarkerSizePx, OverlayStyle.FarmyardColour);

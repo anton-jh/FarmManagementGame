@@ -9,7 +9,7 @@ namespace FarmGame.Desktop.Editor.Tools;
 
 /// <summary>
 /// N: click a road beside a field for a point entrance (a junction is made there if needed), or drag along the
-/// road for an entrance along a stretch of it. The entrance goes to the nearest field within reach of the road.
+/// road for an entrance along a stretch of it. The entrance goes to the nearest field.
 /// </summary>
 public sealed class EntranceTool : IEditorTool
 {
@@ -65,11 +65,8 @@ public sealed class EntranceTool : IEditorTool
     {
         var document = host.Document;
         var (map, node) = RoadEdits.Place(document.Map, at.ToRoadAnchor());
-        var roads = map.Roads();
-        var position = roads.Node(node).Position;
-        var halfWidthPx = roads.SegmentsAtNode(node).Select(s => s.WidthMetres).DefaultIfEmpty(0).Max() / 2 / document.Map.MetresPerPixel!.Value;
-        if (NearestField(document, position.X, position.Y, halfWidthPx, host.Rules) is not { } field)
-            return EditResult.Refused(TooFar(host.Rules));
+        var position = map.Roads().Node(node).Position;
+        if (NearestField(document, position.X, position.Y) is not { } field) return EditResult.Refused(NoField);
         return EntranceEdits.AddPoint(map, field, node);
     }
 
@@ -91,33 +88,30 @@ public sealed class EntranceTool : IEditorTool
         if (best.EndPx - best.StartPx < 1) return EditResult.Refused("Drag along the road to mark the stretch.");
 
         var probe = new SectionEntrance(new EntranceId(1), new FieldId(1), best.Segments, best.StartPx, best.EndPx);
-        var (x, y, segment) = ChainPath.Resolve(roads, probe)!.PointAt((best.StartPx + best.EndPx) / 2);
-        if (NearestField(document, x, y, segment.WidthMetres / 2 / metresPerPixel, host.Rules) is not { } field)
-            return EditResult.Refused(TooFar(host.Rules));
+        var (x, y) = ChainPath.Resolve(roads, probe)!.PointAt((best.StartPx + best.EndPx) / 2);
+        if (NearestField(document, x, y) is not { } field) return EditResult.Refused(NoField);
         return EntranceEdits.AddSection(document.Map, field, best, metresPerPixel);
     }
 
     private static IEnumerable<RoadSegmentId> SegmentsOf(Snap snap, RoadNetwork roads) =>
         snap.Segment is { } segment ? [segment] : roads.SegmentsAtNode(snap.Node!.Value).Select(s => s.Id);
 
-    /// <summary>The field whose edge is nearest the road's edge at (x, y), if it is within the entrance limit.</summary>
-    private static FieldId? NearestField(EditorDocument document, double x, double y, double roadHalfWidthPx, MapRules rules)
+    private const string NoField = "The map has no field for an entrance.";
+
+    /// <summary>The field whose edge is nearest (x, y), or null if no field covers any pixels.</summary>
+    private static FieldId? NearestField(EditorDocument document, double x, double y)
     {
-        var maxGapPx = rules.EntranceMaxGapMetres / document.Map.MetresPerPixel!.Value;
         FieldId? best = null;
         var bestGap = double.PositiveInfinity;
         foreach (var (field, pixels) in document.Fields.Fields)
         {
-            var gap = pixels.DistanceTo(x, y) - roadHalfWidthPx;
+            var gap = pixels.DistanceTo(x, y);
             if (gap < bestGap)
             {
                 bestGap = gap;
                 best = field.Id;
             }
         }
-        return bestGap <= maxGapPx ? best : null;
+        return best;
     }
-
-    private static string TooFar(MapRules rules) =>
-        $"No field is within {NumberText.Format(rules.EntranceMaxGapMetres, 1)} m of the road here.";
 }

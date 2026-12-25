@@ -121,21 +121,27 @@ public sealed class MapCheckTests
     }
 
     [Fact]
-    public void An_entrance_too_far_from_its_field_is_reported_in_metres()
+    public void An_entrance_reaches_its_field_however_far_the_road_is()
     {
-        // Road edge at y = 48, field edge at y = 30.
-        var definition = Playable with { Fields = Playable.Fields.SetItem(0, Field(1, "A", Rect(20, 10, 60, 30))) };
+        var definition = Playable with { Fields = Playable.Fields.SetItem(0, Field(1, "A", Rect(20, 5, 60, 10))) };
 
-        Assert.Contains("An entrance to field 'A' is 18 m from the field; at most 10 m is allowed.", Problems(definition));
+        Assert.Empty(Problems(definition));
     }
 
     [Fact]
-    public void The_entrance_limit_is_measured_in_metres()
+    public void A_road_along_a_fields_edge_reaches_the_field()
     {
-        // At 4 m per pixel the 3 px gap to A is 12 m.
-        var definition = Playable with { MetresPerPixel = 4, RoadSegments = Playable.RoadSegments.Select(s => s with { WidthMetres = 16 }).ToValueList() };
+        var definition = Playable with { Fields = Playable.Fields.Add(Field(5, "E", Rect(20, 50, 30, 60))) };
 
-        Assert.Contains(Problems(definition), p => p.StartsWith("An entrance to field 'A' is 12 m"));
+        Assert.Empty(Problems(definition));
+    }
+
+    [Fact]
+    public void A_road_beside_a_field_without_touching_it_does_not_reach_the_field()
+    {
+        var definition = Playable with { Fields = Playable.Fields.Add(Field(5, "E", Rect(20, 51, 30, 60))) };
+
+        Assert.Equal(["Field 'E' can't be reached from a farmyard."], Problems(definition));
     }
 
     [Fact]

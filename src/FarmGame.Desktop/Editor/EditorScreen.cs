@@ -74,11 +74,11 @@ public sealed class EditorScreen : IScreen, IToolHost
     private Task<MapHeader?>? _savingAs;
 
     /// <summary>What the panel was last refreshed for; compared by reference, as maps compare by value.</summary>
-    private readonly record struct PanelState(MapDefinition? Map, IReadOnlyList<MapItem>? Selection, CheckedMap? Checked, bool IsChecking, bool IsDirty, IEditorTool? Tool)
+    private readonly record struct PanelState(MapDefinition? Map, IReadOnlyList<MapItem>? Selection, CheckedMap? Checked, bool IsChecking, bool IsDirty)
     {
         public bool Matches(PanelState other) =>
             ReferenceEquals(Map, other.Map) && ReferenceEquals(Selection, other.Selection) && ReferenceEquals(Checked, other.Checked)
-            && IsChecking == other.IsChecking && IsDirty == other.IsDirty && ReferenceEquals(Tool, other.Tool);
+            && IsChecking == other.IsChecking && IsDirty == other.IsDirty;
     }
 
     /// <param name="renderer">Owned by this screen from here on.</param>
@@ -86,7 +86,7 @@ public sealed class EditorScreen : IScreen, IToolHost
     public EditorScreen(ScreenContext context, CheckedMap map, MapRenderer renderer, bool startWithScale = false)
     {
         _context = context;
-        _document = new EditorDocument(map, context.Maps.Rules);
+        _document = new EditorDocument(map);
         _renderer = renderer;
         _overlay = new MapOverlay(context.Device, context.Ui);
         _meshRenderer = new PixelMeshRenderer(context.Device);
@@ -129,8 +129,6 @@ public sealed class EditorScreen : IScreen, IToolHost
     }
 
     public EditorDocument Document => _document;
-
-    public MapRules Rules => _context.Maps.Rules;
 
     public double TolerancePx => EditorStyle.PickToleranceScreenPx / _camera.Zoom;
 
@@ -475,10 +473,10 @@ public sealed class EditorScreen : IScreen, IToolHost
 
     private void RefreshPanel()
     {
-        var shows = new PanelState(_document.Map, _document.Selection, _document.Checked, _document.IsChecking, _document.History.IsDirty, _tool);
+        var shows = new PanelState(_document.Map, _document.Selection, _document.Checked, _document.IsChecking, _document.History.IsDirty);
         if (_panelShows.Matches(shows)) return;
         _panelShows = shows;
-        _panel.Refresh(_document, _tool);
+        _panel.Refresh(_document);
         _undo.Enabled = _document.History.CanUndo;
         _redo.Enabled = _document.History.CanRedo;
         _save.Text = _document.History.IsDirty ? "Save *" : "Save";

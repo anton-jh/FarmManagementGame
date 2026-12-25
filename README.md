@@ -86,7 +86,7 @@ meet are in docs/02. The format:
     ] }
   ],
   "roadNodes": [ { "id": 1, "position": [50, 306] }, { "id": 2, "position": [405, 306] } ],
-  "roadSegments": [ { "id": 1, "from": 1, "to": 2, "widthMetres": 6 } ],
+  "roadSegments": [ { "id": 1, "from": 1, "to": 2 } ],
   "entrances": [
     { "kind": "section", "id": 1, "field": 1, "segments": [1], "startMetres": 60, "endMetres": 340 },
     { "kind": "point", "id": 2, "field": 1, "node": 2 }
@@ -113,9 +113,6 @@ meet are in docs/02. The format:
 The menu lists each map as Ready, with its number of problems (the first is shown under the list), or with the reason
 it can't be read. Only Ready maps can be started. Failures are written in full to `farmgame.log` next to the
 executable.
-
-Tuning values for these checks, such as how far an entrance may be from its field, are in `data/map-rules.json`.
-The build copies `data/` next to the executable.
 
 ### The placeholder map (development only)
 

@@ -8,12 +8,12 @@ public sealed class MapLibraryTests : IDisposable
 
     public void Dispose() => _root.Delete(recursive: true);
 
-    private MapLibrary Library => new(_root.FullName, TestMaps.Rules);
+    private MapLibrary Library => new(_root.FullName);
 
     [Fact]
     public void A_missing_root_folder_lists_no_maps()
     {
-        Assert.Empty(new MapLibrary(Path.Combine(_root.FullName, "nothing-here"), TestMaps.Rules).List());
+        Assert.Empty(new MapLibrary(Path.Combine(_root.FullName, "nothing-here")).List());
     }
 
     [Fact]

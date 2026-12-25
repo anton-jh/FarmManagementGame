@@ -18,7 +18,7 @@ public sealed class MapContentTests
             Field(1, "North", Part(Rect(0, 0, 10, 10), Rect(2, 2, 4, 4))),
             Field(2, "South", Part(Rect(0, 20, 5, 25)), Part(Rect(6, 20, 9, 25)))),
         RoadNodes = ValueList.Of(Node(1, 0, 15), Node(2, 10, 15), Node(3, 20, 15)),
-        RoadSegments = ValueList.Of(Segment(1, 1, 2), Segment(2, 2, 3, 6.5)),
+        RoadSegments = ValueList.Of(Segment(1, 1, 2), Segment(2, 2, 3)),
         Entrances = ValueList.Of<Entrance>(PointEntrance(1, 1, 2), SectionEntrance(2, 2, 1, 4.5, 2, 1)),
         Boundaries = ValueList.Of(Boundary(1, (0, 10), (10, 10))),
         Farmyards = ValueList.Of(Farmyard(1, "Home", 1)),
@@ -54,7 +54,6 @@ public sealed class MapContentTests
         { Full with { Fields = ValueList.Of(Field(3, "Isle", Part(Rect(0, 0, 9, 9), Ring((1, 1), (2, 2))))) }, "Field 3 has an island with fewer than 3 corners." },
         { Full with { RoadSegments = Full.RoadSegments.Add(Segment(3, 1, 9)) }, "Road segment 3 refers to a road node that doesn't exist." },
         { Full with { RoadSegments = Full.RoadSegments.Add(Segment(3, 1, 1)) }, "Road segment 3 starts and ends at the same node." },
-        { Full with { RoadSegments = Full.RoadSegments.Add(Segment(3, 1, 3, 0)) }, "Road segment 3 must have a positive width, got 0." },
         { Full with { Entrances = ValueList.Of<Entrance>(PointEntrance(1, 9, 1)) }, "Entrance 1 refers to a field that doesn't exist." },
         { Full with { Entrances = ValueList.Of<Entrance>(PointEntrance(1, 1, 9)) }, "Entrance 1 refers to a road node that doesn't exist." },
         { Full with { Entrances = ValueList.Of<Entrance>(SectionEntrance(1, 1, 0, 1, 9)) }, "Entrance 1 runs along road segments that don't exist or don't form one connected stretch." },
@@ -116,28 +115,5 @@ public sealed class MapContentTests
         };
 
         Assert.Equal(expected, definition.ValidateAgainstImage(widthPx, heightPx));
-    }
-
-    [Fact]
-    public void The_shipped_map_rules_file_loads()
-    {
-        var rules = MapRules.LoadFile(Path.Combine(AppContext.BaseDirectory, "data", "map-rules.json"));
-        Assert.Equal(10, rules.EntranceMaxGapMetres);
-    }
-
-    [Fact]
-    public void A_bad_map_rules_file_names_the_file_and_value()
-    {
-        var path = Path.Combine(Path.GetTempPath(), $"farmgame-rules-{Guid.NewGuid():N}.json");
-        File.WriteAllText(path, """{ "entranceMaxGapMetres": -1 }""");
-        try
-        {
-            var ex = Assert.Throws<InvalidDataException>(() => MapRules.LoadFile(path));
-            Assert.Equal($"{path}: 'entranceMaxGapMetres' must be zero or more, got -1.", ex.Message);
-        }
-        finally
-        {
-            File.Delete(path);
-        }
     }
 }

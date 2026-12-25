@@ -131,8 +131,7 @@ internal sealed class AccessCheck(MapDefinition map, FieldLayer fields, RoadNetw
         foreach (var segment in roads.Segments)
         {
             if (!reachableNodes.Contains(segment.From)) continue;
-            var road = LineRasteriser.Capsule(roads.Node(segment.From).Position, roads.Node(segment.To).Position,
-                segment.WidthMetres / 2 / metresPerPixel, widthPx, heightPx);
+            var road = LineRasteriser.Barrier([roads.Node(segment.From).Position, roads.Node(segment.To).Position], widthPx, heightPx);
             for (var y = road.Top; y < road.Bottom; y++)
             {
                 var (first, end) = RunsInRow(y);
@@ -160,7 +159,7 @@ internal sealed class AccessCheck(MapDefinition map, FieldLayer fields, RoadNetw
                     var path = ChainPath.Resolve(roads, section)!;
                     if (!reachableNodes.Contains(path.Nodes[0].Id)) break;
                     var toPx = Math.Min(path.LengthPx, section.EndMetres / metresPerPixel);
-                    foreach (var (x, y, _) in path.Samples(section.StartMetres / metresPerPixel, toPx))
+                    foreach (var (x, y) in path.Samples(section.StartMetres / metresPerPixel, toPx))
                         seeds.Add(NearestRun(runs, x, y));
                     break;
             }

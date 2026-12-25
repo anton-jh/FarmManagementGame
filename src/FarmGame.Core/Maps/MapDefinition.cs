@@ -182,8 +182,6 @@ public sealed record MapDefinition
             if (!nodes.Contains(segment.From) || !nodes.Contains(segment.To))
                 return $"{Capitalise(segment.Id)} refers to a road node that doesn't exist.";
             if (segment.From == segment.To) return $"{Capitalise(segment.Id)} starts and ends at the same node.";
-            if (!(segment.WidthMetres > 0) || double.IsInfinity(segment.WidthMetres))
-                return $"{Capitalise(segment.Id)} must have a positive width, got {segment.WidthMetres.ToString(Inv)}.";
         }
         return null;
     }

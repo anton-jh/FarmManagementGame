@@ -30,9 +30,7 @@ public static class OverlayStyle
     public const float FieldOutlineThicknessPx = 1.5f;
     public const float BoundaryThicknessPx = 3f;
     public const float EntranceSectionThicknessPx = 4f;
-
-    /// <summary>Roads are drawn at their real width, but never thinner than this on screen.</summary>
-    public const float MinRoadThicknessPx = 2f;
+    public const float RoadThicknessPx = 3f;
 
     public const float EntranceMarkerSizePx = 9f;
     public const float FarmyardMarkerSizePx = 14f;

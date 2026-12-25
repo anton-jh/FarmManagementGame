@@ -33,9 +33,6 @@
     <PackageReference Include="NativeFileDialogs.Net" Version="1.3.0.1" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\..\data\**" Link="data\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
-  <ItemGroup>
     <ProjectReference Include="..\FarmGame.Core\FarmGame.Core.csproj" />
   </ItemGroup>
 </Project>

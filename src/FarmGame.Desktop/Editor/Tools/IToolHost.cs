@@ -11,8 +11,6 @@ public interface IToolHost
 {
     EditorDocument Document { get; }
 
-    MapRules Rules { get; }
-
     /// <summary>How near the cursor something must be to hit or snap to it, in map pixels at the current zoom.</summary>
     double TolerancePx { get; }
 

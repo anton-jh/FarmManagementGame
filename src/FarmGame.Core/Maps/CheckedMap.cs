@@ -14,15 +14,15 @@ public sealed class CheckedMap
         Unreachable = check.Unreachable;
     }
 
-    public static CheckedMap Check(MapHeader header, MapRules rules) =>
-        Check(header, new FieldLayer(header.Definition.Fields, header.WidthPx, header.HeightPx), rules);
+    public static CheckedMap Check(MapHeader header) =>
+        Check(header, new FieldLayer(header.Definition.Fields, header.WidthPx, header.HeightPx));
 
     /// <param name="fields">The definition's fields, already worked out for the header's image size.</param>
-    public static CheckedMap Check(MapHeader header, FieldLayer fields, MapRules rules)
+    public static CheckedMap Check(MapHeader header, FieldLayer fields)
     {
         if (fields.WidthPx != header.WidthPx || fields.HeightPx != header.HeightPx)
             throw new ArgumentException("The fields were worked out for another image size.", nameof(fields));
-        return new CheckedMap(header, fields, MapCheck.Run(header.Definition, fields, rules));
+        return new CheckedMap(header, fields, MapCheck.Run(header.Definition, fields));
     }
 
     public MapHeader Header { get; }

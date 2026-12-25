@@ -9,7 +9,7 @@ public sealed record MapListing(MapId Id, string DefinitionPath, CheckedMap? Map
 }
 
 /// <summary>The player's maps: one folder per map under <see cref="RootPath"/>, each holding a <c>map.json</c> and its image.</summary>
-public sealed class MapLibrary(string rootPath, MapRules rules)
+public sealed class MapLibrary(string rootPath)
 {
     public const string DefinitionFileName = "map.json";
 
@@ -22,9 +22,6 @@ public sealed class MapLibrary(string rootPath, MapRules rules)
         "FarmGame", "Maps");
 
     public string RootPath { get; } = Path.GetFullPath(rootPath);
-
-    /// <summary>The rules maps are checked against.</summary>
-    public MapRules Rules { get; } = rules;
 
     public string FolderPath(MapId id) => Path.Combine(RootPath, id.FolderName);
 
@@ -46,7 +43,7 @@ public sealed class MapLibrary(string rootPath, MapRules rules)
 
             try
             {
-                listings.Add(new MapListing(id, definitionPath, CheckedMap.Check(MapLoader.ReadHeader(definitionPath), Rules), null));
+                listings.Add(new MapListing(id, definitionPath, CheckedMap.Check(MapLoader.ReadHeader(definitionPath)), null));
             }
             catch (MapLoadException ex)
             {

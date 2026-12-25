@@ -3,7 +3,6 @@ using FarmGame.Core.Maps;
 using FarmGame.Core.Maps.Content;
 using FarmGame.Core.Maps.Geometry;
 using FarmGame.Desktop.Editor.Model;
-using FarmGame.Desktop.Editor.Tools;
 using FarmGame.Desktop.Ui;
 using Microsoft.Xna.Framework;
 
@@ -100,8 +99,8 @@ public sealed class EditorPanel
         _problems.Bounds = new Rectangle(x, y, width, Math.Max(row * 2, area.Bottom - UiStyle.PaddingPx - y));
     }
 
-    /// <summary>Shows the document's selection and problems. Call when either, the map or the tool changes.</summary>
-    public void Refresh(EditorDocument document, IEditorTool tool)
+    /// <summary>Shows the document's selection and problems. Call when either or the map changes.</summary>
+    public void Refresh(EditorDocument document)
     {
         var map = document.Map;
         var selection = document.Selection;
@@ -109,19 +108,7 @@ public sealed class EditorPanel
         string? caption = null;
         string textValue = "";
 
-        if (tool is RoadTool road)
-        {
-            Show("Road tool", []);
-            caption = "Width of new roads (m)";
-            textValue = NumberText.Format(road.WidthMetres);
-            _commit = text =>
-            {
-                if (NumberText.TryParsePositive(text, out var width)) road.WidthMetres = width;
-                _text.Text = NumberText.Format(road.WidthMetres);
-                return null;
-            };
-        }
-        else switch (selection)
+        switch (selection)
         {
             case []:
                 Show("Map", MapRows(document));
@@ -147,11 +134,6 @@ public sealed class EditorPanel
                 var ids = items.Cast<RoadSegmentItem>().Select(i => i.Segment).ToList();
                 var segments = map.RoadSegments.Where(s => ids.Contains(s.Id)).ToList();
                 Show(segments.Count == 1 ? "Road" : $"{segments.Count} roads", [("Length", LengthText(document, segments.Sum(s => SegmentLengthPx(document.Roads, s))))]);
-                caption = "Width (m)";
-                textValue = segments.Select(s => s.WidthMetres).Distinct().Count() == 1 ? NumberText.Format(segments[0].WidthMetres) : "";
-                _commit = text => NumberText.TryParsePositive(text, out var width)
-                    ? RoadEdits.SetWidth(document.Map, ids, width)
-                    : EditResult.Refused("Type a width in metres, such as 4 or 5.5.");
                 break;
             case var items when items.All(i => i is FieldItem):
                 var fields = items.Cast<FieldItem>().Select(i => document.Field(i.Field)!).ToList();

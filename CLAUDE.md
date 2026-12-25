@@ -5,10 +5,10 @@ These rules override default behaviour.
 ## Project
 
 - 2D farming management/tycoon game in C# on MonoGame. The farm is a real simulated system: continuous, layered soil state stored per pixel. Game speed ranges from real time up to a maximum of about 1 in-game day per real second, with almost any speed in between. Design for the whole range, not just the maximum.
-- One developer, no release yet, no users.
+- Extremely early development: one developer, no release, no users, no saves or maps worth keeping.
 - Multiplayer will be important. The networking model is not chosen yet; don't build one without a plan.
-- Break save files and config formats freely until the first release. No migrations or compatibility shims.
-  - Saves carry a format version. Refuse an incompatible save with a clear message; never load it wrongly.
+- Change save, map and config formats freely until the first release. No migrations, compatibility shims or format version bumps; fix or regenerate local data instead.
+  - Saves and maps carry a format version, which stays at 1 until the first release. Refuse a file in another version with a clear message; never load it wrongly.
 
 ## Design docs
 

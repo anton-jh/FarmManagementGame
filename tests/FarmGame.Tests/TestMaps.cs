@@ -7,8 +7,6 @@ namespace FarmGame.Tests;
 /// <summary>Builders for map content in tests.</summary>
 public static class TestMaps
 {
-    public static readonly MapRules Rules = new() { EntranceMaxGapMetres = 10 };
-
     public static ValueList<PixelPoint> Ring(params (int X, int Y)[] points) => points.Select(p => new PixelPoint(p.X, p.Y)).ToValueList();
 
     /// <summary>The rectangle from (x0, y0) to (x1, y1), clockwise on screen.</summary>
@@ -22,8 +20,7 @@ public static class TestMaps
 
     public static RoadNode Node(int id, int x, int y) => new(new RoadNodeId(id), new PixelPoint(x, y));
 
-    public static RoadSegment Segment(int id, int from, int to, double widthMetres = 4) =>
-        new(new RoadSegmentId(id), new RoadNodeId(from), new RoadNodeId(to), widthMetres);
+    public static RoadSegment Segment(int id, int from, int to) => new(new RoadSegmentId(id), new RoadNodeId(from), new RoadNodeId(to));
 
     public static Boundary Boundary(int id, params (int X, int Y)[] points) => new(new BoundaryId(id), Ring(points));
 
@@ -35,5 +32,5 @@ public static class TestMaps
         new(new EntranceId(id), new FieldId(field), segments.Select(s => new RoadSegmentId(s)).ToValueList(), startMetres, endMetres);
 
     public static CheckedMap Check(MapDefinition definition, int widthPx, int heightPx) =>
-        CheckedMap.Check(new MapHeader(definition, "test/map.json", "test/map.png", widthPx, heightPx), Rules);
+        CheckedMap.Check(new MapHeader(definition, "test/map.json", "test/map.png", widthPx, heightPx));
 }

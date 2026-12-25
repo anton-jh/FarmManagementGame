@@ -16,10 +16,6 @@ internal sealed class PlaceholderMapContent
     /// <summary>Grid edges are traced with points this far apart in warped space.</summary>
     private const float SampleStepPx = 32f;
 
-    private const double MainRoadWidthMetres = 9;
-    private const double SecondaryRoadWidthMetres = 7;
-    private const double YardTrackWidthMetres = 6;
-
     private readonly PlaceholderMapGenerator _layout;
     private readonly int _size;
 
@@ -39,10 +35,10 @@ internal sealed class PlaceholderMapContent
     }
 
     /// <summary>Builds the content; call after <see cref="PlaceholderMapGenerator.Generate"/>.</summary>
-    public static MapDefinition Build(PlaceholderMapGenerator layout, string name, string image, MapRules rules, TextWriter log) =>
-        new PlaceholderMapContent(layout).Build(name, image, rules, log);
+    public static MapDefinition Build(PlaceholderMapGenerator layout, string name, string image, TextWriter log) =>
+        new PlaceholderMapContent(layout).Build(name, image, log);
 
-    private MapDefinition Build(string name, string image, MapRules rules, TextWriter log)
+    private MapDefinition Build(string name, string image, TextWriter log)
     {
         var columns = _layout.Columns;
         for (var c = 0; c <= columns.Count; c++) _verticalLines[c] = TraceVerticalLine(c);
@@ -67,7 +63,7 @@ internal sealed class PlaceholderMapContent
             Entrances = BuildEntrances(definition, mainRoad).ToValueList(),
             Boundaries = BuildHedges().ToValueList(),
         };
-        return OpenHedgesUntilReachable(definition, rules, _size, log);
+        return OpenHedgesUntilReachable(definition, _size, log);
     }
 
     // ---------------------------------------------------------------- fields
@@ -292,10 +288,10 @@ internal sealed class PlaceholderMapContent
             return id;
         }
 
-        void Connect(IReadOnlyList<RoadNodeId> path, double widthMetres)
+        void Connect(IReadOnlyList<RoadNodeId> path)
         {
             for (var i = 1; i < path.Count; i++)
-                segments.Add(new RoadSegment(new RoadSegmentId(segments.Count + 1), path[i - 1], path[i], widthMetres));
+                segments.Add(new RoadSegment(new RoadSegmentId(segments.Count + 1), path[i - 1], path[i]));
         }
 
         PixelPoint OnMainRoad(int x) => new(x, (int)MathF.Round(_layout.MainRoadY(x)));
@@ -322,15 +318,15 @@ internal sealed class PlaceholderMapContent
             if (x == junctionX) junction = id;
             if (x == yardX) yardJunction = id;
         }
-        Connect(mainRoad, MainRoadWidthMetres);
+        Connect(mainRoad);
 
         var junctionPoint = OnMainRoad(junctionX);
         var north = secondaryLine.Where(p => p.Y < junctionPoint.Y - SampleStepPx / 2).Select(AddNode).ToList();
         var south = secondaryLine.Where(p => p.Y > junctionPoint.Y + SampleStepPx / 2).Select(AddNode).ToList();
-        Connect([.. north, junction, .. south], SecondaryRoadWidthMetres);
+        Connect([.. north, junction, .. south]);
 
         var yardNode = AddNode(new PixelPoint(yardX, (yard.Y0 + yard.Y1) / 2));
-        Connect([yardJunction, yardNode], YardTrackWidthMetres);
+        Connect([yardJunction, yardNode]);
         return (nodes, segments, mainRoad, yardNode);
     }
 
@@ -377,11 +373,11 @@ internal sealed class PlaceholderMapContent
     /// Removes the hedges around fields that can't be reached until every field can be. Fields that still can't
     /// be reached once no hedge is left around them are left out.
     /// </summary>
-    private static MapDefinition OpenHedgesUntilReachable(MapDefinition definition, MapRules rules, int size, TextWriter log)
+    private static MapDefinition OpenHedgesUntilReachable(MapDefinition definition, int size, TextWriter log)
     {
         while (true)
         {
-            var map = CheckedMap.Check(new MapHeader(definition, "", "", size, size), rules);
+            var map = CheckedMap.Check(new MapHeader(definition, "", "", size, size));
             if (map.IsPlayable) return definition;
 
             var stuck = map.Problems

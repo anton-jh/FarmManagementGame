@@ -24,9 +24,9 @@ public sealed class MapTileProducer : IDisposable
     private int _tileCount;
     private Exception? _failure;
 
-    public MapTileProducer(string definitionPath, MapRules rules)
+    public MapTileProducer(string definitionPath)
     {
-        _task = Task.Run(() => ProduceAsync(definitionPath, rules, _cancellation.Token));
+        _task = Task.Run(() => ProduceAsync(definitionPath, _cancellation.Token));
     }
 
     /// <summary>Known once the image is decoded and the map checked; null until then.</summary>
@@ -47,11 +47,11 @@ public sealed class MapTileProducer : IDisposable
     /// <summary>Asks the background work to stop. It stops at the next tile; decoding the image can't be interrupted.</summary>
     public void Dispose() => _cancellation.Cancel();
 
-    private async Task ProduceAsync(string definitionPath, MapRules rules, CancellationToken cancellation)
+    private async Task ProduceAsync(string definitionPath, CancellationToken cancellation)
     {
         try
         {
-            var loaded = MapLoader.Load(definitionPath, rules);
+            var loaded = MapLoader.Load(definitionPath);
             cancellation.ThrowIfCancellationRequested();
 
             var bounds = MapTileData.TileBounds(loaded.Imagery.Width, loaded.Imagery.Height);

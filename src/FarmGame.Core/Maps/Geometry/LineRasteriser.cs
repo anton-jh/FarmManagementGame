@@ -2,7 +2,7 @@ using FarmGame.Core.Maps.Content;
 
 namespace FarmGame.Core.Maps.Geometry;
 
-/// <summary>Pixels covered by lines: boundaries (thin, never leaky) and roads (with a width).</summary>
+/// <summary>Pixels touched by lines: boundaries and road centre lines.</summary>
 public static class LineRasteriser
 {
     /// <summary>
@@ -14,69 +14,6 @@ public static class LineRasteriser
         var rows = new SortedDictionary<int, List<(int Start, int End)>>();
         for (var i = 0; i + 1 < points.Count; i++) AddSegmentBarrier(points[i], points[i + 1], widthPx, heightPx, rows);
         return Build(rows);
-    }
-
-    /// <summary>Pixels whose centres are within <paramref name="halfWidthPx"/> of the segment from <paramref name="a"/> to <paramref name="b"/>.</summary>
-    public static PixelSpans Capsule(PixelPoint a, PixelPoint b, double halfWidthPx, int widthPx, int heightPx)
-    {
-        var rows = new SortedDictionary<int, List<(int Start, int End)>>();
-        var top = Math.Max(0, (int)Math.Floor(Math.Min(a.Y, b.Y) - halfWidthPx - 1));
-        var bottom = Math.Min(heightPx, (int)Math.Ceiling(Math.Max(a.Y, b.Y) + halfWidthPx + 1));
-        for (var y = top; y < bottom; y++)
-        {
-            if (CapsuleRow(a, b, halfWidthPx, y + 0.5) is not var (lo, hi)) continue;
-            // Columns whose centre x + 0.5 lies in [lo, hi].
-            var start = Math.Max(0, (int)Math.Ceiling(lo - 0.5));
-            var end = Math.Min(widthPx, (int)Math.Floor(hi - 0.5) + 1);
-            if (end > start) rows[y] = [(start, end)];
-        }
-        return Build(rows);
-    }
-
-    /// <summary>Where the row line Y = <paramref name="cy"/> runs inside the capsule, or null.</summary>
-    private static (double Lo, double Hi)? CapsuleRow(PixelPoint a, PixelPoint b, double r, double cy)
-    {
-        double lo = double.PositiveInfinity, hi = double.NegativeInfinity;
-
-        void Disc(PixelPoint p)
-        {
-            var dy = cy - p.Y;
-            if (dy * dy > r * r) return;
-            var half = Math.Sqrt(r * r - dy * dy);
-            lo = Math.Min(lo, p.X - half);
-            hi = Math.Max(hi, p.X + half);
-        }
-
-        Disc(a);
-        Disc(b);
-
-        double dx = b.X - a.X, dyS = b.Y - a.Y;
-        var lengthSq = dx * dx + dyS * dyS;
-        if (lengthSq > 0)
-        {
-            // The band: projection onto the segment within [0, 1] and perpendicular distance <= r.
-            // Both conditions are linear in x along the row, so each gives an interval.
-            var length = Math.Sqrt(lengthSq);
-            var (pLo, pHi) = Interval(dx / lengthSq, ((cy - a.Y) * dyS - a.X * dx) / lengthSq, 0, 1);
-            var (dLo, dHi) = Interval(-dyS / length, (dx * (cy - a.Y) + dyS * a.X) / length, -r, r);
-            var bandLo = Math.Max(pLo, dLo);
-            var bandHi = Math.Min(pHi, dHi);
-            if (bandLo <= bandHi)
-            {
-                lo = Math.Min(lo, bandLo);
-                hi = Math.Max(hi, bandHi);
-            }
-        }
-        return lo <= hi ? (lo, hi) : null;
-    }
-
-    /// <summary>The x values where <c>k·x + c</c> lies in [min, max].</summary>
-    private static (double Lo, double Hi) Interval(double k, double c, double min, double max)
-    {
-        if (k == 0) return c >= min && c <= max ? (double.NegativeInfinity, double.PositiveInfinity) : (1, 0);
-        var x1 = (min - c) / k;
-        var x2 = (max - c) / k;
-        return x1 <= x2 ? (x1, x2) : (x2, x1);
     }
 
     private static void AddSegmentBarrier(PixelPoint a, PixelPoint b, int widthPx, int heightPx, SortedDictionary<int, List<(int, int)>> rows)

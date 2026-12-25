@@ -11,7 +11,6 @@ namespace FarmGame.Desktop.Editor;
 /// </summary>
 public sealed class EditorDocument
 {
-    private readonly MapRules _rules;
     private IReadOnlyList<MapItem> _selection = [];
     private MapDefinition _derivedFrom;
     private FieldLayer _fields;
@@ -20,9 +19,8 @@ public sealed class EditorDocument
     private MapDefinition? _checking;
     private MapDefinition? _checkFailedFor;
 
-    public EditorDocument(CheckedMap map, MapRules rules)
+    public EditorDocument(CheckedMap map)
     {
-        _rules = rules;
         Header = map.Header;
         History = new EditHistory(map.Definition);
         _derivedFrom = map.Definition;
@@ -86,18 +84,17 @@ public sealed class EditorDocument
         {
             var header = Header with { Definition = Map };
             var fields = Fields;
-            var rules = _rules;
             _checking = Map;
-            _check = Task.Run(() => Check(header, fields, rules));
+            _check = Task.Run(() => Check(header, fields));
         }
     }
 
     /// <summary>Runs on a worker; a failure is logged there, so a check still running when the editor closes needs no one to wait for it.</summary>
-    private static CheckedMap? Check(MapHeader header, FieldLayer fields, MapRules rules)
+    private static CheckedMap? Check(MapHeader header, FieldLayer fields)
     {
         try
         {
-            return CheckedMap.Check(header, fields, rules);
+            return CheckedMap.Check(header, fields);
         }
         catch (Exception ex)
         {

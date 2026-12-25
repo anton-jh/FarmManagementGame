@@ -9,9 +9,9 @@ namespace FarmGame.Desktop.Map;
 /// Main-thread half of map loading: uploads the tiles a <see cref="MapTileProducer"/> prepares, a few per frame
 /// within a time budget, so the game keeps drawing while a large map loads.
 /// </summary>
-public sealed class MapImageryLoader(GraphicsDevice device, string definitionPath, MapRules rules) : IDisposable
+public sealed class MapImageryLoader(GraphicsDevice device, string definitionPath) : IDisposable
 {
-    private readonly MapTileProducer _producer = new(definitionPath, rules);
+    private readonly MapTileProducer _producer = new(definitionPath);
     private readonly List<MapTile> _uploaded = [];
     private readonly Stopwatch _budgetClock = new();
     private bool _resultTaken;

@@ -29,8 +29,7 @@ var stopwatch = Stopwatch.StartNew();
 Console.WriteLine($"Generating {size}×{size} placeholder map (seed {seed})…");
 var generator = new PlaceholderMapGenerator(size, seed);
 var rgb = generator.Generate();
-var rules = MapRules.LoadFile(Path.Combine(AppContext.BaseDirectory, "data", "map-rules.json"));
-var definition = PlaceholderMapContent.Build(generator, "Placeholder Farm", "map.png", rules, Console.Out);
+var definition = PlaceholderMapContent.Build(generator, "Placeholder Farm", "map.png", Console.Out);
 
 Directory.CreateDirectory(outDir);
 var imagePath = Path.Combine(outDir, "map.png");

@@ -11,11 +11,11 @@ public sealed record MapProblem(string Message, PixelPoint? Location);
 public sealed record MapCheckResult(IReadOnlyList<MapProblem> Problems, PixelSpans Unreachable);
 
 /// <summary>
-/// Finds what makes a valid map unplayable: no scale, no farmyard, broken fields, entrances too far from their
-/// field, and fields a vehicle can't reach from a farmyard.
+/// Finds what makes a valid map unplayable: no scale, no farmyard, broken fields, entrances off their road, and
+/// fields a vehicle can't reach from a farmyard.
 /// <para>
-/// Access rules (02-world-and-map): from a road into a field only through an entrance, or where the road runs
-/// inside the field; from a field into another wherever they share an edge. A boundary blocks the implied access
+/// Access rules (02-world-and-map): from a road into a field only through an entrance, or where the road's centre
+/// line touches the field; from a field into another wherever they share an edge. A boundary blocks the implied access
 /// where it lies, but not an entrance. Roads count only if they connect to a farmyard.
 /// </para>
 /// </summary>
@@ -24,7 +24,7 @@ public static class MapCheck
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     /// <param name="fields">The map's fields, already worked out.</param>
-    public static MapCheckResult Run(MapDefinition map, FieldLayer fields, MapRules rules)
+    public static MapCheckResult Run(MapDefinition map, FieldLayer fields)
     {
         var widthPx = fields.WidthPx;
         var heightPx = fields.HeightPx;
@@ -47,8 +47,7 @@ public static class MapCheck
         // Everything below measures in metres.
         if (map.MetresPerPixel is not { } metresPerPixel) return new MapCheckResult(problems, PixelSpans.Empty);
 
-        var maxGapPx = rules.EntranceMaxGapMetres / metresPerPixel;
-        foreach (var entrance in map.Entrances) CheckEntranceDistance(entrance, fields, roads, metresPerPixel, maxGapPx, problems);
+        foreach (var section in map.Entrances.OfType<SectionEntrance>()) CheckSectionEnd(section, fields, roads, metresPerPixel, problems);
 
         var unreachable = new AccessCheck(map, fields, roads, widthPx, heightPx, metresPerPixel).Run(problems);
         return new MapCheckResult(problems, unreachable);
@@ -103,62 +102,20 @@ public static class MapCheck
         }
     }
 
-    private static void CheckEntranceDistance(Entrance entrance, FieldLayer fields, RoadNetwork roads, double metresPerPixel, double maxGapPx, List<MapProblem> problems)
+    private static void CheckSectionEnd(SectionEntrance section, FieldLayer fields, RoadNetwork roads, double metresPerPixel, List<MapProblem> problems)
     {
-        var pixels = FieldOf(fields, entrance.Field);
-        if (pixels is null || pixels.IsEmpty) return;
-        var name = FieldName(fields, entrance.Field);
-
-        switch (entrance)
-        {
-            case PointEntrance point:
-            {
-                var segments = roads.SegmentsAtNode(point.Node);
-                if (segments.Count == 0) return;
-                var position = roads.Node(point.Node).Position;
-                var halfWidthPx = segments.Max(s => s.WidthMetres) / 2 / metresPerPixel;
-                var gapPx = pixels.DistanceTo(position.X, position.Y) - halfWidthPx;
-                if (gapPx > maxGapPx) problems.Add(TooFar(name, gapPx, maxGapPx, metresPerPixel, position));
-                break;
-            }
-            case SectionEntrance section:
-            {
-                var path = ChainPath.Resolve(roads, section)!;
-                var startPx = section.StartMetres / metresPerPixel;
-                var endPx = section.EndMetres / metresPerPixel;
-                if (endPx > path.LengthPx * (1 + 1e-9))
-                {
-                    problems.Add(new MapProblem(string.Create(Inv,
-                        $"An entrance to {name} runs past the end of its road ({section.EndMetres:0} m along a road {path.LengthPx * metresPerPixel:0} m long)."),
-                        EndOf(path)));
-                    return;
-                }
-                var worst = double.NegativeInfinity;
-                (double X, double Y) worstAt = default;
-                foreach (var sample in path.Samples(startPx, endPx))
-                {
-                    var gapPx = pixels.DistanceTo(sample.X, sample.Y) - sample.Segment.WidthMetres / 2 / metresPerPixel;
-                    if (gapPx <= worst) continue;
-                    worst = gapPx;
-                    worstAt = (sample.X, sample.Y);
-                }
-                if (worst > maxGapPx)
-                    problems.Add(TooFar(name, worst, maxGapPx, metresPerPixel, new PixelPoint((int)Math.Round(worstAt.X), (int)Math.Round(worstAt.Y))));
-                break;
-            }
-        }
+        var path = ChainPath.Resolve(roads, section)!;
+        if (section.EndMetres / metresPerPixel <= path.LengthPx * (1 + 1e-9)) return;
+        problems.Add(new MapProblem(string.Create(Inv,
+            $"An entrance to {FieldName(fields, section.Field)} runs past the end of its road ({section.EndMetres:0} m along a road {path.LengthPx * metresPerPixel:0} m long)."),
+            EndOf(path)));
     }
 
     private static PixelPoint EndOf(ChainPath path)
     {
-        var (x, y, _) = path.PointAt(path.LengthPx);
+        var (x, y) = path.PointAt(path.LengthPx);
         return new PixelPoint((int)Math.Round(x), (int)Math.Round(y));
     }
-
-    private static MapProblem TooFar(string fieldName, double gapPx, double maxGapPx, double metresPerPixel, PixelPoint at) =>
-        new(string.Create(Inv, $"An entrance to {fieldName} is {gapPx * metresPerPixel:0.#} m from the field; at most {maxGapPx * metresPerPixel:0.#} m is allowed."), at);
-
-    internal static PixelSpans? FieldOf(FieldLayer fields, FieldId id) => fields.Fields.FirstOrDefault(f => f.Field.Id == id)?.Pixels;
 
     private static string FieldName(FieldLayer fields, FieldId id) =>
         fields.Fields.FirstOrDefault(f => f.Field.Id == id) is { } f ? $"field '{f.Field.Name}'" : id.ToString();
