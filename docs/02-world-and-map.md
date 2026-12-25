@@ -136,13 +136,10 @@ The editor is part of the game app. The main menu opens it on an existing map, o
 - **Problems** (Playable maps above) are checked in the background after every edit and listed beside the map. Choosing one shows where it is. Pixels no farmyard can reach are tinted red.
 - A map with problems can be saved but not played. Saving writes a temporary file and then moves it into place.
 - Leaving the editor, or closing the window, with unsaved changes asks first.
-
-Defaults chosen while building the editor, not yet reviewed:
-
-- Split: the larger piece keeps the field's ID and name; the other becomes a new field. Each entrance goes to the piece nearer to it.
-- Join: the first selected field keeps its ID and name and takes over the others' entrances.
-- Deleting takes what depends on it: a field's entrances, a junction's roads, and the entrances and farmyards on those roads. A farmyard's junction goes with it when nothing else uses the junction.
-- A farmyard moves with its junction.
+- **Split:** the larger piece keeps the field's ID and name; the other becomes a new field. Each entrance goes to the piece nearer to it.
+- **Join:** the first selected field keeps its ID and name and takes over the others' entrances.
+- **Deleting** takes what depends on it: a field's entrances, a junction's roads, and the entrances and farmyards on those roads. A farmyard's junction goes with it when nothing else uses the junction.
+- **A farmyard moves with its junction.**
 - New roads are 4 m wide.
 
 ## Camera and level of detail
