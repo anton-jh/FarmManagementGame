@@ -16,8 +16,13 @@ The MonoGame content builder is a local dotnet tool and restores on the first bu
 dotnet run --project src/FarmGame.Desktop
 ```
 
-The game opens on the main menu. **New game** lists the maps in the maps folder (see Maps below); choose one to
-open it. There is no simulation yet, so a new game is the map view.
+The game opens on the main menu:
+
+- **New game** lists the maps in the maps folder (see Maps below). Choose one to open it. There is no simulation yet,
+  so a new game is the map view.
+- **Map editor** lists the maps, including ones with problems, and opens the chosen one in the editor.
+- **New map from image...** asks for an image (PNG, JPEG or BMP) and a name, copies the image into a new map folder
+  and opens it in the editor, starting with the Scale tool.
 
 ## Controls
 
@@ -37,6 +42,27 @@ Map view:
 | Tab | Show or hide the map content (fields, roads, entrances, boundaries, farmyards) |
 | F1 | Show or hide the controls help |
 | Esc | Back to the main menu |
+
+Map editor (F1 shows these keys in the editor). The camera keys above work too, except Tab, Esc and F1, which are
+listed here.
+
+| Input | Action |
+|---|---|
+| V F I C R N B M K | Tools: Select, Field, Island, Split, Road, Entrance, Boundary, Farmyard, Scale |
+| Click | Select tool: select. Drawing tools: add a point |
+| Shift+click | Add to or take from the selection |
+| Drag | Select tool: move a corner, boundary point or junction. Dragging an edge or road adds a point there |
+| Alt (held) | Don't snap; a dragged corner leaves the corners that share its place |
+| Enter, double-click | Finish drawing (or click the first corner of an outline) |
+| Backspace | Take back the last point |
+| J | Join the selected fields |
+| Delete | Delete the selection |
+| Ctrl+Z, Ctrl+Y (or Ctrl+Shift+Z) | Undo, redo |
+| Ctrl+S, Ctrl+Shift+S | Save, save as a new map (also buttons in the toolbar) |
+| Tab | Show or hide the map content |
+| O | Dim the image |
+| F1 | Show or hide the keys |
+| Esc | Cancel drawing, then clear the selection, then close the editor (asks first if there are unsaved changes) |
 
 ## Maps
 
@@ -75,7 +101,9 @@ meet are in docs/02. The format:
 - IDs are positive and unique per kind. Every reference must exist.
 - A section entrance runs along a chain of connected `segments`, from `startMetres` to `endMetres` measured from the
   chain's start: the end of the first segment that isn't shared with the second (for one segment, its `from` node).
-- `image` is relative to `map.json`. It is decoded with StbImageSharp; PNG and BMP have been tested.
+- `image` is relative to `map.json`. It is decoded with StbImageSharp; PNG and BMP have been tested, JPEG hasn't.
+- The editor's file dialog is NativeFileDialogs.Net. It has only been tried on Windows; on Linux it may need GTK
+  (not checked).
 - Images up to 268,435,456 pixels (16384 × 16384) load. Larger ones are refused at load with a message.
 - The renderer cuts the image into 1024×1024 GPU tiles and draws only the tiles in view, so the map can be larger
   than the GPU's texture size limit. Tiles are prepared on a background thread while a progress bar shows.
@@ -110,9 +138,9 @@ dotnet run --project tools/FarmGame.MapGen -c Release -- --size 4096 --seed 2026
 | Project | Role |
 |---|---|
 | `src/FarmGame.Core` | World, map files and content (`Maps`: format, field pixels, checks) and simulation. Doesn't reference MonoGame, so it runs headless (docs/01). |
-| `src/FarmGame.Desktop` | The MonoGame app, grouped by feature: `Screens` (screen stack), `Menu`, `Map` (loading, map view and `Overlays` for map content), `Camera`, `Hud`, `Input`, `Errors`, `Ui` (shared style and controls) |
+| `src/FarmGame.Desktop` | The MonoGame app, grouped by feature: `Screens` (screen stack), `Menu`, `Map` (loading, map view and `Overlays` for map content), `Editor` (the map editor: `Model` holds the edits, without MonoGame; `Tools` the editor tools), `Camera`, `Hud`, `Input`, `Errors`, `Ui` (shared style and controls). Uses Clipper2 for field shapes in the editor and NativeFileDialogs.Net for the image picker. |
 | `data` | Tuning values read at startup, copied next to the executable |
-| `tests/FarmGame.Tests` | xUnit tests for Core and for the camera maths |
+| `tests/FarmGame.Tests` | xUnit tests for Core, the editor's edits and the camera maths |
 | `tools/FarmGame.MapGen` | Generates the placeholder map (development only) |
 
 ```powershell

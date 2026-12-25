@@ -8,6 +8,7 @@ namespace FarmGame.Desktop.Camera;
 /// Map navigation:
 /// WASD / arrows pan (Shift = faster), right- or middle-drag pans, mouse wheel zooms at the cursor,
 /// Q / E or PageUp / PageDown zoom at the screen centre, Home fits the whole map.
+/// Keys are ignored while Ctrl or Alt is held, so they stay free for shortcuts such as Ctrl+S.
 /// </summary>
 public sealed class CameraController(Camera2D camera)
 {
@@ -17,7 +18,14 @@ public sealed class CameraController(Camera2D camera)
     private const float WheelZoomFactorPerNotch = 1.2f;
     private const float KeyZoomFactorPerSecond = 3f;
 
-    public void Update(InputState input, float deltaSeconds, bool mouseActive)
+    /// <param name="keyboardActive">False while the UI has the keyboard.</param>
+    public void Update(InputState input, float deltaSeconds, bool mouseActive, bool keyboardActive)
+    {
+        if (keyboardActive && !input.Ctrl && !input.Alt) UpdateKeys(input, deltaSeconds);
+        if (mouseActive) UpdateMouse(input);
+    }
+
+    private void UpdateKeys(InputState input, float deltaSeconds)
     {
         // Keyboard pan.
         var direction = Vector2.Zero;
@@ -39,9 +47,10 @@ public sealed class CameraController(Camera2D camera)
             camera.ZoomAt(centre, MathF.Pow(KeyZoomFactorPerSecond, -deltaSeconds));
 
         if (input.WasPressed(Keys.Home)) camera.FitToWorld();
+    }
 
-        if (!mouseActive) return;
-
+    private void UpdateMouse(InputState input)
+    {
         // Drag to pan: the world point under the cursor stays under the cursor.
         var dragging = input.Mouse.RightButton == ButtonState.Pressed || input.Mouse.MiddleButton == ButtonState.Pressed;
         var wasDragging = input.PreviousMouse.RightButton == ButtonState.Pressed || input.PreviousMouse.MiddleButton == ButtonState.Pressed;

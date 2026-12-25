@@ -2,9 +2,10 @@ namespace FarmGame.Core.Maps.Geometry;
 
 /// <summary>
 /// A set of map pixels stored as horizontal runs, row by row: compact for map-sized areas and quick to walk.
-/// Each run is <c>[Start, End)</c>; runs in a row are sorted, don't overlap and don't touch. Immutable.
+/// Each run is <c>[Start, End)</c>; runs in a row are sorted, don't overlap and don't touch. Immutable, and
+/// compared by the pixels it holds.
 /// </summary>
-public sealed class PixelSpans
+public sealed class PixelSpans : IEquatable<PixelSpans>
 {
     public static PixelSpans Empty { get; } = new(0, [0], []);
 
@@ -69,6 +70,37 @@ public sealed class PixelSpans
         }
         return false;
     }
+
+    /// <summary>
+    /// Distance from a point to the nearest edge of the pixels, approximated as the distance to the nearest pixel
+    /// centre less half a pixel; 0 inside. Infinite for an empty set.
+    /// </summary>
+    public double DistanceTo(double x, double y)
+    {
+        var best = double.PositiveInfinity;
+        for (var row = Top; row < Bottom; row++)
+        {
+            var dy = row + 0.5 - y;
+            if (dy * dy >= best) continue;
+            var runs = Row(row);
+            for (var i = 0; i < runs.Length; i += 2)
+            {
+                var dx = Math.Clamp(x, runs[i] + 0.5, runs[i + 1] - 0.5) - x;
+                best = Math.Min(best, dx * dx + dy * dy);
+            }
+        }
+        return Math.Max(0, Math.Sqrt(best) - 0.5);
+    }
+
+    /// <summary>Same pixels. Sets are stored in one canonical form (no empty rows at either end, runs merged), so the arrays compare directly.</summary>
+    public bool Equals(PixelSpans? other) =>
+        other is not null && (ReferenceEquals(this, other) ||
+                              (PixelCount == other.PixelCount && (IsEmpty || Top == other.Top) &&
+                               _rowStart.AsSpan().SequenceEqual(other._rowStart) && _xs.AsSpan().SequenceEqual(other._xs)));
+
+    public override bool Equals(object? obj) => Equals(obj as PixelSpans);
+
+    public override int GetHashCode() => HashCode.Combine(IsEmpty ? 0 : Top, PixelCount, RowCount);
 
     /// <summary>Pixels in this set and not in <paramref name="other"/>.</summary>
     public PixelSpans Except(PixelSpans other) => Combine(this, other, static (a, b) => a && !b);

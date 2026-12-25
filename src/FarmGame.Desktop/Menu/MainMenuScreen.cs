@@ -1,3 +1,4 @@
+using FarmGame.Desktop.Editor;
 using FarmGame.Desktop.Input;
 using FarmGame.Desktop.Map;
 using FarmGame.Desktop.Screens;
@@ -8,7 +9,7 @@ using Microsoft.Xna.Framework.Input;
 
 namespace FarmGame.Desktop.Menu;
 
-/// <summary>The first screen: start a game or quit. Esc quits.</summary>
+/// <summary>The first screen: start a game, edit or make a map, or quit. Esc quits.</summary>
 public sealed class MainMenuScreen : IScreen
 {
     private const int ColumnWidthPx = 260;
@@ -17,6 +18,8 @@ public sealed class MainMenuScreen : IScreen
     private readonly UiRoot _ui;
     private readonly Label _title;
     private readonly Button[] _buttons;
+    private readonly NewMapFlow _newMap;
+    private readonly Label _busy;
 
     public MainMenuScreen(ScreenContext context)
     {
@@ -27,12 +30,20 @@ public sealed class MainMenuScreen : IScreen
         var newGame = new Button("New game") { Primary = true };
         newGame.Clicked += () => context.Screens.Push(new MapPickerScreen(context, "New game", "Start", playableOnly: true,
             (map, renderer) => new MapScreen(context, map, renderer)));
+        var editMap = new Button("Map editor");
+        editMap.Clicked += () => context.Screens.Push(new MapPickerScreen(context, "Map editor", "Edit", playableOnly: false,
+            (map, renderer) => new EditorScreen(context, map, renderer)));
+        _newMap = new NewMapFlow(context, _ui);
+        var newMap = new Button("New map from image...");
+        newMap.Clicked += _newMap.Start;
         var quit = new Button("Quit");
         quit.Clicked += context.Screens.Quit;
-        _buttons = [newGame, quit];
+        _buttons = [newGame, editMap, newMap, quit];
+        _busy = new Label(context.Ui, "Copying the image...") { Colour = UiStyle.MutedTextColour, Visible = false };
 
         _ui.Add(_title);
         foreach (var button in _buttons) _ui.Add(button);
+        _ui.Add(_busy);
     }
 
     public void SetViewport(Point viewportSizePx)
@@ -48,13 +59,17 @@ public sealed class MainMenuScreen : IScreen
             button.Bounds = new Rectangle(x, y, ColumnWidthPx, ui.ControlHeightPx);
             y += ui.ControlHeightPx + UiStyle.SpacingPx;
         }
+        _busy.Bounds = new Rectangle(x, y, ColumnWidthPx, ui.ControlHeightPx);
         _ui.SetViewport(viewportSizePx);
     }
 
     public void Update(InputState input, float deltaSeconds, bool mouseActive)
     {
+        _newMap.Update();
+        foreach (var button in _buttons) button.Enabled = !_newMap.IsBusy;
+        _busy.Visible = _newMap.IsBusy;
         _ui.Update(input, deltaSeconds, mouseActive);
-        if (_ui.CapturedKeyboard) return;
+        if (_ui.CapturedKeyboard || _newMap.IsBusy) return;
         if (input.WasPressed(Keys.Escape)) _context.Screens.Quit();
     }
 

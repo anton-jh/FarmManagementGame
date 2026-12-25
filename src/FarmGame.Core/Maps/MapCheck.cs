@@ -7,6 +7,9 @@ namespace FarmGame.Core.Maps;
 /// <summary>Something that stops a map from being played, in plain words, with where on the map it is if that is known.</summary>
 public sealed record MapProblem(string Message, PixelPoint? Location);
 
+/// <param name="Unreachable">Field pixels a vehicle can't reach from a farmyard; empty when access wasn't worked out (no scale).</param>
+public sealed record MapCheckResult(IReadOnlyList<MapProblem> Problems, PixelSpans Unreachable);
+
 /// <summary>
 /// Finds what makes a valid map unplayable: no scale, no farmyard, broken fields, entrances too far from their
 /// field, and fields a vehicle can't reach from a farmyard.
@@ -20,12 +23,11 @@ public static class MapCheck
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
-    public static IReadOnlyList<MapProblem> Run(MapDefinition map, int widthPx, int heightPx, MapRules rules) =>
-        Run(map, new FieldLayer(map.Fields, widthPx, heightPx), widthPx, heightPx, rules);
-
     /// <param name="fields">The map's fields, already worked out.</param>
-    public static IReadOnlyList<MapProblem> Run(MapDefinition map, FieldLayer fields, int widthPx, int heightPx, MapRules rules)
+    public static MapCheckResult Run(MapDefinition map, FieldLayer fields, MapRules rules)
     {
+        var widthPx = fields.WidthPx;
+        var heightPx = fields.HeightPx;
         var problems = new List<MapProblem>();
         var roads = map.Roads();
 
@@ -43,13 +45,13 @@ public static class MapCheck
                 problems.Add(new MapProblem($"An entrance to {FieldName(fields, entrance.Field)} isn't on a road.", roads.Node(point.Node).Position));
 
         // Everything below measures in metres.
-        if (map.MetresPerPixel is not { } metresPerPixel) return problems;
+        if (map.MetresPerPixel is not { } metresPerPixel) return new MapCheckResult(problems, PixelSpans.Empty);
 
         var maxGapPx = rules.EntranceMaxGapMetres / metresPerPixel;
         foreach (var entrance in map.Entrances) CheckEntranceDistance(entrance, fields, roads, metresPerPixel, maxGapPx, problems);
 
-        new AccessCheck(map, fields, roads, widthPx, heightPx, metresPerPixel).Run(problems);
-        return problems;
+        var unreachable = new AccessCheck(map, fields, roads, widthPx, heightPx, metresPerPixel).Run(problems);
+        return new MapCheckResult(problems, unreachable);
     }
 
     private static void CheckFields(FieldLayer fields, List<MapProblem> problems)
@@ -115,7 +117,7 @@ public static class MapCheck
                 if (segments.Count == 0) return;
                 var position = roads.Node(point.Node).Position;
                 var halfWidthPx = segments.Max(s => s.WidthMetres) / 2 / metresPerPixel;
-                var gapPx = DistanceToPixels(pixels, position.X, position.Y) - halfWidthPx;
+                var gapPx = pixels.DistanceTo(position.X, position.Y) - halfWidthPx;
                 if (gapPx > maxGapPx) problems.Add(TooFar(name, gapPx, maxGapPx, metresPerPixel, position));
                 break;
             }
@@ -135,7 +137,7 @@ public static class MapCheck
                 (double X, double Y) worstAt = default;
                 foreach (var sample in path.Samples(startPx, endPx))
                 {
-                    var gapPx = DistanceToPixels(pixels, sample.X, sample.Y) - sample.Segment.WidthMetres / 2 / metresPerPixel;
+                    var gapPx = pixels.DistanceTo(sample.X, sample.Y) - sample.Segment.WidthMetres / 2 / metresPerPixel;
                     if (gapPx <= worst) continue;
                     worst = gapPx;
                     worstAt = (sample.X, sample.Y);
@@ -155,24 +157,6 @@ public static class MapCheck
 
     private static MapProblem TooFar(string fieldName, double gapPx, double maxGapPx, double metresPerPixel, PixelPoint at) =>
         new(string.Create(Inv, $"An entrance to {fieldName} is {gapPx * metresPerPixel:0.#} m from the field; at most {maxGapPx * metresPerPixel:0.#} m is allowed."), at);
-
-    /// <summary>Distance from a point to the nearest edge of the pixels, approximated as the distance to the nearest pixel centre less half a pixel.</summary>
-    internal static double DistanceToPixels(PixelSpans pixels, double x, double y)
-    {
-        var best = double.PositiveInfinity;
-        for (var row = pixels.Top; row < pixels.Bottom; row++)
-        {
-            var dy = row + 0.5 - y;
-            if (dy * dy >= best) continue;
-            var runs = pixels.Row(row);
-            for (var i = 0; i < runs.Length; i += 2)
-            {
-                var dx = Math.Clamp(x, runs[i] + 0.5, runs[i + 1] - 0.5) - x;
-                best = Math.Min(best, dx * dx + dy * dy);
-            }
-        }
-        return Math.Max(0, Math.Sqrt(best) - 0.5);
-    }
 
     internal static PixelSpans? FieldOf(FieldLayer fields, FieldId id) => fields.Fields.FirstOrDefault(f => f.Field.Id == id)?.Pixels;
 

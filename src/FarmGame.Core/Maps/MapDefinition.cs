@@ -92,6 +92,19 @@ public sealed record MapDefinition
 
     public string ToJson() => JsonSerializer.Serialize(this, JsonOptions);
 
+    /// <summary>
+    /// Writes the definition to a temporary file next to <paramref name="path"/>, then moves it into place, so a
+    /// failed save never damages the file already there.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The definition isn't valid; that is a bug in the caller.</exception>
+    /// <exception cref="IOException">The file couldn't be written.</exception>
+    /// <exception cref="UnauthorizedAccessException">The file couldn't be written.</exception>
+    public void SaveFile(string path)
+    {
+        if (Validate() is { } error) throw new InvalidOperationException($"Refusing to save an invalid map definition: {error}");
+        MapFiles.WriteAtomically(path, temp => File.WriteAllText(temp, ToJson()));
+    }
+
     /// <summary>The first thing that makes this definition unusable, in plain words; null if there is none.</summary>
     public string? Validate()
     {

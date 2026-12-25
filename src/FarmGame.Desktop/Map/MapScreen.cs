@@ -33,7 +33,8 @@ public sealed class MapScreen : IScreen
         _world = map.ToWorld();
         _fields = map.Fields;
         _renderer = renderer;
-        _overlay = new MapOverlay(context.Device, context.Ui, map);
+        _overlay = new MapOverlay(context.Device, context.Ui);
+        _overlay.Update(map.Definition, map.Fields);
         _camera = new Camera2D(new Vector2(_world.WidthPx, _world.HeightPx), context.ViewportSizePx);
         _cameraController = new CameraController(_camera);
         _hud = new HudOverlay(context.Ui);
@@ -50,7 +51,7 @@ public sealed class MapScreen : IScreen
         }
         if (input.WasPressed(Keys.F1)) _hud.ShowControls = !_hud.ShowControls;
         if (input.WasPressed(Keys.Tab)) _overlay.Visible = !_overlay.Visible;
-        _cameraController.Update(input, deltaSeconds, mouseActive);
+        _cameraController.Update(input, deltaSeconds, mouseActive, keyboardActive: true);
         _cursorScreen = mouseActive ? input.MousePosition : null;
     }
 
@@ -58,7 +59,7 @@ public sealed class MapScreen : IScreen
     {
         _frameRate.CountFrame();
         _renderer.Draw(spriteBatch, _camera);
-        _overlay.Draw(_context.Device, spriteBatch, _camera);
+        _overlay.Draw(spriteBatch, _camera);
         _hud.Draw(spriteBatch, _camera, _world, _fields, _cursorScreen, _frameRate.FramesPerSecond);
     }
 

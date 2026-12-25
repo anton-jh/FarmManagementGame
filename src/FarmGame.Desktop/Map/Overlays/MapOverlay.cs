@@ -10,30 +10,31 @@ namespace FarmGame.Desktop.Map.Overlays;
 
 /// <summary>
 /// Draws a map's content over its imagery: field fills and outlines, roads, boundaries, entrances, farmyards
-/// and labels. Everything is prepared once from the map; drawing allocates nothing.
+/// and labels. Everything is prepared in <see cref="Update"/>, which only rebuilds the fills of fields that changed;
+/// drawing allocates nothing.
 /// </summary>
-public sealed class MapOverlay : IDisposable
+public sealed class MapOverlay(GraphicsDevice device, UiStyle ui) : IDisposable
 {
-    private readonly UiStyle _ui;
-    private readonly FieldFillMesh _fills;
-    private readonly Vector2[][] _fieldRings;
-    private readonly (Vector2 A, Vector2 B, float WidthPx)[] _roads;
-    private readonly Vector2[][] _boundaries;
-    private readonly Vector2[] _pointEntrances;
-    private readonly Vector2[][] _sectionEntrances;
-    private readonly Label[] _farmyards;
-    private readonly Label[] _fieldLabels;
+    private readonly UiStyle _ui = ui;
+    private readonly FieldFills _fills = new(device);
+    private readonly PixelMeshRenderer _meshRenderer = new(device);
+    private Vector2[][] _fieldRings = [];
+    private (Vector2 A, Vector2 B, float WidthPx)[] _roads = [];
+    private Vector2[][] _boundaries = [];
+    private Vector2[] _pointEntrances = [];
+    private Vector2[][] _sectionEntrances = [];
+    private Label[] _farmyards = [];
+    private Label[] _fieldLabels = [];
 
     private readonly record struct Label(string Text, Vector2 WorldPosition, Vector2 SizePx, float MinWorldWidthPx);
 
-    public MapOverlay(GraphicsDevice device, UiStyle ui, CheckedMap map)
+    /// <param name="fields">The definition's fields, worked out.</param>
+    public void Update(MapDefinition definition, FieldLayer fields)
     {
-        _ui = ui;
-        var definition = map.Definition;
         var roads = definition.Roads();
         var metresPerPixel = definition.MetresPerPixel;
 
-        _fills = new FieldFillMesh(device, map.Fields);
+        _fills.Update(fields);
         _fieldRings = definition.Fields
             .SelectMany(f => f.Parts)
             .SelectMany(p => p.Islands.Prepend(p.Outer))
@@ -53,7 +54,7 @@ public sealed class MapOverlay : IDisposable
         _farmyards = definition.Farmyards
             .Select(y => MakeLabel(y.Name, ToVector(roads.Node(y.Node).Position), 0))
             .ToArray();
-        _fieldLabels = map.Fields.Fields
+        _fieldLabels = fields.Fields
             .Where(f => !f.Pixels.IsEmpty)
             .Select(f => MakeLabel(f.Field.Name, LabelPoint(f.Pixels), f.Pixels.Right - f.Pixels.Left))
             .ToArray();
@@ -61,10 +62,10 @@ public sealed class MapOverlay : IDisposable
 
     public bool Visible { get; set; } = true;
 
-    public void Draw(GraphicsDevice device, SpriteBatch spriteBatch, Camera2D camera)
+    public void Draw(SpriteBatch spriteBatch, Camera2D camera)
     {
         if (!Visible) return;
-        _fills.Draw(device, camera);
+        _meshRenderer.Draw(camera, _fills.Meshes);
 
         var screen = new Rectangle(0, 0, camera.ViewportSizePx.X, camera.ViewportSizePx.Y);
         var pixel = _ui.Pixel;
@@ -86,7 +87,11 @@ public sealed class MapOverlay : IDisposable
         spriteBatch.End();
     }
 
-    public void Dispose() => _fills.Dispose();
+    public void Dispose()
+    {
+        _fills.Dispose();
+        _meshRenderer.Dispose();
+    }
 
     private void DrawPolyline(SpriteBatch spriteBatch, Camera2D camera, Rectangle screen, Vector2[] points, bool closed, float thicknessPx, Color colour)
     {

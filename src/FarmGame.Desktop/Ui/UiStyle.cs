@@ -37,6 +37,8 @@ public sealed class UiStyle : IDisposable
     public static readonly Color DisabledTextColour = new(110, 114, 118);
     public static readonly Color WarningColour = new(232, 172, 64);
 
+    private readonly HashSet<char> _glyphs;
+
     public SpriteFont Font { get; }
 
     /// <summary>1×1 white texture for drawing filled rectangles.</summary>
@@ -51,9 +53,13 @@ public sealed class UiStyle : IDisposable
     public UiStyle(GraphicsDevice device, SpriteFont font)
     {
         Font = font;
+        _glyphs = [.. font.Characters];
         Pixel = new Texture2D(device, 1, 1);
         Pixel.SetData([Color.White]);
     }
+
+    /// <summary>The font can draw the character.</summary>
+    public bool HasGlyph(char character) => _glyphs.Contains(character);
 
     public int ButtonWidthPx(string text) => Math.Max(MinButtonWidthPx, (int)MathF.Ceiling(Font.MeasureString(text).X) + PaddingPx * 4);
 

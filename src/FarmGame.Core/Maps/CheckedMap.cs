@@ -1,3 +1,4 @@
+using FarmGame.Core.Maps.Geometry;
 using FarmGame.Core.World;
 
 namespace FarmGame.Core.Maps;
@@ -5,17 +6,23 @@ namespace FarmGame.Core.Maps;
 /// <summary>A map that has been read and checked: its fields' pixels and anything that stops it from being played.</summary>
 public sealed class CheckedMap
 {
-    private CheckedMap(MapHeader header, FieldLayer fields, IReadOnlyList<MapProblem> problems)
+    private CheckedMap(MapHeader header, FieldLayer fields, MapCheckResult check)
     {
         Header = header;
         Fields = fields;
-        Problems = problems;
+        Problems = check.Problems;
+        Unreachable = check.Unreachable;
     }
 
-    public static CheckedMap Check(MapHeader header, MapRules rules)
+    public static CheckedMap Check(MapHeader header, MapRules rules) =>
+        Check(header, new FieldLayer(header.Definition.Fields, header.WidthPx, header.HeightPx), rules);
+
+    /// <param name="fields">The definition's fields, already worked out for the header's image size.</param>
+    public static CheckedMap Check(MapHeader header, FieldLayer fields, MapRules rules)
     {
-        var fields = new FieldLayer(header.Definition.Fields, header.WidthPx, header.HeightPx);
-        return new CheckedMap(header, fields, MapCheck.Run(header.Definition, fields, header.WidthPx, header.HeightPx, rules));
+        if (fields.WidthPx != header.WidthPx || fields.HeightPx != header.HeightPx)
+            throw new ArgumentException("The fields were worked out for another image size.", nameof(fields));
+        return new CheckedMap(header, fields, MapCheck.Run(header.Definition, fields, rules));
     }
 
     public MapHeader Header { get; }
@@ -25,6 +32,9 @@ public sealed class CheckedMap
     public FieldLayer Fields { get; }
 
     public IReadOnlyList<MapProblem> Problems { get; }
+
+    /// <summary>Field pixels a vehicle can't reach from a farmyard.</summary>
+    public PixelSpans Unreachable { get; }
 
     /// <summary>A map with problems can be edited and saved, but not played.</summary>
     public bool IsPlayable => Problems.Count == 0;

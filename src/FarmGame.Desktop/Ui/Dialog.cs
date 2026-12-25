@@ -19,6 +19,7 @@ public sealed record DialogButton(string Text, Action? OnChosen = null, DialogBu
 /// <summary>
 /// A modal message with buttons, shown through <see cref="UiRoot.ShowDialog"/>. Any button closes it, then runs its action.
 /// Esc chooses the cancel button; a dialog without one closes on Esc without running anything.
+/// A prompt (<see cref="Prompt"/>) also has a text field, and its default button only closes it once the text is accepted.
 /// </summary>
 public sealed class Dialog
 {
@@ -28,8 +29,13 @@ public sealed class Dialog
     private readonly string _message;
     private readonly IReadOnlyList<DialogButton> _buttonSpecs;
     private readonly List<Button> _buttons = [];
+    private PromptSpec? _prompt;
+    private string _error = "";
     private IReadOnlyList<string> _messageLines = [];
     private Rectangle _bounds;
+    private Rectangle _errorBounds;
+
+    private sealed record PromptSpec(string InitialText, Func<string, string?> Validate, Action<string> OnAccepted);
 
     public Dialog(string title, string message, params IReadOnlyList<DialogButton> buttons)
     {
@@ -44,10 +50,24 @@ public sealed class Dialog
     /// <summary>A message with a single OK button. Enter and Esc both close it.</summary>
     public static Dialog Message(string title, string message) => new(title, message, new DialogButton("OK", null, DialogButtonRole.Default));
 
+    /// <summary>
+    /// Asks for one line of text. <paramref name="validate"/> gets the trimmed text and returns why it can't be used,
+    /// or null; the dialog closes and passes the text to <paramref name="onAccepted"/> only once it is accepted.
+    /// </summary>
+    public static Dialog Prompt(string title, string message, string initialText, string acceptText, Func<string, string?> validate, Action<string> onAccepted) =>
+        new(title, message, new DialogButton("Cancel", null, DialogButtonRole.Cancel), new DialogButton(acceptText, null, DialogButtonRole.Default))
+        {
+            _prompt = new PromptSpec(initialText, validate, onAccepted),
+        };
+
     internal bool IsClosed { get; private set; }
+
+    /// <summary>The prompt's text field, which has the keyboard while the dialog is open; null for other dialogs.</summary>
+    internal TextField? Input { get; private set; }
 
     internal void Open(UiStyle ui, Point viewportSizePx)
     {
+        if (_prompt is { } prompt) Input = new TextField(ui) { Text = prompt.InitialText };
         _buttons.Clear();
         foreach (var spec in _buttonSpecs)
         {
@@ -67,10 +87,18 @@ public sealed class Dialog
         var buttonRowWidth = _buttons.Sum(b => ui.ButtonWidthPx(b.Text)) + UiStyle.SpacingPx * (_buttons.Count - 1);
         width = Math.Max(width, buttonRowWidth + UiStyle.PaddingPx * 2);
 
+        var inputHeight = Input is null ? 0 : UiStyle.SpacingPx + ui.ControlHeightPx + ui.LineHeightPx;
         var height = UiStyle.PaddingPx + ui.LineHeightPx + UiStyle.SpacingPx
-                     + _messageLines.Count * ui.LineHeightPx
+                     + _messageLines.Count * ui.LineHeightPx + inputHeight
                      + UiStyle.PaddingPx * 2 + ui.ControlHeightPx + UiStyle.PaddingPx;
         _bounds = new Rectangle((viewportSizePx.X - width) / 2, (viewportSizePx.Y - height) / 2, width, height);
+
+        if (Input is not null)
+        {
+            var inputY = _bounds.Y + UiStyle.PaddingPx + ui.LineHeightPx + UiStyle.SpacingPx + _messageLines.Count * ui.LineHeightPx + UiStyle.SpacingPx;
+            Input.Bounds = new Rectangle(_bounds.X + UiStyle.PaddingPx, inputY, textWidth, ui.ControlHeightPx);
+            _errorBounds = new Rectangle(_bounds.X, inputY + ui.ControlHeightPx, width, ui.LineHeightPx);
+        }
 
         var x = _bounds.Right - UiStyle.PaddingPx;
         var y = _bounds.Bottom - UiStyle.PaddingPx - ui.ControlHeightPx;
@@ -85,6 +113,7 @@ public sealed class Dialog
 
     internal void Update(UiFrame frame)
     {
+        Input?.Update(frame);
         var input = frame.Input;
         if (input.WasPressed(Microsoft.Xna.Framework.Input.Keys.Enter))
         {
@@ -122,12 +151,26 @@ public sealed class Dialog
             y += ui.LineHeightPx;
         }
 
+        Input?.Draw(spriteBatch, ui);
+        if (_error.Length > 0) ui.DrawTextLeft(spriteBatch, _error, _errorBounds, UiStyle.WarningColour);
         foreach (var button in _buttons) button.Draw(spriteBatch, ui);
     }
 
     private void Choose(DialogButton spec)
     {
         if (IsClosed) return;
+        if (spec.Role == DialogButtonRole.Default && _prompt is { } prompt && Input is not null)
+        {
+            var text = Input.Text.Trim();
+            if (prompt.Validate(text) is { } error)
+            {
+                _error = error;
+                return;
+            }
+            IsClosed = true;
+            prompt.OnAccepted(text);
+            return;
+        }
         IsClosed = true;
         spec.OnChosen?.Invoke();
     }

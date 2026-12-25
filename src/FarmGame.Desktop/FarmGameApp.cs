@@ -49,6 +49,8 @@ public sealed class FarmGameApp : Game
         _screens.Push(new MainMenuScreen(context));
         _screens.ApplyPending();
         Window.ClientSizeChanged += (_, _) => _screens.SetViewport(ViewportSizePx);
+        Window.TextInput += (_, e) => _input.AddTypedCharacter(e.Character);
+        Exiting += (_, e) => e.Cancel = !_screens.QuitRequested && _screens.Current.HoldQuit();
     }
 
     protected override void UnloadContent()

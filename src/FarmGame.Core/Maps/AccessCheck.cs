@@ -17,7 +17,8 @@ internal sealed class AccessCheck(MapDefinition map, FieldLayer fields, RoadNetw
     private readonly List<int>[] _runsOfField = new List<int>[fields.Fields.Count];
     private int[] _parent = [];
 
-    public void Run(List<MapProblem> problems)
+    /// <summary>Adds a problem for each field not fully reached and returns the pixels not reached.</summary>
+    public PixelSpans Run(List<MapProblem> problems)
     {
         CollectPassableRuns();
         JoinTouchingRuns();
@@ -41,6 +42,32 @@ internal sealed class AccessCheck(MapDefinition map, FieldLayer fields, RoadNetw
             if (reached == 0) problems.Add(new MapProblem($"Field '{name}' can't be reached from a farmyard.", firstUnreached));
             else if (reached < total) problems.Add(new MapProblem($"Part of field '{name}' can't be reached from a farmyard.", firstUnreached));
         }
+        return UnreachedPixels(seeded);
+    }
+
+    private PixelSpans UnreachedPixels(bool[] seeded)
+    {
+        var builder = new PixelSpans.Builder(_top);
+        var row = new List<int>();
+        for (var y = _top; y < _top + _rowStart.Length - 1; y++)
+        {
+            row.Clear();
+            var (first, end) = RunsInRow(y);
+            // Runs come sorted by start; fields that overlap (a problem of its own) give overlapping runs, merged here.
+            for (var r = first; r < end; r++)
+            {
+                if (seeded[Find(r)]) continue;
+                var (start, runEnd) = (_runs[r].Start, _runs[r].End);
+                if (row.Count > 0 && start <= row[^1]) row[^1] = Math.Max(row[^1], runEnd);
+                else
+                {
+                    row.Add(start);
+                    row.Add(runEnd);
+                }
+            }
+            builder.AddRow(y, row);
+        }
+        return builder.Build();
     }
 
     /// <summary>Every field's runs less the boundary pixels, sorted by row then start.</summary>

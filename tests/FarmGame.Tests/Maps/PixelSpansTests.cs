@@ -49,7 +49,7 @@ public sealed class PixelSpansTests
             var grid = RandomGrid(random, blocky: true);
             var spans = ToSpans(grid);
             var covered = new int[Size, Size];
-            foreach (var r in FieldFillMesh.Rectangles(spans))
+            foreach (var r in PixelMesh.Rectangles(spans))
                 for (var y = r.Top; y < r.Bottom; y++)
                 for (var x = r.Left; x < r.Right; x++)
                     covered[x, y]++;
@@ -66,7 +66,7 @@ public sealed class PixelSpansTests
         var builder = new PixelSpans.Builder(5);
         for (var y = 5; y < 15; y++) builder.AddRow(y, [2, 9]);
 
-        var rectangle = Assert.Single(FieldFillMesh.Rectangles(builder.Build()));
+        var rectangle = Assert.Single(PixelMesh.Rectangles(builder.Build()));
 
         Assert.Equal(new Microsoft.Xna.Framework.Rectangle(2, 5, 7, 10), rectangle);
     }

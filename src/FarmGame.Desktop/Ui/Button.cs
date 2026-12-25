@@ -13,6 +13,9 @@ public sealed class Button(string text) : Control
     /// <summary>Drawn in the accent colour: the action Enter would take, or the screen's main action.</summary>
     public bool Primary { get; init; }
 
+    /// <summary>Drawn as pressed in, with an accent edge: the chosen one of a set, such as the active tool.</summary>
+    public bool Checked { get; set; }
+
     public event Action? Clicked;
 
     public override void Update(UiFrame frame)
@@ -42,11 +45,11 @@ public sealed class Button(string text) : Control
     public override void Draw(SpriteBatch spriteBatch, UiStyle ui)
     {
         var fill = !Enabled ? UiStyle.ControlPressedColour
-            : _pressed && _hovered ? UiStyle.ControlPressedColour
+            : (_pressed && _hovered) || Checked ? UiStyle.ControlPressedColour
             : Primary ? (_hovered ? UiStyle.AccentHoverColour : UiStyle.AccentColour)
             : _hovered ? UiStyle.ControlHoverColour : UiStyle.ControlColour;
         ui.Fill(spriteBatch, Bounds, fill);
-        ui.DrawBorder(spriteBatch, Bounds, UiStyle.BorderColour);
+        ui.DrawBorder(spriteBatch, Bounds, Checked ? UiStyle.AccentHoverColour : UiStyle.BorderColour);
         ui.DrawTextCentred(spriteBatch, Text, Bounds, Enabled ? UiStyle.TextColour : UiStyle.DisabledTextColour);
     }
 }

@@ -120,6 +120,31 @@ Only a map without problems can start a game.
 
 Maps are made by players from their own imagery, in the map editor. The game ships no maps and has no generated maps. Each player's maps live in a per-user maps folder, one folder per map (README). The procedurally generated placeholder map is a development tool only.
 
+## Map editor (decided, 2026-12-24)
+
+The editor is part of the game app. The main menu opens it on an existing map, or makes a new map from an image: the image is copied into a new map folder and the editor starts with the Scale tool. Keys and mouse controls are in the README.
+
+- **Scale:** the player picks two points and types how far apart they are on the ground. The image is never resampled.
+- **Tools:** Select, Field, Island, Split, Road, Entrance, Boundary, Farmyard, Scale. Road and Entrance measure in metres, so they wait for the scale.
+- **Fields never overlap.** A new or reshaped field gives way to the fields around it: it loses any area they already cover. The result is checked on the pixel mask, and an edit that would still leave an overlap is refused with a reason.
+- **Shared corners and edges:** points in the same place (field corners, boundary points) move together. A point placed on an edge is added to every outline and boundary that has that edge, so the edge stays shared.
+- **Islands:** drawn inside the selected field. An island drawn over the field's edge cuts the edge back.
+- **Split and join:** a line drawn across a field cuts it in two. Join makes one field of the selected fields; fields that don't touch become parts of it.
+- **Roads** may run over fields. A road point on a road or junction joins the road there.
+- **Entrances:** a click on a road or junction makes a point entrance; a drag along the road makes a section entrance. Either goes to the nearest field within the entrance limit (Access above).
+- **Undo and redo:** every edit is one step, up to 500 steps. Save as makes a new map folder with a copy of the image, and its history starts there.
+- **Problems** (Playable maps above) are checked in the background after every edit and listed beside the map. Choosing one shows where it is. Pixels no farmyard can reach are tinted red.
+- A map with problems can be saved but not played. Saving writes a temporary file and then moves it into place.
+- Leaving the editor, or closing the window, with unsaved changes asks first.
+
+Defaults chosen while building the editor, not yet reviewed:
+
+- Split: the larger piece keeps the field's ID and name; the other becomes a new field. Each entrance goes to the piece nearer to it.
+- Join: the first selected field keeps its ID and name and takes over the others' entrances.
+- Deleting takes what depends on it: a field's entrances, a junction's roads, and the entrances and farmyards on those roads. A farmyard's junction goes with it when nothing else uses the junction.
+- A farmyard moves with its junction.
+- New roads are 4 m wide.
+
 ## Camera and level of detail
 
 The player moves around a large map while the simulation keeps running underneath. The renderer asks "what part of the world is visible?" and draws only that part.

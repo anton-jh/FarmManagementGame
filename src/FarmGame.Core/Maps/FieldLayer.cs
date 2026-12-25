@@ -9,8 +9,33 @@ public sealed class FieldLayer
     private readonly FieldPixels[] _fields;
 
     public FieldLayer(IEnumerable<Field> fields, int widthPx, int heightPx)
+        : this(fields.Select(f => new FieldPixels(f, FieldRasteriser.Rasterise(f, widthPx, heightPx))).ToArray(), widthPx, heightPx)
     {
-        _fields = fields.Select(f => new FieldPixels(f, FieldRasteriser.Rasterise(f, widthPx, heightPx))).ToArray();
+    }
+
+    private FieldLayer(FieldPixels[] fields, int widthPx, int heightPx)
+    {
+        _fields = fields;
+        WidthPx = widthPx;
+        HeightPx = heightPx;
+    }
+
+    public int WidthPx { get; }
+
+    public int HeightPx { get; }
+
+    /// <summary>
+    /// The layer for another set of fields on the same map. Fields that are the same instances as fields here keep
+    /// their pixels; only the others are worked out.
+    /// </summary>
+    public FieldLayer WithFields(IEnumerable<Field> fields)
+    {
+        var known = new Dictionary<Field, FieldPixels>(ReferenceEqualityComparer.Instance);
+        foreach (var field in _fields) known.TryAdd(field.Field, field);
+        var result = fields
+            .Select(f => known.TryGetValue(f, out var same) ? same : new FieldPixels(f, FieldRasteriser.Rasterise(f, WidthPx, HeightPx)))
+            .ToArray();
+        return new FieldLayer(result, WidthPx, HeightPx);
     }
 
     /// <summary>In the map file's order.</summary>

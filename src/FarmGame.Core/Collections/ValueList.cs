@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -8,6 +9,7 @@ namespace FarmGame.Core.Collections;
 /// An immutable list compared by its items, so records holding one compare by value. Serialised as a JSON array.
 /// </summary>
 [JsonConverter(typeof(ValueListJsonConverterFactory))]
+[CollectionBuilder(typeof(ValueList), nameof(ValueList.Of))]
 public sealed class ValueList<T> : IReadOnlyList<T>, IEquatable<ValueList<T>>
 {
     public static ValueList<T> Empty { get; } = new([]);

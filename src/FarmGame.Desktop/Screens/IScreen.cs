@@ -14,6 +14,12 @@ public interface IScreen : IDisposable
 
     void Draw(SpriteBatch spriteBatch);
 
+    /// <summary>
+    /// The player is closing the window. Return true to keep the game running, such as to ask about unsaved work
+    /// first; the screen then calls <see cref="ScreenStack.Quit"/> itself if the player still wants to quit.
+    /// </summary>
+    bool HoldQuit() => false;
+
     /// <summary>The screen above this one was closed, so this one is on top again.</summary>
     void OnResumed()
     {

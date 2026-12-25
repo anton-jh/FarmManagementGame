@@ -13,6 +13,9 @@ public sealed class MapLibrary(string rootPath, MapRules rules)
 {
     public const string DefinitionFileName = "map.json";
 
+    /// <summary>A new map's image is copied to this name plus the source's extension.</summary>
+    public const string ImageFileStem = "map";
+
     /// <summary>The per-user application data folder, e.g. <c>%LOCALAPPDATA%\FarmGame\Maps</c> on Windows.</summary>
     public static string DefaultRootPath { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify),
@@ -57,6 +60,50 @@ public sealed class MapLibrary(string rootPath, MapRules rules)
             return byName != 0 ? byName : StringComparer.Ordinal.Compare(a.Id.FolderName, b.Id.FolderName);
         });
         return listings;
+    }
+
+    /// <summary>
+    /// Makes a new map: a folder named after the map, holding a copy of the image and the definition pointing at it.
+    /// The folder keeps its name if the map is renamed later.
+    /// </summary>
+    /// <exception cref="IOException">The folder or its files couldn't be written; nothing is left behind.</exception>
+    /// <exception cref="UnauthorizedAccessException">The folder or its files couldn't be written; nothing is left behind.</exception>
+    public MapId Create(MapDefinition definition, string imageSourcePath)
+    {
+        var id = FreeId(definition.Name);
+        var folder = FolderPath(id);
+        var imageName = ImageFileStem + Path.GetExtension(imageSourcePath).ToLowerInvariant();
+        Directory.CreateDirectory(folder);
+        try
+        {
+            MapFiles.WriteAtomically(Path.Combine(folder, imageName), temp => File.Copy(imageSourcePath, temp));
+            (definition with { Image = imageName }).SaveFile(DefinitionPath(id));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            try
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+            catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException)
+            {
+                throw new IOException($"Making map folder '{folder}' failed, and the partly made folder couldn't be removed.", new AggregateException(ex, cleanup));
+            }
+            throw;
+        }
+        return id;
+    }
+
+    /// <summary>A folder name made from the map's name that no map uses yet.</summary>
+    private MapId FreeId(string mapName)
+    {
+        var stem = new string(mapName.Where(c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '_').ToArray()).Trim();
+        if (stem.Length == 0) stem = "map";
+        for (var n = 1; ; n++)
+        {
+            var id = new MapId(n == 1 ? stem : $"{stem} {n}");
+            if (!Directory.Exists(FolderPath(id))) return id;
+        }
     }
 
     /// <summary>Deletes the map's folder and everything in it.</summary>

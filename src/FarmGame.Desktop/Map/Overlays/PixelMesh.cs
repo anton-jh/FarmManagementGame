@@ -1,79 +1,61 @@
-using FarmGame.Core.Maps;
 using FarmGame.Core.Maps.Geometry;
-using FarmGame.Desktop.Camera;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace FarmGame.Desktop.Map.Overlays;
 
 /// <summary>
-/// The fields' pixels as a GPU triangle mesh: each field's pixel runs merged into rectangles, built once and
-/// drawn in a few calls. Shows exactly the pixels each field covers, at any zoom.
+/// A set of map pixels as a GPU triangle mesh in one colour: the runs merged into rectangles, built once and drawn
+/// in a few calls. Shows exactly the pixels, at any zoom. Draw with <see cref="PixelMeshRenderer"/>.
 /// </summary>
-public sealed class FieldFillMesh : IDisposable
+public sealed class PixelMesh : IDisposable
 {
     /// <summary>Keeps every buffer within the smallest vertex limits MonoGame's graphics profiles allow.</summary>
     private const int MaxVerticesPerBuffer = 65_532;
 
     private readonly List<(VertexBuffer Buffer, int Triangles)> _buffers = [];
-    private readonly BasicEffect _effect;
 
-    public FieldFillMesh(GraphicsDevice device, FieldLayer fields)
+    public PixelMesh(GraphicsDevice device, PixelSpans pixels, Color colour)
     {
-        _effect = new BasicEffect(device) { VertexColorEnabled = true, TextureEnabled = false, LightingEnabled = false };
-
-        var vertices = new List<VertexPositionColor>();
-        for (var i = 0; i < fields.Fields.Count; i++)
+        Pixels = pixels;
+        var rectangles = Rectangles(pixels);
+        var vertices = new VertexPositionColor[rectangles.Count * 6];
+        var v = 0;
+        foreach (var r in rectangles)
         {
-            var colour = OverlayStyle.FieldFillColours[i % OverlayStyle.FieldFillColours.Length];
-            foreach (var r in Rectangles(fields.Fields[i].Pixels))
-            {
-                Vector3 tl = new(r.Left, r.Top, 0), tr = new(r.Right, r.Top, 0), bl = new(r.Left, r.Bottom, 0), br = new(r.Right, r.Bottom, 0);
-                vertices.Add(new(tl, colour));
-                vertices.Add(new(tr, colour));
-                vertices.Add(new(bl, colour));
-                vertices.Add(new(tr, colour));
-                vertices.Add(new(br, colour));
-                vertices.Add(new(bl, colour));
-            }
+            Vector3 tl = new(r.Left, r.Top, 0), tr = new(r.Right, r.Top, 0), bl = new(r.Left, r.Bottom, 0), br = new(r.Right, r.Bottom, 0);
+            vertices[v++] = new(tl, colour);
+            vertices[v++] = new(tr, colour);
+            vertices[v++] = new(bl, colour);
+            vertices[v++] = new(tr, colour);
+            vertices[v++] = new(br, colour);
+            vertices[v++] = new(bl, colour);
         }
 
-        var all = vertices.ToArray();
-        for (var start = 0; start < all.Length; start += MaxVerticesPerBuffer)
+        for (var start = 0; start < vertices.Length; start += MaxVerticesPerBuffer)
         {
-            var count = Math.Min(MaxVerticesPerBuffer, all.Length - start);
+            var count = Math.Min(MaxVerticesPerBuffer, vertices.Length - start);
             var buffer = new VertexBuffer(device, VertexPositionColor.VertexDeclaration, count, BufferUsage.WriteOnly);
-            buffer.SetData(all, start, count);
+            buffer.SetData(vertices, start, count);
             _buffers.Add((buffer, count / 3));
         }
     }
 
-    public void Draw(GraphicsDevice device, Camera2D camera)
-    {
-        if (_buffers.Count == 0) return;
-        _effect.World = camera.Transform;
-        _effect.View = Matrix.Identity;
-        _effect.Projection = Matrix.CreateOrthographicOffCenter(0, camera.ViewportSizePx.X, camera.ViewportSizePx.Y, 0, 0, 1);
+    public PixelSpans Pixels { get; }
 
-        device.BlendState = BlendState.AlphaBlend;
-        device.DepthStencilState = DepthStencilState.None;
-        device.RasterizerState = RasterizerState.CullNone;
-        foreach (var pass in _effect.CurrentTechnique.Passes)
+    /// <summary>Draws the triangles; the caller has set up the effect (<see cref="PixelMeshRenderer"/>).</summary>
+    internal void DrawTriangles(GraphicsDevice device)
+    {
+        foreach (var (buffer, triangles) in _buffers)
         {
-            pass.Apply();
-            foreach (var (buffer, triangles) in _buffers)
-            {
-                device.SetVertexBuffer(buffer);
-                device.DrawPrimitives(PrimitiveType.TriangleList, 0, triangles);
-            }
+            device.SetVertexBuffer(buffer);
+            device.DrawPrimitives(PrimitiveType.TriangleList, 0, triangles);
         }
-        device.SetVertexBuffer(null);
     }
 
     public void Dispose()
     {
         foreach (var (buffer, _) in _buffers) buffer.Dispose();
-        _effect.Dispose();
     }
 
     /// <summary>Covers the pixels exactly with rectangles: runs that repeat unchanged on the rows below become one rectangle.</summary>
