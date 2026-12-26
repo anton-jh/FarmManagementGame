@@ -28,7 +28,7 @@ What remains open:
 
 Decided (2026-12-04): all spatial state is per pixel, and one `SoilCell` is one pixel (02-world-and-map). What remains open:
 
-- **Pixel size in metres.** 1 m is being tried in the 3D prototype. This sets both memory use and how fine effects like subsoiler striping (§4.2) and tramlines can be.
+- **Pixel size in metres.** 1 m is being tried in the prototype. This sets both memory use and how fine effects like subsoiler striping (§4.2) and tramlines can be.
 - **Storage layout.** One world-wide layer, chunks/tiles, or data only under field masks? One struct per pixel, or one array per variable?
 
 Rough scale, from the structs in spec §1.2–1.3: one cell holds 54 four-byte values (10 floats per layer × 4 layers, plus 13 cell-wide floats and the tick), which is 216 bytes. That leaves out the per-species weed seed and rhizome arrays and any object overhead, so the real figure is higher.

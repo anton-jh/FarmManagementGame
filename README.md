@@ -2,7 +2,7 @@
 
 A 3D farm management game in C# on Godot. Design docs are in [docs/](docs/00-index.md).
 
-This is the branch `godot-3d`, a trial of the game in 3D. It has no main menu or map editor yet (docs/05).
+There is no main menu or map editor yet (docs/05).
 
 ## Requirements
 

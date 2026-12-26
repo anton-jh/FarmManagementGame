@@ -124,9 +124,9 @@ Maps are made by players from their own imagery, in the map editor. The game shi
 
 ## Map editor (decided, 2026-12-24)
 
-On the branch `godot-3d` the editor has no user interface yet. Its edits are kept and tested in `FarmGame.Editing`. This section describes the editor as it is to be rebuilt.
+The editor has no user interface yet. Its edits are in `FarmGame.Editing`, with tests. This section describes the editor as it is to be built.
 
-The editor is part of the game app. The main menu opens it on an existing map, or makes a new map from an image: the image is copied into a new map folder and the editor starts with the Scale tool. Keys and mouse controls are in the README.
+The editor is part of the game app. The main menu opens it on an existing map, or makes a new map from an image: the image is copied into a new map folder and the editor starts with the Scale tool.
 
 - **Scale:** the player picks two points and types how far apart they are on the ground. The image is never resampled.
 - **Tools:** Select, Field, Island, Split, Road, Entrance, Boundary, Farmyard, Scale. Entrance measures in metres, so it waits for the scale.

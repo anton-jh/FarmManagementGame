@@ -22,7 +22,7 @@ The reference point is Farming Simulator, as a baseline to beat on agronomic and
 
 ## Status at a glance
 
-- **Engine:** Godot, tried on the branch `godot-3d`. If it works out it replaces the MonoGame version on `main` (01).
+- **Engine:** decided — Godot, in 3D (01).
 - **Architecture:** the direction is agreed but not finalized.
 - **Multiplayer:** required (01). The networking model is open (06).
 - **Simulation clock:** an event-queue design is considered but not committed (03). Machines don't collide (decided, 03).
@@ -38,4 +38,4 @@ The reference point is Farming Simulator, as a baseline to beat on agronomic and
 - Every topic lives in exactly one doc. Other docs link to it and don't repeat it.
 - Items are labelled **Decided**, **Considered** (discussed but not committed) or **Open** (see 06).
 - Every edit to 04a is recorded in the change log at the bottom of 04.
-- "Summary of previous discussions" is the original source for 01–03 and 05. Its content has been moved into these docs. Where the docs and the summary disagree, the docs win (for example, the summary's field-level state was rejected on 2026-12-04).
+- "Summary of previous discussions" is the original source for 01–03 and 05. Its content has been moved into these docs. Where the docs and the summary disagree, the docs win (for example, the summary describes a 2D game on MonoGame with field-level state).

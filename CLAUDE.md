@@ -4,7 +4,7 @@ These rules override default behaviour.
 
 ## Project
 
-- 3D farming management/tycoon game in C# on Godot, seen from a fixed direction (branch `godot-3d`, a trial meant to replace `main`). The farm is a real simulated system: continuous, layered soil state stored per pixel. Game speed ranges from real time up to a maximum of about 1 in-game day per real second, with almost any speed in between. Design for the whole range, not just the maximum.
+- 3D farming management/tycoon game in C# on Godot, seen from a fixed direction. The farm is a real simulated system: continuous, layered soil state stored per pixel. Game speed ranges from real time up to a maximum of about 1 in-game day per real second, with almost any speed in between. Design for the whole range, not just the maximum.
 - Extremely early development: one developer, no release, no users, no saves or maps worth keeping.
 - Multiplayer will be important. The networking model is not chosen yet; don't build one without a plan.
 - Change save, map and config formats freely until the first release. No migrations, compatibility shims or format version bumps; fix or regenerate local data instead.

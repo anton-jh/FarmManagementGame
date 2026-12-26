@@ -2,7 +2,7 @@
 
 ## Decided
 
-- **Engine:** Godot 4.8 with C#, targeting .NET 10, on the branch `godot-3d` (2026-12-26). It is a trial of the game in 3D: if it works out the branch replaces `main`, which still has the MonoGame version.
+- **Engine:** Godot 4.8 with C#, targeting .NET 10 (2026-12-26). The game is in 3D.
 - **No editor work:** scenes, models, materials and UI are made in code and text files. The Godot editor isn't needed to build or run the game.
 - **Platforms:** desktop. Windows is tested; Linux and macOS are meant to work but haven't been tried.
 - **Project split** (2026-12-23): `FarmGame.Core` holds the world and simulation and doesn't reference Godot, so it runs headless. `FarmGame.Editing` holds the map editor's edits, also without Godot. `FarmGame.Client` is the Godot app (rendering, input, UI). `FarmGame.Tests` holds the tests. See the README for the layout.
