@@ -28,15 +28,6 @@ public static class Palette
     public static readonly Color MachineMetal = new("c2c6c8");
     public static readonly Color ImplementBody = new("2f6f9f");
 
-    /// <summary>The cut edge of the map, top to bottom, each down to a depth in metres. Decoration: the depths are exaggerated and don't show the soil's state.</summary>
-    public static readonly (Color Colour, float ToDepthMetres)[] CutEdge =
-    [
-        (new Color("6b4c34"), 5f),
-        (new Color("94693f"), 14f),
-        (new Color("b08a5e"), 30f),
-        (new Color("8d8379"), float.PositiveInfinity),
-    ];
-
     public static Color Ground(GroundCover cover) => cover switch
     {
         GroundCover.Unfarmed => Grass,
