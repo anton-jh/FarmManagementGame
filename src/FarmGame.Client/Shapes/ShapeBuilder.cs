@@ -5,7 +5,9 @@ namespace FarmGame.Client.Shapes;
 /// <summary>Builds flat-shaded meshes from simple coloured solids. All of the game's models are made with it.</summary>
 public sealed class ShapeBuilder
 {
-    private static readonly StandardMaterial3D SharedMaterial = new()
+    private static readonly Lazy<ShaderMaterial> Scenery = new(() => new ShaderMaterial { Shader = GD.Load<Shader>("res://Shapes/scenery.gdshader") });
+
+    private static readonly StandardMaterial3D Vivid = new()
     {
         VertexColorUseAsAlbedo = true,
         VertexColorIsSrgb = true,
@@ -107,7 +109,8 @@ public sealed class ShapeBuilder
         }
     }
 
-    public ArrayMesh ToMesh()
+    /// <param name="muted">Turn grey under an overlay, like the ground around it.</param>
+    public ArrayMesh ToMesh(bool muted = true)
     {
         var mesh = new ArrayMesh();
         if (_vertices.Count == 0) return mesh;
@@ -117,7 +120,7 @@ public sealed class ShapeBuilder
         arrays[(int)Mesh.ArrayType.Normal] = _normals.ToArray();
         arrays[(int)Mesh.ArrayType.Color] = _colours.ToArray();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-        mesh.SurfaceSetMaterial(0, SharedMaterial);
+        mesh.SurfaceSetMaterial(0, muted ? Scenery.Value : Vivid);
         return mesh;
     }
 

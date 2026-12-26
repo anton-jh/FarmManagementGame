@@ -34,7 +34,7 @@ public static class MachineModels
             default:
                 throw new ArgumentOutOfRangeException(nameof(implement), implement.Kind, null);
         }
-        return shape.ToMesh();
+        return shape.ToMesh(muted: false);
     }
 
     /// <param name="at">Under the rear axle.</param>

@@ -3,7 +3,7 @@
   "startDate": "2026-08-20",
   "planAheadDays": 60,
   // How many fields near the farmyard are worked, and how big a field has to be.
-  "workedFields": 12,
+  "workedFields": 24,
   "minFieldHectares": 2,
   "implements": [
     { "id": "combine", "name": "Combine", "kind": "combine", "workingWidthMetres": 9, "speedKmPerHour": 6, "turnSeconds": 25, "leaves": "stubble" },

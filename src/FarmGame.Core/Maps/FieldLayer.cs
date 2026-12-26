@@ -57,4 +57,22 @@ public sealed class FieldLayer
 public sealed record FieldPixels(Field Field, PixelSpans Pixels)
 {
     public double AreaHectares(double metresPerPixel) => Pixels.PixelCount * metresPerPixel * metresPerPixel / 10_000.0;
+
+    /// <summary>The lowest and highest ground among the field's pixels, at their centres.</summary>
+    public (float Low, float High) HeightRangeMetres(HeightField heights)
+    {
+        float low = float.PositiveInfinity, high = float.NegativeInfinity;
+        for (var y = Pixels.Top; y < Pixels.Bottom; y++)
+        {
+            var row = Pixels.Row(y);
+            for (var i = 0; i < row.Length; i += 2)
+            for (var x = row[i]; x < row[i + 1]; x++)
+            {
+                var height = heights.HeightAt(x + 0.5, y + 0.5);
+                low = Math.Min(low, height);
+                high = Math.Max(high, height);
+            }
+        }
+        return (low, high);
+    }
 }

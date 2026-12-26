@@ -25,9 +25,13 @@ lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
 
 [shader_globals]
 
-map_layer={
+overlay={
 "type": "int",
 "value": 0
+}
+lens={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
 }
 crop_detail={
 "type": "float",

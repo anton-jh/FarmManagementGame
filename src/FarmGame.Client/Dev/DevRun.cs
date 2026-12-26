@@ -1,11 +1,12 @@
 using System.Globalization;
+using FarmGame.Client.Terrain;
 using FarmGame.Client.Time;
 using Godot;
 
 namespace FarmGame.Client.Dev;
 
 /// <summary>Takes the picture or measures the frames the development options ask for, then quits.</summary>
-public sealed partial class DevRun(DevOptions options, GameClock clock) : Node
+public sealed partial class DevRun(DevOptions options, GameClock clock, GroundTiles tiles) : Node
 {
     /// <summary>Frames left out at the start, while shaders compile.</summary>
     private const int SettleFrames = 90;
@@ -22,15 +23,15 @@ public sealed partial class DevRun(DevOptions options, GameClock clock) : Node
         if (options.BenchmarkSeconds > 0) DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
     }
 
-    /// <summary>Call each frame with the ground tiles sent to the graphics card.</summary>
-    public void FrameDone(double delta, int tilesSent)
+    /// <summary>Call at the end of each frame.</summary>
+    public void FrameDone(double delta)
     {
         if (++_frame <= SettleFrames) return;
         if (options.BenchmarkSeconds > 0)
         {
             _frameMs.Add(delta * 1000);
             _simulationMs.Add(clock.LastAdvanceMs);
-            _tilesSent += tilesSent;
+            _tilesSent += tiles.SentLastUpdate;
             if (clock.IsBehind) _behind++;
             _elapsed += delta;
             if (_elapsed < options.BenchmarkSeconds) return;
@@ -49,6 +50,6 @@ public sealed partial class DevRun(DevOptions options, GameClock clock) : Node
         _frameMs.Sort();
         _simulationMs.Sort();
         GD.Print(string.Create(CultureInfo.InvariantCulture,
-            $"BENCHMARK view={options.ViewHeightMetres} speed={clock.Speed} frames={_frameMs.Count} frame ms median={_frameMs[_frameMs.Count / 2]:0.00} p99={_frameMs[(int)(_frameMs.Count * 0.99)]:0.00} max={_frameMs[^1]:0.00} | simulation ms median={_simulationMs[_simulationMs.Count / 2]:0.00} p99={_simulationMs[(int)(_simulationMs.Count * 0.99)]:0.00} behind={_behind} | tiles/frame={(double)_tilesSent / _frameMs.Count:0.0} | triangles={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame)} draws={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)}"));
+            $"BENCHMARK view={options.ViewHeightMetres} overlay={options.Overlay} speed={clock.Speed} frames={_frameMs.Count} frame ms median={_frameMs[_frameMs.Count / 2]:0.00} p99={_frameMs[(int)(_frameMs.Count * 0.99)]:0.00} max={_frameMs[^1]:0.00} | simulation ms median={_simulationMs[_simulationMs.Count / 2]:0.00} p99={_simulationMs[(int)(_simulationMs.Count * 0.99)]:0.00} behind={_behind} | tiles/frame={(double)_tilesSent / _frameMs.Count:0.0} | triangles={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame)} draws={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)}"));
     }
 }

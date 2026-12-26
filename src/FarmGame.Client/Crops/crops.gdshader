@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_disabled;
 
+#include "res://Overlays/overlay.gdshaderinc"
+
 const int YOUNG_CROP = 4;
 const int RIPE_CROP = 5;
 
@@ -40,6 +42,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (overlay_share(FRAGCOORD.xy) > 0.5) {
+		discard;
+	}
 	// On slivers thinner than a screen pixel the height can be read outside the triangle.
 	ALBEDO = colour * mix(1.0, 0.72 + 0.36 * clamp(UV.y, 0.0, 1.0), crop_detail);
 	ROUGHNESS = 1.0;

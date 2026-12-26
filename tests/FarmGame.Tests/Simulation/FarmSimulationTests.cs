@@ -95,6 +95,31 @@ public sealed class FarmSimulationTests
     }
 
     [Fact]
+    public void Counting_covers_finds_every_pixel_of_the_field_once()
+    {
+        var simulation = new FarmSimulation(Map(), Config);
+        simulation.AdvanceTo(HourMs);
+        var counts = new int[Enum.GetValues<GroundCover>().Length];
+        foreach (var field in simulation.WorkedFields)
+        {
+            simulation.Ground.CountCovers(field.Pixels.Pixels, counts);
+            Assert.Equal(field.Pixels.Pixels.PixelCount, counts.Sum());
+            Assert.Equal(0, counts[(int)GroundCover.Unfarmed]);
+            Assert.True(counts.Count(c => c > 0) is 1 or 2);
+        }
+    }
+
+    [Fact]
+    public void A_fields_height_range_covers_its_own_pixels_only()
+    {
+        // Rises by 1 m per pixel to the right.
+        var heights = new HeightField(66, 66, 10, Enumerable.Range(0, 66 * 66).Select(i => i % 66 * 10f).ToArray());
+        var (low, high) = Map().Fields.Fields[1].HeightRangeMetres(heights);
+        Assert.Equal(170.5f, low, 3);
+        Assert.Equal(319.5f, high, 3);
+    }
+
+    [Fact]
     public void A_tiles_revision_goes_up_when_a_pixel_in_it_changes_and_not_when_nothing_is_written()
     {
         var simulation = new FarmSimulation(Map(), Config);

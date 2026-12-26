@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using FarmGame.Core.Maps;
 using FarmGame.Core.Maps.Content;
 using FarmGame.Core.World;
@@ -11,6 +12,10 @@ public sealed class MapSurface(WorldMap world, HeightField heights)
     public WorldMap World { get; } = world;
 
     public HeightField Heights { get; } = heights;
+
+    /// <summary>The height grid for shaders: one texel per grid point.</summary>
+    public ImageTexture HeightTexture { get; } = ImageTexture.CreateFromImage(
+        Image.CreateFromData(heights.Columns, heights.Rows, false, Image.Format.Rf, MemoryMarshal.AsBytes(heights.Metres).ToArray()));
 
     public float MetresPerPixel { get; } = (float)world.MetresPerPixel;
 

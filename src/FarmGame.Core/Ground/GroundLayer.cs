@@ -1,3 +1,5 @@
+using FarmGame.Core.Maps.Geometry;
+
 namespace FarmGame.Core.Ground;
 
 /// <summary>
@@ -50,6 +52,19 @@ public sealed class GroundLayer
             int left = x - column * TileSizePx, top = y - row * TileSizePx;
             if (left is 0 or TileSizePx - 1 || top is 0 or TileSizePx - 1) TouchTilesAround(x, y);
             else _tileRevisions[row * TileColumns + column]++;
+        }
+    }
+
+    /// <summary>Counts how many of the pixels have each cover, indexed by cover.</summary>
+    public void CountCovers(PixelSpans pixels, Span<int> counts)
+    {
+        counts.Clear();
+        for (var y = pixels.Top; y < pixels.Bottom; y++)
+        {
+            var row = pixels.Row(y);
+            for (var i = 0; i < row.Length; i += 2)
+                foreach (var cover in _cells.AsSpan(y * WidthPx + row[i], row[i + 1] - row[i]))
+                    counts[(int)cover]++;
         }
     }
 

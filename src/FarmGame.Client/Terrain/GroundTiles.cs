@@ -58,20 +58,22 @@ public sealed class GroundTiles
     /// <summary>Red holds the field's work direction as a share of a half turn; green a shade that sets fields apart.</summary>
     public ImageTexture Fields(int column, int row) => _fields[row * _ground.TileColumns + column];
 
-    /// <summary>Sends tiles that changed, taking turns when there are many; returns how many were sent.</summary>
-    public int Update()
+    /// <summary>How many tiles the last update sent.</summary>
+    public int SentLastUpdate { get; private set; }
+
+    /// <summary>Sends tiles that changed, taking turns when there are many; sets <see cref="SentLastUpdate"/>.</summary>
+    public void Update()
     {
-        var sent = 0;
-        for (var n = 0; n < _covers.Length && sent < MaxSentPerFrame; n++)
+        SentLastUpdate = 0;
+        for (var n = 0; n < _covers.Length && SentLastUpdate < MaxSentPerFrame; n++)
         {
             var i = _next;
             _next = (_next + 1) % _covers.Length;
             if (_shown[i] == Revision(i)) continue;
             FillCovers(i);
             _covers[i].Update(_image);
-            sent++;
+            SentLastUpdate++;
         }
-        return sent;
     }
 
     private int Revision(int tile) => _ground.TileRevision(tile % _ground.TileColumns, tile / _ground.TileColumns);

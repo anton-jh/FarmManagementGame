@@ -6,32 +6,97 @@ namespace FarmGame.Client.Hud;
 public static class HudTheme
 {
     public const int Gap = 8;
-    private static readonly Color Panel = new("22292eea");
-    private static readonly Color Raised = new("3a454c");
-    private static readonly Color Hover = new("4b5962");
-    private static readonly Color Accent = new("d8902f");
-    private static readonly Color Text = new("eef2f3");
+
+    /// <summary>Label styles, set as a control's theme type variation.</summary>
+    public static readonly StringName Title = "Title", Muted = "Muted", Heading = "Heading";
+
+    /// <summary>Panel styles, set as a control's theme type variation.</summary>
+    public static readonly StringName BottomBar = "BottomBar", Tag = "Tag", FrontTag = "FrontTag", Readout = "Readout";
+
+    public static readonly Color Text = new("e6e9e4");
+    public static readonly Color MutedText = new("9aa19d");
+    public static readonly Color DarkText = new("1b1e1f");
+    public static readonly Color Surface = new("17191bf4");
+    public static readonly Color Light = new("e2e5de");
+    public static readonly Color Line = new("33393a");
+    public static readonly Color StrongLine = new("566062");
+    public static readonly Color JobDone = new("fbd17a");
+    public static readonly Color JobLeft = new("ad8646");
+    public static readonly Color JobPlanned = new("445250");
+
+    private static readonly Color Raised = new("272c2e");
+    private static readonly Color Hover = new("3a4244");
 
     public static Theme Create()
     {
-        var theme = new Theme { DefaultFontSize = 15 };
-        theme.SetStylebox("panel", "PanelContainer", Box(Panel, 12));
+        var regular = LoadFont("IBMPlexSansCondensed-Regular.ttf");
+        var bold = LoadFont("IBMPlexSansCondensed-SemiBold.ttf");
+        var theme = new Theme { DefaultFont = regular, DefaultFontSize = 16 };
+
         theme.SetColor("font_color", "Label", Text);
+        AddLabel(theme, Title, bold, 19, Text);
+        AddLabel(theme, Heading, bold, 16, Text);
+        AddLabel(theme, Muted, regular, 15, MutedText);
+
+        theme.SetStylebox("panel", "PanelContainer", Box(Surface, 12, border: true));
+        AddPanel(theme, BottomBar, Box(new Color(Surface, 1), 0, border: false));
+        AddPanel(theme, Tag, Box(new Color(Surface, 0.9f), 6, border: false));
+        AddPanel(theme, FrontTag, Box(Light, 6, border: false));
+        AddPanel(theme, Readout, Box(new Color(Surface, 0.7f), 8, border: false));
+
         theme.SetConstant("separation", "HBoxContainer", Gap);
         theme.SetConstant("separation", "VBoxContainer", Gap);
-        foreach (var (state, colour) in new[] { ("normal", Raised), ("hover", Hover), ("pressed", Accent), ("hover_pressed", Accent) })
-            theme.SetStylebox(state, "Button", Box(colour, 7));
+        theme.SetStylebox("separator", "HSeparator", new StyleBoxLine { Color = Line, Thickness = 1 });
+
+        foreach (var (state, box, text) in new[]
+                 {
+                     ("normal", Raised, Text), ("hover", Hover, Text), ("pressed", Light, DarkText), ("hover_pressed", Light, DarkText),
+                 })
+        {
+            var button = Box(box, 5, border: false);
+            button.ContentMarginLeft = button.ContentMarginRight = 11;
+            theme.SetStylebox(state, "Button", button);
+            theme.SetColor(state == "normal" ? "font_color" : $"font_{state}_color", "Button", text);
+        }
         theme.SetStylebox("focus", "Button", new StyleBoxEmpty());
-        foreach (var state in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color" })
-            theme.SetColor(state, "Button", Text);
+
+        theme.SetStylebox("panel", "TooltipPanel", Box(Surface, 8, border: true));
+        theme.SetColor("font_color", "TooltipLabel", Text);
         return theme;
     }
 
-    private static StyleBoxFlat Box(Color colour, int margin)
+    private static void AddLabel(Theme theme, StringName name, Font font, int size, Color colour)
+    {
+        theme.SetTypeVariation(name, "Label");
+        theme.SetFont("font", name, font);
+        theme.SetFontSize("font_size", name, size);
+        theme.SetColor("font_color", name, colour);
+    }
+
+    private static void AddPanel(Theme theme, StringName name, StyleBox box)
+    {
+        theme.SetTypeVariation(name, "PanelContainer");
+        theme.SetStylebox("panel", name, box);
+    }
+
+    private static StyleBoxFlat Box(Color colour, int margin, bool border)
     {
         var box = new StyleBoxFlat { BgColor = colour };
-        box.SetCornerRadiusAll(6);
         box.SetContentMarginAll(margin);
+        if (border)
+        {
+            box.SetBorderWidthAll(1);
+            box.BorderColor = Line;
+        }
         return box;
+    }
+
+    /// <summary>Read straight from the file, so the font needs no import step in the Godot editor.</summary>
+    private static FontFile LoadFont(string file)
+    {
+        var path = $"res://Hud/Fonts/{file}";
+        var data = Godot.FileAccess.GetFileAsBytes(path);
+        if (data.Length == 0) throw new InvalidDataException($"The font '{path}' can't be read: {Godot.FileAccess.GetOpenError()}.");
+        return new FontFile { Data = data };
     }
 }

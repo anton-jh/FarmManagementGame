@@ -1,3 +1,4 @@
+using FarmGame.Client.Overlays;
 using FarmGame.Client.Style;
 using FarmGame.Core.Ground;
 using Godot;
@@ -7,10 +8,11 @@ namespace FarmGame.Client.Terrain;
 /// <summary>The ground: one mesh per tile of the ground layer, coloured by the tile's texture.</summary>
 public sealed partial class TerrainView : Node3D
 {
-    public TerrainView(MapSurface surface, GroundLayer ground, GroundTiles tiles)
+    public TerrainView(MapSurface surface, GroundLayer ground, GroundTiles tiles, HeightScale scale)
     {
         var shader = GD.Load<Shader>("res://Terrain/terrain.gdshader");
         var covers = Enum.GetValues<GroundCover>();
+        var steps = Enumerable.Range(0, scale.Steps).Select(i => Palette.HeightStep(i, scale.Steps)).ToArray();
         for (var row = 0; row < ground.TileRows; row++)
         for (var column = 0; column < ground.TileColumns; column++)
         {
@@ -18,10 +20,13 @@ public sealed partial class TerrainView : Node3D
             material.SetShaderParameter("ground", tiles.Covers(column, row));
             material.SetShaderParameter("fields", tiles.Fields(column, row));
             material.SetShaderParameter("cover_colours", covers.Select(Palette.Ground).ToArray());
-            material.SetShaderParameter("layer_colours", covers.Select(Palette.Layer).ToArray());
-            material.SetShaderParameter("layer_low", Palette.LayerLow);
-            material.SetShaderParameter("layer_high", Palette.LayerHigh);
-            material.SetShaderParameter("height_range", new Vector2(surface.Heights.MinMetres, Math.Max(surface.Heights.MaxMetres, surface.Heights.MinMetres + 1)));
+            material.SetShaderParameter("overlay_colours", covers.Select(Palette.Overlay).ToArray());
+            material.SetShaderParameter("heights", surface.HeightTexture);
+            material.SetShaderParameter("height_spacing_metres", surface.Heights.SpacingPx * surface.MetresPerPixel);
+            material.SetShaderParameter("height_colours", steps);
+            material.SetShaderParameter("height_steps", scale.Steps);
+            material.SetShaderParameter("height_from", (float)scale.FromMetres);
+            material.SetShaderParameter("height_step_metres", (float)scale.StepMetres);
 
             var left = column * GroundLayer.TileSizePx;
             var top = row * GroundLayer.TileSizePx;

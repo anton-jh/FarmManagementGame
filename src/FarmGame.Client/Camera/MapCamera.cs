@@ -28,6 +28,8 @@ public sealed partial class MapCamera : Camera3D
     public MapCamera(MapSurface surface)
     {
         _surface = surface;
+        // Before everything placed by where the camera is this frame.
+        ProcessPriority = -1;
         Fov = FieldOfViewDegrees;
         Rotation = new Vector3(Mathf.DegToRad(-PitchDegrees), Mathf.DegToRad(YawDegrees), 0);
         var size = (float)Math.Max(surface.World.WidthMetres, surface.World.HeightMetres);
@@ -104,6 +106,33 @@ public sealed partial class MapCamera : Camera3D
         _target = OnMap(under + (_target - under) * (distance / _targetDistance));
         _targetDistance = distance;
     }
+
+    /// <summary>The ground seen at a screen position, or null when it isn't on the map.</summary>
+    public Vector3? MapPointAt(Vector2 screen)
+    {
+        const int steps = 256;
+        Vector3 from = ProjectRayOrigin(screen), along = ProjectRayNormal(screen);
+        var near = (_surface.Heights.MaxMetres + 1 - from.Y) / along.Y;
+        var far = (_surface.Heights.MinMetres - 1 - from.Y) / along.Y;
+
+        // Walk down through the heights the ground can have, then close in on the first crossing.
+        for (var i = 1; i <= steps; i++)
+        {
+            var below = near + (far - near) * i / steps;
+            if (AboveGround(from + along * below) > 0) continue;
+            var above = near + (far - near) * (i - 1) / steps;
+            for (var halving = 0; halving < 16; halving++)
+            {
+                var middle = (above + below) / 2;
+                if (AboveGround(from + along * middle) > 0) above = middle; else below = middle;
+            }
+            var at = from + along * below;
+            return at.X >= 0 && at.Z >= 0 && at.X < _surface.World.WidthMetres && at.Z < _surface.World.HeightMetres ? at : null;
+        }
+        return null;
+    }
+
+    private float AboveGround(Vector3 at) => at.Y - _surface.HeightAt(at.X, at.Z);
 
     /// <summary>Where the pointer meets the level the camera looks at.</summary>
     private Vector3 GroundAt(Vector2 pointer)

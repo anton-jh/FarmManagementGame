@@ -13,6 +13,8 @@ public sealed partial class MachineView : Node3D
     /// <summary>A machine is kept at least this share of the view's height long, up to <see cref="MaxScale"/>.</summary>
     private const float MinShareOfView = 0.08f;
 
+    private const float MinClickPx = 12;
+
     private readonly FarmSimulation _simulation;
     private readonly MapSurface _surface;
     private readonly MeshInstance3D[] _machines;
@@ -32,6 +34,30 @@ public sealed partial class MachineView : Node3D
     {
         var scale = Mathf.Clamp(viewHeightMetres * MinShareOfView / MachineModels.LengthMetres, 1, MaxScale);
         for (var i = 0; i < _machines.Length; i++) _machines[i].Transform = Place(_simulation.Machines[i].PoseAt(_simulation.NowMs), scale);
+    }
+
+    /// <summary>The machine under a screen position, if any; the nearest when several are.</summary>
+    public Machine? At(Camera3D camera, Vector2 screen)
+    {
+        Machine? nearest = null;
+        var nearestPx = float.PositiveInfinity;
+        for (var i = 0; i < _machines.Length; i++)
+        {
+            var at = _machines[i].Position;
+            var centre = camera.UnprojectPosition(at);
+            var distance = centre.DistanceTo(screen);
+            if (distance > Math.Max(ReachPx(camera, i), MinClickPx) || distance >= nearestPx) continue;
+            nearestPx = distance;
+            nearest = _simulation.Machines[i];
+        }
+        return nearest;
+    }
+
+    /// <summary>Half the machine's length across the view, in screen pixels as it is drawn now.</summary>
+    public float ReachPx(Camera3D camera, int machine)
+    {
+        var at = _machines[machine].Position;
+        return camera.UnprojectPosition(at).DistanceTo(camera.UnprojectPosition(at + camera.Basis.X * _machines[machine].Scale.X * MachineModels.LengthMetres / 2));
     }
 
     public Vector3 PositionOf(int machine)

@@ -3,6 +3,8 @@ using FarmGame.Client.Crops;
 using FarmGame.Client.Dev;
 using FarmGame.Client.Hud;
 using FarmGame.Client.Machines;
+using FarmGame.Client.Marks;
+using FarmGame.Client.Overlays;
 using FarmGame.Client.Scenery;
 using FarmGame.Client.Style;
 using FarmGame.Client.Terrain;
@@ -18,12 +20,16 @@ public sealed partial class FarmView : Node3D
 {
     private const float StartViewHeightMetres = 420;
 
-    private static readonly StringName MapLayerParameter = "map_layer";
+    private static readonly StringName OverlayParameter = "overlay";
+    private static readonly StringName LensParameter = "lens";
 
+    private readonly FarmSimulation _simulation;
     private readonly GameClock _clock;
+    private readonly OverlayChoice _overlay;
     private readonly GroundTiles _tiles;
     private readonly CropView _crops;
     private readonly MachineView _machines;
+    private readonly MapMarks _marks;
     private readonly MapCamera _camera;
     private readonly HudView _hud;
     private readonly DirectionalLight3D _sun;
@@ -34,37 +40,48 @@ public sealed partial class FarmView : Node3D
     public FarmView(CheckedMap map, HeightField heights, FarmSimulation simulation, DevOptions options)
     {
         var surface = new MapSurface(simulation.World, heights);
+        var heightScale = new HeightScale(heights);
+        _simulation = simulation;
+        _overlay = new OverlayChoice(options.Overlay);
         _clock = new GameClock(simulation);
         if (options.Speed is { } speed) _clock.Speed = speed;
         _tiles = new GroundTiles(simulation.Ground, map.Fields);
         _crops = new CropView(surface, simulation.Ground, _tiles, map.Fields);
         _machines = new MachineView(simulation, surface);
+        _marks = new MapMarks(surface);
         _camera = new MapCamera(surface);
-        _hud = new HudView(simulation, _clock, surface) { ShownLayer = options.Layer };
+        _hud = new HudView(simulation, _clock, _overlay, heightScale, _tiles, _camera, _machines, surface, map.Fields, options.Lens);
         _sun = Sun();
         _machineCount = simulation.Machines.Count;
         _machine = options.Machine;
 
         foreach (var node in (ReadOnlySpan<Node>)
-                 [Sky(), _sun, new TerrainView(surface, simulation.Ground, _tiles), MapEdge.Create(surface), new SceneryView(surface, map), _crops, _machines, _camera, _hud])
+                 [Sky(), _sun, new TerrainView(surface, simulation.Ground, _tiles, heightScale), MapEdge.Create(surface), new SceneryView(surface, map), _crops, _machines, _marks, _camera, _hud])
             AddChild(node);
 
         Vector3? lookAt = options.At is { } at ? surface.At(at.X, at.Y) : _machine < _machineCount ? _machines.PositionOf(_machine) : null;
         if (lookAt is { } start)
             _camera.JumpTo(start, (options.ViewHeightMetres ?? StartViewHeightMetres) * _camera.Distance / _camera.ViewHeightMetres);
 
-        if (options.CapturePath is not null || options.BenchmarkSeconds > 0) AddChild(_devRun = new DevRun(options, _clock));
+        if (options.OpenField is { } number && map.Fields.Fields.FirstOrDefault(f => f.Field.Id.Value == number) is { } field) _hud.Windows.Open(field);
+        if (options.OpenMachine is { } index && index < _machineCount) _hud.Windows.Open(simulation.Machines[index]);
+
+        if (options.CapturePath is not null || options.BenchmarkSeconds > 0) AddChild(_devRun = new DevRun(options, _clock, _tiles));
     }
 
     public override void _Process(double delta)
     {
         _clock.Advance(delta);
-        var tilesSent = _tiles.Update();
-        _crops.Show(_camera.Distance, _hud.ShownLayer);
+        _tiles.Update();
+        var lens = _hud.Pointer.Lens;
+        _crops.Show(_camera.Distance, _overlay.Shown == Overlay.None || lens.Z > 0);
         _machines.Show(_camera.ViewHeightMetres);
-        RenderingServer.GlobalShaderParameterSet(MapLayerParameter, (int)_hud.ShownLayer);
+        _marks.Show(_hud.Windows.Front?.ShownField, _hud.Windows.Front?.ShownJob, _simulation.NowMs, _camera.ViewHeightMetres);
+        _hud.ShowLabels();
+        RenderingServer.GlobalShaderParameterSet(OverlayParameter, (int)_overlay.Shown);
+        RenderingServer.GlobalShaderParameterSet(LensParameter, lens);
         _sun.DirectionalShadowMaxDistance = _camera.Distance * 1.5f;
-        _devRun?.FrameDone(delta, tilesSent);
+        _devRun?.FrameDone(delta);
     }
 
     public override void _UnhandledKeyInput(InputEvent @event)

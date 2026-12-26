@@ -150,9 +150,26 @@ The editor is part of the game app. The main menu opens it on an existing map, o
 - Clean, stylised and somewhat abstract: a representation of the real world, not a copy of it.
 - The map is a slab with cut edges on a plain background, as in Transport Fever.
 - Ground colours blend between pixels, so the pixel grid doesn't show.
-- **Map layers** (information the player turns on) are crisp, one colour per pixel, and clearly lie over a muted ground. Crops are hidden while one is shown. This is a first try.
 - Machines are simple 3D icons. They grow as the camera moves away, up to 10 times their size to start with.
 - The land has hills. The bands in the map's cut edge are decoration and don't show soil state.
+
+## Overlays (decided, 2026-12-26)
+
+An overlay is information the player turns on: ground cover or height. More follow as the simulation gets data to show; an overlay never shows made-up values.
+
+- An overlay is painted into the ground as a texture. It doesn't float above it and doesn't show separate pixels.
+- It stays distinct from the real ground: flat colours, with everything it doesn't cover in grey. Machines keep their colours.
+- The height overlay has a colour for each step between contour lines, with every fifth line stronger.
+- Holding the left mouse button opens a round window onto the real ground.
+
+## Interface (decided, 2026-12-26)
+
+- One panel along the bottom: date, game speed and overlays, with the timeline below them. The timeline can be folded away.
+- **Timeline:** a row per machine with its job under way and the planned ones. Now stays in place and time slides past it.
+- **Windows:** clicking a field or a machine opens a window about it. Several can be open. The front one decides which field outline and path ahead are marked on the map.
+- Machines have a label with their progress and when they are done.
+- Frame and simulation timing is always shown during development.
+- Things without a simulation behind them (soil, weather) are left out rather than shown empty.
 
 ## Camera and level of detail
 

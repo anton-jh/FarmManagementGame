@@ -34,7 +34,8 @@ Simulation    — time, crops, weather, field operations, economy, machinery
 
 - The ground layer is split into tiles of 256 × 256 pixels. Each tile has a revision that goes up when a pixel in it, or right beside it, is written.
 - The client keeps one small texture per tile and sends it again only when the revision has changed, at most 24 tiles a frame.
-- The terrain shader turns the pixels into blended ground colours, or into a crisp map layer. The crop shader reads the same textures, so nothing is rebuilt when crops grow or are cut.
+- The terrain shader turns the pixels into blended ground colours, or into an overlay (02, Overlays). The crop shader reads the same textures, so nothing is rebuilt when crops grow or are cut.
+- The ground, crop and scenery shaders share one include that decides where the overlay shows and where the real ground does.
 - The depth prepass is off. With it on, models with a transform were drawn with holes (seen on an AMD RX 6750 XT; the cause isn't known).
 
 ## Running without rendering

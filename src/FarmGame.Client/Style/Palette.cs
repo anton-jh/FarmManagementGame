@@ -3,7 +3,7 @@ using Godot;
 
 namespace FarmGame.Client.Style;
 
-/// <summary>The game's colours. Ground colours are what the player sees; layer colours are the map layers' key.</summary>
+/// <summary>The game's colours. Ground colours are what the player sees; overlay colours are the overlays' legend.</summary>
 public static class Palette
 {
     public static readonly Color Background = new("c9d4d8");
@@ -44,28 +44,28 @@ public static class Palette
         _ => throw new ArgumentOutOfRangeException(nameof(cover), cover, null),
     };
 
-    public static Color Layer(GroundCover cover) => cover switch
+    public static Color Overlay(GroundCover cover) => cover switch
     {
         GroundCover.Unfarmed => new Color("00000000"),
-        GroundCover.Stubble => new Color("f2d16b"),
-        GroundCover.Cultivated => new Color("b5533c"),
-        GroundCover.Drilled => new Color("8e63ce"),
-        GroundCover.YoungCrop => new Color("4fc26b"),
-        GroundCover.RipeCrop => new Color("f08c2e"),
+        GroundCover.Stubble => new Color("e6cf8a"),
+        GroundCover.Cultivated => new Color("9a5b43"),
+        GroundCover.Drilled => new Color("6f6aa8"),
+        GroundCover.YoungCrop => new Color("6aa886"),
+        GroundCover.RipeCrop => new Color("d98f45"),
         _ => throw new ArgumentOutOfRangeException(nameof(cover), cover, null),
     };
 
-    public static readonly Color LayerLow = new("2b6cb0");
-    public static readonly Color LayerHigh = new("f6e05e");
+    private static readonly Color[] HeightRamp =
+        [new("3b6b75"), new("4f8a85"), new("7aa488"), new("a9b98a"), new("cfc893"), new("d3b683"), new("c99d72"), new("e3cdb8")];
 
-    public static string Name(GroundCover cover) => cover switch
+    /// <summary>The height overlay's colour for a step, 0 being the lowest.</summary>
+    public static Color HeightStep(int step, int steps)
     {
-        GroundCover.Unfarmed => "Not a field",
-        GroundCover.Stubble => "Stubble",
-        GroundCover.Cultivated => "Cultivated",
-        GroundCover.Drilled => "Drilled",
-        GroundCover.YoungCrop => "Young crop",
-        GroundCover.RipeCrop => "Ripe crop",
-        _ => throw new ArgumentOutOfRangeException(nameof(cover), cover, null),
-    };
+        var at = steps > 1 ? (float)step / (steps - 1) * (HeightRamp.Length - 1) : 0;
+        var low = Math.Min((int)at, HeightRamp.Length - 2);
+        return HeightRamp[low].Lerp(HeightRamp[low + 1], at - low);
+    }
+
+    public static readonly Color FieldOutline = new("ffffff");
+    public static readonly Color PathAhead = new("ffd54a");
 }

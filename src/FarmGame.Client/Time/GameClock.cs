@@ -18,11 +18,23 @@ public sealed class GameClock(FarmSimulation simulation)
     private const double LongestFrameSeconds = 0.25;
 
     private double _remainderMs;
+    private int _speedBeforePause = 60;
 
     public static IReadOnlyList<int> Speeds { get; } = [0, 1, 60, 600, 3600, 21600, 86400];
 
     /// <summary>Simulated seconds per real second; 0 is paused.</summary>
-    public int Speed { get; set; } = 60;
+    public int Speed
+    {
+        get;
+        set
+        {
+            if (value != 0) _speedBeforePause = value;
+            field = value;
+        }
+    } = 60;
+
+    /// <summary>Pauses, or goes back to the speed before the pause.</summary>
+    public void TogglePause() => Speed = Speed == 0 ? _speedBeforePause : 0;
 
     /// <summary>The time the last advance took.</summary>
     public double LastAdvanceMs { get; private set; }

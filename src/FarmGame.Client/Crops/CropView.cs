@@ -22,7 +22,6 @@ public sealed partial class CropView : Node3D
     public CropView(MapSurface surface, GroundLayer ground, GroundTiles tiles, FieldLayer fields)
     {
         var shader = GD.Load<Shader>("res://Crops/crops.gdshader");
-        var heights = HeightTexture(surface.Heights);
         var clumps = Clumps(surface.MetresPerPixel);
         var side = PatchSizePx * surface.MetresPerPixel;
 
@@ -35,7 +34,7 @@ public sealed partial class CropView : Node3D
                 materials[tile] = material = new ShaderMaterial { Shader = shader };
                 material.SetShaderParameter("ground", tiles.Covers(tile.Column, tile.Row));
                 material.SetShaderParameter("fields", tiles.Fields(tile.Column, tile.Row));
-                material.SetShaderParameter("heights", heights);
+                material.SetShaderParameter("heights", surface.HeightTexture);
                 material.SetShaderParameter("young_colour", Palette.Ground(GroundCover.YoungCrop));
                 material.SetShaderParameter("ripe_colour", Palette.Ground(GroundCover.RipeCrop));
                 material.SetShaderParameter("tile_corner", new Vector2(tile.Column, tile.Row) * GroundLayer.TileSizePx * surface.MetresPerPixel);
@@ -53,10 +52,11 @@ public sealed partial class CropView : Node3D
         }
     }
 
-    /// <summary>Call each frame with the camera's distance. Map layers hide the crops, which would cover them.</summary>
-    public void Show(float cameraDistance, MapLayer layer)
+    /// <summary>Call each frame with the camera's distance.</summary>
+    /// <param name="groundShows">False when an overlay covers all of the real ground, and the crops with it.</param>
+    public void Show(float cameraDistance, bool groundShows)
     {
-        var detail = layer == MapLayer.None ? 1 - Mathf.SmoothStep(FullDetailDistance, NoDetailDistance, cameraDistance) : 0;
+        var detail = groundShows ? 1 - Mathf.SmoothStep(FullDetailDistance, NoDetailDistance, cameraDistance) : 0;
         Visible = detail > 0;
         RenderingServer.GlobalShaderParameterSet(CropDetail, detail);
     }
@@ -120,11 +120,5 @@ public sealed partial class CropView : Node3D
             Face(Corner(j, 1), Corner(i, 1), Corner(i, 0), Corner(j, 0), (Corner(i, 0) + Corner(j, 0)).Normalized());
         }
         return tool.Commit();
-    }
-
-    private static ImageTexture HeightTexture(HeightField heights)
-    {
-        var bytes = System.Runtime.InteropServices.MemoryMarshal.AsBytes(heights.Metres).ToArray();
-        return ImageTexture.CreateFromImage(Image.CreateFromData(heights.Columns, heights.Rows, false, Image.Format.Rf, bytes));
     }
 }

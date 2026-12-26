@@ -19,7 +19,6 @@ public sealed class FarmSimulation
     private readonly Dictionary<FieldId, WorkedField> _workedById;
     private readonly Machine[] _machines;
     private readonly WorkPlanner _planner;
-    private readonly long _planAheadMs;
     private readonly DateTime _start;
 
     public FarmSimulation(CheckedMap map, PrototypeConfig config)
@@ -27,7 +26,7 @@ public sealed class FarmSimulation
         World = map.ToWorld();
         Ground = new GroundLayer(World.WidthPx, World.HeightPx);
         _start = config.StartDate.ToDateTime(TimeOnly.MinValue);
-        _planAheadMs = config.PlanAheadDays * 86_400_000L;
+        PlanAheadMs = config.PlanAheadDays * 86_400_000L;
 
         var fields = map.Fields.Fields;
         foreach (var field in fields)
@@ -72,6 +71,9 @@ public sealed class FarmSimulation
 
     public IReadOnlyList<Machine> Machines => _machines;
 
+    /// <summary>How far ahead work is planned.</summary>
+    public long PlanAheadMs { get; }
+
     /// <summary>The field's planned steps, or null if it isn't worked.</summary>
     public WorkedField? Worked(FieldId field) => _workedById.GetValueOrDefault(field);
 
@@ -82,7 +84,7 @@ public sealed class FarmSimulation
     public void AdvanceTo(long ms)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(ms, NowMs);
-        _planner.PlanUntil(ms + _planAheadMs);
+        _planner.PlanUntil(ms + PlanAheadMs);
         foreach (var field in _worked) field.AdvanceTo(ms);
         foreach (var machine in _machines) machine.AdvanceTo(ms);
         NowMs = ms;

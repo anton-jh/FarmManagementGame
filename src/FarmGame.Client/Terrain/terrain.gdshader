@@ -1,6 +1,11 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_disabled;
 
+#include "res://Overlays/overlay.gdshaderinc"
+#include "res://Overlays/contours.gdshaderinc"
+
+const int GROUND_COVER = 1;
+
 const int COVERS = 6;
 const int UNFARMED = 0;
 const int STUBBLE = 1;
@@ -14,12 +19,17 @@ uniform sampler2D ground : filter_nearest, repeat_disable;
 // Red: the field's work direction as a share of a half turn. Green: a shade that sets fields apart.
 uniform sampler2D fields : filter_nearest, repeat_disable;
 uniform vec3 cover_colours[COVERS] : source_color;
-uniform vec4 layer_colours[COVERS] : source_color;
-uniform vec3 layer_low : source_color;
-uniform vec3 layer_high : source_color;
-uniform vec2 height_range;
+// Alpha 0 where the cover isn't part of the overlay. Colours are zero there too, so they blend correctly.
+uniform vec4 overlay_colours[COVERS] : source_color;
 
-global uniform int map_layer;
+// One texel per point of the height grid.
+uniform sampler2D heights : filter_linear, repeat_disable;
+uniform float height_spacing_metres;
+const int MOST_HEIGHT_STEPS = 16;
+uniform vec3 height_colours[MOST_HEIGHT_STEPS] : source_color;
+uniform int height_steps;
+uniform float height_from;
+uniform float height_step_metres;
 
 // Position in the tile, in map pixels.
 varying vec2 px;
@@ -89,25 +99,21 @@ void fragment() {
 		mix(natural(cell), natural(cell + ivec2(1, 0)), f.x),
 		mix(natural(cell + ivec2(0, 1)), natural(cell + ivec2(1, 1)), f.x), f.y);
 
-	if (map_layer != 0) {
-		// Mute the ground and lay crisp pixels over it, apart from each other when there is room.
-		vec3 muted = vec3(dot(colour, vec3(0.3, 0.6, 0.1))) * 0.55;
-		vec4 over;
-		if (map_layer == 1) {
-			over = layer_colours[cover_at(ivec2(floor(px)))];
+	float covered = overlay_share(FRAGCOORD.xy);
+	if (covered > 0.0) {
+		vec3 information = muted(colour);
+		if (overlay == GROUND_COVER) {
+			vec4 over = mix(
+				mix(overlay_colours[cover_at(cell)], overlay_colours[cover_at(cell + ivec2(1, 0))], f.x),
+				mix(overlay_colours[cover_at(cell + ivec2(0, 1))], overlay_colours[cover_at(cell + ivec2(1, 1))], f.x), f.y);
+			information = mix(information, over.rgb / max(over.a, 0.001), over.a);
 		} else {
-			float share = clamp((world.y - height_range.x) / (height_range.y - height_range.x), 0.0, 1.0);
-			over = vec4(mix(layer_low, layer_high, floor(share * 12.0) / 11.0), 1.0);
+			float height = smooth_height(heights, world.xz / height_spacing_metres);
+			int step = clamp(int(floor((height - height_from) / height_step_metres)), 0, height_steps - 1);
+			information = mix(height_colours[step], vec3(1.0), 0.75 * contour_line(height, height_step_metres));
 		}
-		vec2 width = fwidth(px);
-		vec2 edge = min(fract(px), 1.0 - fract(px)) / width;
-		float room = 1.0 - smoothstep(0.12, 0.3, max(width.x, width.y));
-		float gap = map_layer == 1 ? (1.0 - smoothstep(0.3, 1.0, min(edge.x, edge.y))) * room : 0.0;
-		float cover = over.a * (0.85 - 0.45 * gap);
-		ALBEDO = mix(muted, over.rgb * 0.5, cover);
-		EMISSION = over.rgb * 0.45 * cover;
-	} else {
-		ALBEDO = colour;
+		colour = mix(colour, information, covered);
 	}
+	ALBEDO = colour;
 	ROUGHNESS = 1.0;
 }

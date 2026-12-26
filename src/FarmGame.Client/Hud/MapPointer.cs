@@ -1,0 +1,101 @@
+using FarmGame.Client.Camera;
+using FarmGame.Client.Machines;
+using FarmGame.Client.Overlays;
+using FarmGame.Client.Terrain;
+using FarmGame.Core.Maps;
+using FarmGame.Core.Simulation;
+using Godot;
+
+namespace FarmGame.Client.Hud;
+
+/// <summary>
+/// The left mouse button on the map. A click opens the window of the machine or field under it. Holding the button
+/// while an overlay is on opens a round window onto the real ground.
+/// </summary>
+public sealed partial class MapPointer : Control
+{
+    private const double HoldSeconds = 0.18;
+    private const float LensShareOfHeight = 0.14f;
+    private const float RingWidthPx = 2;
+
+    private readonly FarmSimulation _simulation;
+    private readonly FieldLayer _fields;
+    private readonly OverlayChoice _overlay;
+    private readonly MapSurface _surface;
+    private readonly MapCamera _camera;
+    private readonly MachineView _machines;
+    private readonly MachineLabels _labels;
+    private readonly InfoWindows _windows;
+    private double? _heldSeconds;
+    private Vector3 _drawnLens;
+
+    public MapPointer(
+        FarmSimulation simulation, FieldLayer fields, OverlayChoice overlay, MapSurface surface, MapCamera camera, MachineView machines, MachineLabels labels, InfoWindows windows)
+    {
+        _simulation = simulation;
+        _fields = fields;
+        _overlay = overlay;
+        _surface = surface;
+        _camera = camera;
+        _machines = machines;
+        _labels = labels;
+        _windows = windows;
+        MouseFilter = MouseFilterEnum.Ignore;
+    }
+
+    /// <summary>Keeps the round window open here, for development pictures.</summary>
+    public Vector2? PinnedLens { get; init; }
+
+    /// <summary>The round window's centre and radius in screen pixels; radius 0 while it is closed.</summary>
+    public Vector3 Lens
+    {
+        get
+        {
+            if (_overlay.Shown == Overlay.None) return Vector3.Zero;
+            var at = PinnedLens ?? (_heldSeconds >= HoldSeconds ? GetViewport().GetMousePosition() : null);
+            return at is { } centre ? new Vector3(centre.X, centre.Y, Size.Y * LensShareOfHeight) : Vector3.Zero;
+        }
+    }
+
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (@event is not InputEventMouseButton { ButtonIndex: MouseButton.Left } button) return;
+        if (button.Pressed)
+        {
+            _heldSeconds = 0;
+        }
+        else if (_heldSeconds is { } held)
+        {
+            if (_overlay.Shown == Overlay.None || held < HoldSeconds) Click(button.Position);
+            _heldSeconds = null;
+        }
+        GetViewport().SetInputAsHandled();
+    }
+
+    public override void _Process(double delta)
+    {
+        // Letting go over a panel doesn't reach the map.
+        if (_heldSeconds is not null) _heldSeconds = Input.IsMouseButtonPressed(MouseButton.Left) ? _heldSeconds + delta : null;
+        if (Lens == _drawnLens) return;
+        _drawnLens = Lens;
+        QueueRedraw();
+    }
+
+    public override void _Draw()
+    {
+        if (_drawnLens.Z > 0)
+            DrawArc(new Vector2(_drawnLens.X, _drawnLens.Y), _drawnLens.Z, 0, Mathf.Tau, 96, HudTheme.Light, RingWidthPx, true);
+    }
+
+    private void Click(Vector2 at)
+    {
+        if ((_labels.At(at) ?? _machines.At(_camera, at)) is { } machine)
+        {
+            _windows.Open(machine);
+            return;
+        }
+        if (_camera.MapPointAt(at) is not { } ground) return;
+        int x = (int)MathF.Floor(ground.X / _surface.MetresPerPixel), y = (int)MathF.Floor(ground.Z / _surface.MetresPerPixel);
+        if (_simulation.World.Contains(x, y) && _fields.FieldAt(x, y) is { } field) _windows.Open(field);
+    }
+}

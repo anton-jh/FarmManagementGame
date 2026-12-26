@@ -38,12 +38,15 @@ Godot starts the client that was built last, so check that the build succeeded.
 |---|---|
 | WASD / arrow keys | Pan (hold Shift to pan faster) |
 | Right- or middle-drag | Pan |
-| Mouse wheel | Zoom at the cursor |
+| Mouse wheel | Zoom at the cursor; over the timeline, change how much time it shows |
+| Left click | Open the window of the machine or field under the cursor. A row in the timeline opens its machine |
+| Hold the left button | With an overlay on, see the real ground around the cursor |
+| Esc | Close the front window |
 | Home | Show the whole map |
 | F | Go to the next machine |
 | Space | Pause and resume |
 | 1 to 6 | Game speed: 1×, 1 min/s, 10 min/s, 1 h/s, 6 h/s, 1 day/s |
-| Tab | Next map layer: normal, ground cover, height |
+| Tab | Next overlay: none, ground cover, height |
 
 ## Development options
 
@@ -56,8 +59,10 @@ Options go after `--`:
 | `--hours <h>` | Advances the simulation this far before showing it |
 | `--speed <n>` | Starting speed in simulated seconds per second; 0 is paused |
 | `--view <metres>` | How much ground the view shows from top to bottom |
-| `--at <x,y>`, `--machine <n>` | Looks at a map pixel, or at a machine |
-| `--layer <name>` | `None`, `GroundCover` or `Height` |
+| `--at <x,y>`, `--machine <n>` | Looks at a map pixel, or at a machine counted from 0 |
+| `--overlay <name>` | `None`, `GroundCover` or `Height` |
+| `--lens <x,y>` | Keeps the round window onto the ground open at this screen position (needs an overlay) |
+| `--open-field <number>`, `--open-machine <n>` | Opens the window of a field, or of a machine counted from 0 |
 | `--capture <file.png>` | Saves a picture, then quits |
 | `--benchmark <seconds>` | Measures frame times without vsync, prints them, then quits |
 
@@ -135,7 +140,7 @@ dotnet run --project tools/FarmGame.MapGen -c Release -- --size 4096 --seed 2026
 |---|---|
 | `src/FarmGame.Core` | World, map files and content (`Maps`), the ground (`Ground`), field passes (`FieldWork`) and simulation. Doesn't reference Godot, so it runs headless (docs/01). |
 | `src/FarmGame.Editing` | The map editor's edits, without a user interface. Uses Clipper2 for field shapes. |
-| `src/FarmGame.Client` | The Godot app, grouped by feature: `Terrain`, `Crops`, `Scenery`, `Machines`, `Camera`, `Hud`, `Time` (game speed), `Shapes` (builds the models), `Style` (colours), `Dev` (development options). `data` holds the prototype farm. |
+| `src/FarmGame.Client` | The Godot app, grouped by feature: `Terrain`, `Crops`, `Scenery`, `Machines`, `Camera`, `Hud` (panels, windows, timeline and labels), `Overlays`, `Marks` (lines on the map), `Time` (game speed), `Shapes` (builds the models), `Style` (colours), `Dev` (development options). `data` holds the prototype farm. The font is IBM Plex Sans Condensed (SIL Open Font License, in `Hud/Fonts`). |
 | `tests/FarmGame.Tests` | xUnit tests for Core and the editor's edits |
 | `tools/FarmGame.MapGen` | Generates the placeholder map (development only) |
 
