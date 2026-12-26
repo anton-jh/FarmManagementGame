@@ -48,7 +48,7 @@ public sealed partial class FarmView : Node3D
         _tiles = new GroundTiles(simulation.Ground, map.Fields, fieldEdges);
         _crops = new CropView(surface, simulation.Ground, _tiles, map.Fields);
         _machines = new MachineView(simulation, surface);
-        _marks = new MapMarks(surface);
+        _marks = new MapMarks(surface, map.Fields);
         _camera = new MapCamera(surface);
         _hud = new HudView(simulation, _clock, _overlay, heightScale, _tiles, _camera, _machines, surface, map.Fields, options.Lens);
         _sun = Sun();
@@ -76,7 +76,7 @@ public sealed partial class FarmView : Node3D
         var lens = _hud.Pointer.Lens;
         _crops.Show(_camera.Distance, _overlay.Shown == Overlay.None || lens.Z > 0);
         _machines.Show(_camera.ViewHeightMetres);
-        _marks.Show(_hud.Windows.Front?.ShownField, _hud.Windows.Front?.ShownJob, _simulation.NowMs, _camera.ViewHeightMetres);
+        _marks.Show(_hud.Windows.Front?.ShownField, _hud.Windows.Front?.ShownJob, _simulation.NowMs, _camera.ViewHeightMetres, _overlay.Shown != Overlay.None);
         _hud.ShowLabels();
         RenderingServer.GlobalShaderParameterSet(OverlayParameter, (int)_overlay.Shown);
         RenderingServer.GlobalShaderParameterSet(LensParameter, lens);

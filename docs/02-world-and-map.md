@@ -160,6 +160,7 @@ An overlay is information the player turns on: ground cover or height. More foll
 
 - An overlay is painted into the ground as a texture. It doesn't float above it and doesn't show separate pixels.
 - It stays distinct from the real ground: flat colours, with everything it doesn't cover in grey. Machines keep their colours.
+- The edges of all fields are drawn as thin dark lines while an overlay is on.
 - The height overlay has a colour for each step between contour lines, with every fifth line stronger.
 - Holding the left mouse button opens a round window onto the real ground.
 

@@ -3,7 +3,7 @@ using Godot;
 
 namespace FarmGame.Client.Marks;
 
-/// <summary>Lines lying on the ground that are equally wide on screen at any zoom, with a dark edge so they show on any ground.</summary>
+/// <summary>Lines lying on the ground that are equally wide on screen at any zoom, with a dark edge so they show on any ground. Lines that belong to an overlay have no edge and show only where the overlay does.</summary>
 public sealed partial class ScreenLine : MeshInstance3D
 {
     private const float EdgePx = 1.5f;
@@ -17,15 +17,15 @@ public sealed partial class ScreenLine : MeshInstance3D
     private readonly ImmediateMesh _mesh = new();
     private readonly ShaderMaterial _line;
 
-    public ScreenLine(MapSurface surface, Color colour, float widthPx)
+    public ScreenLine(MapSurface surface, Color colour, float widthPx, bool onOverlay = false)
     {
         _surface = surface;
         var shader = GD.Load<Shader>("res://Marks/line.gdshader");
-        _line = Material(shader, colour, widthPx, priority: 2);
-        var edge = Material(shader, EdgeColour, widthPx + 2 * EdgePx, priority: 1);
-        edge.NextPass = _line;
+        _line = Material(shader, colour, widthPx, priority: onOverlay ? 0 : 2);
+        _line.SetShaderParameter("on_overlay", onOverlay);
         Mesh = _mesh;
-        MaterialOverride = edge;
+        MaterialOverride = onOverlay ? _line : Material(shader, EdgeColour, widthPx + 2 * EdgePx, priority: 1);
+        if (!onOverlay) MaterialOverride.NextPass = _line;
         CastShadow = ShadowCastingSetting.Off;
     }
 

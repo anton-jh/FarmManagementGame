@@ -61,6 +61,7 @@ public static class Palette
         return HeightRamp[low].Lerp(HeightRamp[low + 1], at - low);
     }
 
+    public static readonly Color OverlayFieldEdge = new("2b3032");
     public static readonly Color FieldOutline = new("ffffff");
     public static readonly Color PathAhead = new("ffd54a");
 }
