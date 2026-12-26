@@ -14,7 +14,6 @@ public static class Palette
     public static readonly Color Road = new("9b968c");
     public static readonly Color Yard = new("a89e8b");
     public static readonly Color Water = new("5d7f86");
-    public static readonly Color Bank = new("6e7349");
     public static readonly Color Bark = new("5e4c3b");
     public static readonly Color Broadleaf = new("5c7339");
     public static readonly Color Ash = new("738442");
