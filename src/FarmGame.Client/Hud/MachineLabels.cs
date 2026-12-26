@@ -88,7 +88,7 @@ public sealed partial class MachineLabels : Control
         if (job != entry.ShownJob || percent != entry.ShownPercent)
         {
             (entry.ShownJob, entry.ShownPercent) = (job, percent);
-            entry.State.Text = job is null ? "Waiting" : $"{percent} %, done {HudText.Time(_simulation.DateAt(job.EndMs))}";
+            entry.State.Text = job is null ? "Waiting" : $"{percent} %, done {HudText.When(_simulation.DateAt(job.EndMs), _simulation.DateAt(_simulation.NowMs))}";
         }
 
         var isFront = entry.Machine == _windows.FrontMachine;

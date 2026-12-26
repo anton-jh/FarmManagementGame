@@ -12,6 +12,7 @@ public sealed partial class TerrainView : Node3D
     {
         var shader = GD.Load<Shader>("res://Terrain/terrain.gdshader");
         var covers = Enum.GetValues<GroundCover>();
+        ImageTexture patches = NoiseTextures.Patches(), grain = NoiseTextures.Grain();
         var steps = Enumerable.Range(0, scale.Steps).Select(i => Palette.HeightStep(i, scale.Steps)).ToArray();
         for (var row = 0; row < ground.TileRows; row++)
         for (var column = 0; column < ground.TileColumns; column++)
@@ -19,6 +20,9 @@ public sealed partial class TerrainView : Node3D
             var material = new ShaderMaterial { Shader = shader };
             material.SetShaderParameter("ground", tiles.Covers(column, row));
             material.SetShaderParameter("fields", tiles.Fields(column, row));
+            material.SetShaderParameter("patch_noise", patches);
+            material.SetShaderParameter("grain_noise", grain);
+            material.SetShaderParameter("verge_colour", Palette.Verge);
             material.SetShaderParameter("cover_colours", covers.Select(Palette.Ground).ToArray());
             material.SetShaderParameter("overlay_colours", covers.Select(Palette.Overlay).ToArray());
             material.SetShaderParameter("heights", surface.HeightTexture);
@@ -53,24 +57,29 @@ public sealed partial class TerrainView : Node3D
             uvs[v] = new Vector2(xs[i] - left, ys[j] - top);
         }
 
-        var indices = new int[(xs.Length - 1) * (ys.Length - 1) * 6];
-        var o = 0;
-        for (var j = 0; j + 1 < ys.Length; j++)
-        for (var i = 0; i + 1 < xs.Length; i++)
-        {
-            int a = j * xs.Length + i, b = a + 1, c = a + xs.Length, d = c + 1;
-            foreach (var index in (ReadOnlySpan<int>)[a, b, d, a, d, c]) indices[o++] = index;
-        }
-
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = vertices;
         arrays[(int)Mesh.ArrayType.Normal] = normals;
         arrays[(int)Mesh.ArrayType.TexUV] = uvs;
-        arrays[(int)Mesh.ArrayType.Index] = indices;
+        arrays[(int)Mesh.ArrayType.Index] = GridIndices(xs.Length, ys.Length);
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         return mesh;
+    }
+
+    /// <summary>Two triangles for each square of a grid of vertices, row by row.</summary>
+    internal static int[] GridIndices(int columns, int rows)
+    {
+        var indices = new int[(columns - 1) * (rows - 1) * 6];
+        var o = 0;
+        for (var j = 0; j + 1 < rows; j++)
+        for (var i = 0; i + 1 < columns; i++)
+        {
+            int a = j * columns + i, b = a + 1, c = a + columns, d = c + 1;
+            foreach (var index in (ReadOnlySpan<int>)[a, b, d, a, d, c]) indices[o++] = index;
+        }
+        return indices;
     }
 
     /// <summary>The height grid's lines from one edge to the other, with both edges.</summary>

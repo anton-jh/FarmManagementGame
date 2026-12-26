@@ -6,18 +6,23 @@ namespace FarmGame.Client.Style;
 /// <summary>The game's colours. Ground colours are what the player sees; overlay colours are the overlays' legend.</summary>
 public static class Palette
 {
-    public static readonly Color Background = new("c9d4d8");
-    public static readonly Color Grass = new("8fae6b");
-    public static readonly Color Road = new("8b8a86");
-    public static readonly Color Yard = new("b5ab97");
-    public static readonly Color Water = new("6fa3b5");
-    public static readonly Color Bark = new("7a624c");
-    public static readonly Color Broadleaf = new("6b9152");
-    public static readonly Color Conifer = new("4d7755");
-    public static readonly Color Hedge = new("5f8450");
-    public static readonly Color BarnWall = new("a5493f");
-    public static readonly Color BarnRoof = new("5b6068");
-    public static readonly Color Silo = new("cfd3d4");
+    public static readonly Color Background = new("646c6d");
+    public static readonly Color BackdropLine = new("7f8685");
+    public static readonly Color Grass = new("79894f");
+    public static readonly Color Verge = new("6d7a45");
+    public static readonly Color RoadShoulder = new("827a62");
+    public static readonly Color Road = new("9b968c");
+    public static readonly Color Yard = new("a89e8b");
+    public static readonly Color Water = new("5d7f86");
+    public static readonly Color Bank = new("6e7349");
+    public static readonly Color Bark = new("5e4c3b");
+    public static readonly Color Broadleaf = new("5c7339");
+    public static readonly Color Ash = new("738442");
+    public static readonly Color Conifer = new("46603d");
+    public static readonly Color Hedge = new("4f6735");
+    public static readonly Color BarnWall = new("9a4238");
+    public static readonly Color BarnRoof = new("6a6f74");
+    public static readonly Color Silo = new("c4c8c8");
     public static readonly Color MachineBody = new("d8502f");
     public static readonly Color MachineDark = new("33383d");
     public static readonly Color MachineGlass = new("a9cfdb");
@@ -36,11 +41,11 @@ public static class Palette
     public static Color Ground(GroundCover cover) => cover switch
     {
         GroundCover.Unfarmed => Grass,
-        GroundCover.Stubble => new Color("d3bd84"),
-        GroundCover.Cultivated => new Color("8a6547"),
-        GroundCover.Drilled => new Color("a07c58"),
-        GroundCover.YoungCrop => new Color("7fa84f"),
-        GroundCover.RipeCrop => new Color("dcb653"),
+        GroundCover.Stubble => new Color("c9ae76"),
+        GroundCover.Cultivated => new Color("755a47"),
+        GroundCover.Drilled => new Color("8f7058"),
+        GroundCover.YoungCrop => new Color("62823f"),
+        GroundCover.RipeCrop => new Color("c99c50"),
         _ => throw new ArgumentOutOfRangeException(nameof(cover), cover, null),
     };
 

@@ -37,7 +37,7 @@ public sealed partial class FarmView : Node3D
     private readonly int _machineCount;
     private int _machine;
 
-    public FarmView(CheckedMap map, HeightField heights, FarmSimulation simulation, DevOptions options)
+    public FarmView(CheckedMap map, HeightField heights, byte[] fieldEdges, FarmSimulation simulation, DevOptions options)
     {
         var surface = new MapSurface(simulation.World, heights);
         var heightScale = new HeightScale(heights);
@@ -45,7 +45,7 @@ public sealed partial class FarmView : Node3D
         _overlay = new OverlayChoice(options.Overlay);
         _clock = new GameClock(simulation);
         if (options.Speed is { } speed) _clock.Speed = speed;
-        _tiles = new GroundTiles(simulation.Ground, map.Fields);
+        _tiles = new GroundTiles(simulation.Ground, map.Fields, fieldEdges);
         _crops = new CropView(surface, simulation.Ground, _tiles, map.Fields);
         _machines = new MachineView(simulation, surface);
         _marks = new MapMarks(surface);
@@ -56,7 +56,7 @@ public sealed partial class FarmView : Node3D
         _machine = options.Machine;
 
         foreach (var node in (ReadOnlySpan<Node>)
-                 [Sky(), _sun, new TerrainView(surface, simulation.Ground, _tiles, heightScale), MapEdge.Create(surface), new SceneryView(surface, map), _crops, _machines, _marks, _camera, _hud])
+                 [Sky(), _sun, new TerrainView(surface, simulation.Ground, _tiles, heightScale), new Backdrop(surface, heightScale), new SceneryView(surface, map), _crops, _machines, _marks, _camera, _hud])
             AddChild(node);
 
         Vector3? lookAt = options.At is { } at ? surface.At(at.X, at.Y) : _machine < _machineCount ? _machines.PositionOf(_machine) : null;
@@ -102,8 +102,8 @@ public sealed partial class FarmView : Node3D
     private static DirectionalLight3D Sun() => new()
     {
         RotationDegrees = new Vector3(-48, -35, 0),
-        LightColor = new Color("fff3df"),
-        LightEnergy = 1.15f,
+        LightColor = new Color("fff0d6"),
+        LightEnergy = 1.1f,
         ShadowEnabled = true,
         ShadowOpacity = 0.75f,
         DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal,
@@ -117,7 +117,7 @@ public sealed partial class FarmView : Node3D
             BackgroundColor = Palette.Background,
             AmbientLightSource = Godot.Environment.AmbientSource.Color,
             AmbientLightColor = new Color("d5e2ee"),
-            AmbientLightEnergy = 0.55f,
+            AmbientLightEnergy = 0.38f,
         },
     };
 }

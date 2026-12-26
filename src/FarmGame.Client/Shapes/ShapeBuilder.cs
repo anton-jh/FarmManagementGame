@@ -80,6 +80,31 @@ public sealed class ShapeBuilder
         Solid(low, high, colour);
     }
 
+    /// <summary>An uneven round shape, such as a tree's crown, lighter towards its top.</summary>
+    public void Blob(Vector3 centre, Vector3 radius, int sides, int rings, Color low, Color high, Random random)
+    {
+        var points = new Vector3[rings + 1, sides];
+        for (var ring = 0; ring <= rings; ring++)
+        {
+            var (sin, cos) = MathF.SinCos(MathF.PI * ring / rings);
+            for (var i = 0; i < sides; i++)
+            {
+                var angle = MathF.Tau * (i + ring * 0.5f) / sides;
+                var uneven = ring == 0 || ring == rings ? 1 : 0.86f + random.NextSingle() * 0.28f;
+                points[ring, i] = centre + new Vector3(sin * MathF.Cos(angle), -cos, sin * MathF.Sin(angle)) * radius * uneven;
+            }
+        }
+        Color Shade(Vector3 a, Vector3 b, Vector3 c) => low.Lerp(high, Mathf.Clamp(((a.Y + b.Y + c.Y) / 3 - centre.Y) / radius.Y * 0.5f + 0.5f, 0, 1));
+        for (var ring = 0; ring < rings; ring++)
+        for (var i = 0; i < sides; i++)
+        {
+            var next = (i + 1) % sides;
+            Vector3 a = points[ring, i], b = points[ring, next], c = points[ring + 1, i], d = points[ring + 1, next];
+            if (ring > 0) Triangle(a, b, c, (a + b + c) / 3 - centre, Shade(a, b, c));
+            if (ring < rings - 1) Triangle(b, d, c, (b + d + c) / 3 - centre, Shade(b, d, c));
+        }
+    }
+
     /// <summary>A pitched roof over a rectangle, with its ridge along the longer side.</summary>
     public void GableRoof(Vector3 baseCentre, float width, float depth, float rise, Color colour)
     {

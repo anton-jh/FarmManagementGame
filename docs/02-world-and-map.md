@@ -148,10 +148,11 @@ The editor is part of the game app. The main menu opens it on an existing map, o
 ## Look (decided, 2026-12-26)
 
 - Clean, stylised and somewhat abstract: a representation of the real world, not a copy of it.
-- The map is a slab with cut edges on a plain background, as in Transport Fever.
+- The map lies in plain grey surroundings with faint contour lines, which carry on from the heights at its edge and even out further away. They are decoration, not land.
 - Ground colours blend between pixels, so the pixel grid doesn't show.
 - Machines are simple 3D icons. They grow as the camera moves away, up to 10 times their size to start with.
-- The land has hills. The bands in the map's cut edge are decoration and don't show soil state.
+- The land has hills.
+- The ground's fine detail (soil texture, rows, patches, grassy field edges, headlands) is drawn from noise and the field's shape. It doesn't show simulation state; only the ground cover does.
 
 ## Overlays (decided, 2026-12-26)
 

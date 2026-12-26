@@ -1,5 +1,6 @@
 using FarmGame.Client.Dev;
 using FarmGame.Client.Hud;
+using FarmGame.Client.Terrain;
 using FarmGame.Core.Maps;
 using FarmGame.Core.Simulation;
 using Godot;
@@ -11,7 +12,7 @@ public sealed partial class Main : Node3D
 {
     private const string ConfigPath = "res://data/prototype-farm.json";
 
-    private sealed record Loaded(CheckedMap Map, HeightField Heights, FarmSimulation Simulation);
+    private sealed record Loaded(CheckedMap Map, HeightField Heights, byte[] FieldEdges, FarmSimulation Simulation);
 
     private readonly Label _message = new() { Theme = HudTheme.Create(), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     private DevOptions _options = null!;
@@ -57,9 +58,9 @@ public sealed partial class Main : Node3D
             return;
         }
         _message.Visible = false;
-        var (map, heights, simulation) = _loaded!;
+        var (map, heights, fieldEdges, simulation) = _loaded!;
         var start = Godot.Time.GetTicksMsec();
-        AddChild(new FarmView(map, heights, simulation, _options));
+        AddChild(new FarmView(map, heights, fieldEdges, simulation, _options));
         GD.Print($"Map loaded after {start} ms; view built in {Godot.Time.GetTicksMsec() - start} ms");
     }
 
@@ -72,7 +73,7 @@ public sealed partial class Main : Node3D
         if (!map.IsPlayable) throw new MapLoadException(path, $"The map has problems: {map.Problems[0].Message}");
         var simulation = new FarmSimulation(map, PrototypeConfig.Parse(config, configPath));
         simulation.AdvanceTo((long)(hours * 3_600_000));
-        return new Loaded(map, MapLoader.LoadHeights(header), simulation);
+        return new Loaded(map, MapLoader.LoadHeights(header), FieldEdges.Distances(map.Fields), simulation);
     }
 
     private void Fail(string message)
