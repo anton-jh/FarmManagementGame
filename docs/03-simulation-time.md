@@ -16,6 +16,8 @@ A field pass is calculated as a path with known timing, not by moving the vehicl
 - **Simulation:** applies the pass's soil effects along the path in the same fixed order at any speed.
 - **Renderer:** works out where the vehicle is along the path at the current simulation time and draws it there. It never affects the result.
 
+The prototype has passes of this kind: straight swaths across the field's narrowest direction, with timed turns between them, applied in pieces of 1 m of travel. Time is in integer milliseconds. The tests compare the state after advancing in very different steps.
+
 How a pass handles changes while it is under way: re-planning is considered (Clock model, Driving). It isn't decided (06, question 1).
 
 ## No collisions (decided, 2026-12-23)

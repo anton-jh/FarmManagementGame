@@ -1,0 +1,17 @@
+{
+  // How many fields near the farmyard are worked, and how big a field has to be.
+  "workedFields": 12,
+  "minFieldHectares": 2,
+  "implements": [
+    { "id": "combine", "name": "Combine", "kind": "combine", "workingWidthMetres": 9, "speedKmPerHour": 6, "turnSeconds": 25, "leaves": "stubble" },
+    { "id": "cultivator", "name": "Cultivator", "kind": "cultivator", "workingWidthMetres": 6, "speedKmPerHour": 10, "turnSeconds": 18, "leaves": "cultivated" },
+    { "id": "drill", "name": "Seed drill", "kind": "drill", "workingWidthMetres": 6, "speedKmPerHour": 10, "turnSeconds": 18, "leaves": "drilled" }
+  ],
+  "cycle": [
+    { "kind": "work", "implement": "combine" },
+    { "kind": "work", "implement": "cultivator" },
+    { "kind": "work", "implement": "drill" },
+    { "kind": "grow", "hours": 240, "becomes": "youngCrop" },
+    { "kind": "grow", "hours": 960, "becomes": "ripeCrop" }
+  ]
+}

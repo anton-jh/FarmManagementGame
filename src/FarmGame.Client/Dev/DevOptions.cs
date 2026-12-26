@@ -1,0 +1,50 @@
+using System.Globalization;
+using FarmGame.Client.Terrain;
+using Godot;
+
+namespace FarmGame.Client.Dev;
+
+/// <summary>Development options, given after <c>--</c> on the command line.</summary>
+/// <param name="MapPath">A <c>map.json</c> to open instead of the placeholder map.</param>
+/// <param name="CapturePath">Saves a picture of the first settled view here, then quits.</param>
+/// <param name="ConfigPath">A prototype farm config to use instead of the game's.</param>
+/// <param name="At">The map pixel to look at, as <c>x,y</c>, instead of a machine.</param>
+/// <param name="BenchmarkSeconds">Measures frames for this long, prints the result, then quits. 0 for a normal run.</param>
+public sealed record DevOptions(
+    string? MapPath, string? CapturePath, string? ConfigPath, double BenchmarkSeconds, double Hours, float? ViewHeightMetres, Vector2? At, int Machine, MapLayer Layer, int? Speed)
+{
+    public static DevOptions Parse(string[] args)
+    {
+        var options = new DevOptions(null, null, null, 0, 0, null, null, 0, MapLayer.None, null);
+        for (var i = 0; i < args.Length; i++)
+        {
+            var name = args[i];
+            if (i + 1 >= args.Length) throw new ArgumentException($"'{name}' needs a value.");
+            var value = args[++i];
+            options = name switch
+            {
+                "--map" => options with { MapPath = value },
+                "--capture" => options with { CapturePath = value },
+                "--config" => options with { ConfigPath = value },
+                "--benchmark" => options with { BenchmarkSeconds = Number(value) },
+                "--hours" => options with { Hours = Number(value) },
+                "--view" => options with { ViewHeightMetres = (float)Number(value) },
+                "--at" => options with { At = Point(value) },
+                "--machine" => options with { Machine = (int)Number(value) },
+                "--layer" => options with { Layer = Enum.Parse<MapLayer>(value) },
+                "--speed" => options with { Speed = (int)Number(value) },
+                _ => throw new ArgumentException($"Unknown option '{name}'."),
+            };
+        }
+        return options;
+    }
+
+    private static Vector2 Point(string value)
+    {
+        var parts = value.Split(',');
+        if (parts.Length != 2) throw new FormatException($"'{value}' isn't a map pixel such as 100,200.");
+        return new Vector2((float)Number(parts[0]), (float)Number(parts[1]));
+    }
+
+    private static double Number(string value) => double.Parse(value, CultureInfo.InvariantCulture);
+}

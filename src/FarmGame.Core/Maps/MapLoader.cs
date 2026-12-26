@@ -39,6 +39,26 @@ public static class MapLoader
         return new LoadedMap(CheckedMap.Check(header), imagery);
     }
 
+    /// <summary>Reads the map's ground heights; flat when the map has none.</summary>
+    /// <exception cref="MapLoadException">The file is missing, unreadable or the wrong size; names the definition file.</exception>
+    public static HeightField LoadHeights(MapHeader header)
+    {
+        if (header.Definition.Heights is not { } source) return HeightField.Flat(header.WidthPx, header.HeightPx);
+        var path = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(header.DefinitionPath)!, source.File));
+        try
+        {
+            return HeightField.Decode(source, header.WidthPx, header.HeightPx, File.ReadAllBytes(path));
+        }
+        catch (InvalidDataException ex)
+        {
+            throw new MapLoadException(header.DefinitionPath, $"The heights '{source.File}' can't be used. {ex.Message}", ex);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new MapLoadException(header.DefinitionPath, $"The heights '{source.File}' couldn't be read.", ex);
+        }
+    }
+
     private static T ReadImage<T>(string definitionPath, MapDefinition definition, Func<T> read)
     {
         try

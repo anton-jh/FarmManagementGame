@@ -1,12 +1,10 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
-    <!-- Same JIT mode as the game (FarmGame.Desktop), so allocation tests measure what the game does. -->
-    <TieredCompilation>false</TieredCompilation>
   </PropertyGroup>
 
   <ItemGroup>
@@ -21,7 +19,11 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\FarmGame.Core\FarmGame.Core.csproj" />
-    <ProjectReference Include="..\..\src\FarmGame.Desktop\FarmGame.Desktop.csproj" />
+    <ProjectReference Include="..\..\src\FarmGame.Editing\FarmGame.Editing.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\src\FarmGame.Client\data\prototype-farm.json" Link="prototype-farm.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

@@ -1,5 +1,4 @@
 using FarmGame.Core.Maps.Geometry;
-using FarmGame.Desktop.Map.Overlays;
 
 namespace FarmGame.Tests.Maps;
 
@@ -40,45 +39,14 @@ public sealed class PixelSpansTests
         }
     }
 
-    [Fact]
-    public void Fill_rectangles_cover_the_pixels_exactly_once()
-    {
-        var random = new Random(3);
-        for (var iteration = 0; iteration < 200; iteration++)
-        {
-            var grid = RandomGrid(random, blocky: true);
-            var spans = ToSpans(grid);
-            var covered = new int[Size, Size];
-            foreach (var r in PixelMesh.Rectangles(spans))
-                for (var y = r.Top; y < r.Bottom; y++)
-                for (var x = r.Left; x < r.Right; x++)
-                    covered[x, y]++;
-
-            for (var y = 0; y < Size; y++)
-            for (var x = 0; x < Size; x++)
-                Assert.Equal(grid[x, y] ? 1 : 0, covered[x, y]);
-        }
-    }
-
-    [Fact]
-    public void Repeated_rows_merge_into_one_rectangle()
-    {
-        var builder = new PixelSpans.Builder(5);
-        for (var y = 5; y < 15; y++) builder.AddRow(y, [2, 9]);
-
-        var rectangle = Assert.Single(PixelMesh.Rectangles(builder.Build()));
-
-        Assert.Equal(new Microsoft.Xna.Framework.Rectangle(2, 5, 7, 10), rectangle);
-    }
-
-    private static bool[,] RandomGrid(Random random, bool blocky = false)
+    private static bool[,] RandomGrid(Random random)
     {
         var grid = new bool[Size, Size];
         var top = random.Next(Size);
         var bottom = random.Next(top, Size + 1);
         for (var y = top; y < bottom; y++)
         for (var x = 0; x < Size; x++)
-            grid[x, y] = blocky && y > top ? grid[x, y - 1] ^ (random.Next(8) == 0) : random.Next(3) == 0;
+            grid[x, y] = random.Next(3) == 0;
         return grid;
     }
 

@@ -27,6 +27,12 @@ public sealed record MapDefinition
     public ValueList<Entrance> Entrances { get; init; } = ValueList<Entrance>.Empty;
     public ValueList<Boundary> Boundaries { get; init; } = ValueList<Boundary>.Empty;
     public ValueList<Farmyard> Farmyards { get; init; } = ValueList<Farmyard>.Empty;
+    public ValueList<Wood> Woods { get; init; } = ValueList<Wood>.Empty;
+    public ValueList<Watercourse> Watercourses { get; init; } = ValueList<Watercourse>.Empty;
+    public ValueList<Building> Buildings { get; init; } = ValueList<Building>.Empty;
+
+    /// <summary>The ground's heights; null for a flat map.</summary>
+    public HeightSource? Heights { get; init; }
 
     public RoadNetwork Roads() => new(RoadNodes, RoadSegments);
 
@@ -121,11 +127,16 @@ public sealed record MapDefinition
                ?? CheckIds(Entrances, e => e.Id)
                ?? CheckIds(Boundaries, b => b.Id)
                ?? CheckIds(Farmyards, y => y.Id)
+               ?? CheckIds(Woods, w => w.Id)
+               ?? CheckIds(Watercourses, w => w.Id)
+               ?? CheckIds(Buildings, b => b.Id)
                ?? ValidateFields()
                ?? ValidateRoads()
                ?? ValidateEntrances()
                ?? ValidateBoundaries()
-               ?? ValidateFarmyards();
+               ?? ValidateFarmyards()
+               ?? ValidateScenery()
+               ?? ValidateHeights();
     }
 
     /// <summary>The first point outside a <paramref name="widthPx"/> × <paramref name="heightPx"/> image, in plain words; null if all are inside.</summary>
@@ -144,6 +155,18 @@ public sealed record MapDefinition
         foreach (var boundary in Boundaries)
         foreach (var p in boundary.Points)
             if (Outside(p)) return Message(boundary.Id, p);
+        foreach (var wood in Woods)
+        foreach (var p in wood.Outline)
+            if (Outside(p)) return Message(wood.Id, p);
+        foreach (var watercourse in Watercourses)
+        foreach (var p in watercourse.Points)
+            if (Outside(p)) return Message(watercourse.Id, p);
+        foreach (var building in Buildings)
+        {
+            var far = new PixelPoint(building.Corner.X + building.WidthPx, building.Corner.Y + building.DepthPx);
+            if (Outside(building.Corner)) return Message(building.Id, building.Corner);
+            if (Outside(far)) return Message(building.Id, far);
+        }
         return null;
     }
 
@@ -225,6 +248,34 @@ public sealed record MapDefinition
         }
         return null;
     }
+
+    private string? ValidateScenery()
+    {
+        foreach (var wood in Woods)
+            if (wood.Outline.Count < 3) return $"{Capitalise(wood.Id)} has fewer than 3 corners.";
+        foreach (var watercourse in Watercourses)
+        {
+            if (watercourse.Points.Count < 2) return $"{Capitalise(watercourse.Id)} has fewer than 2 points.";
+            if (!IsPositive(watercourse.WidthMetres)) return $"{Capitalise(watercourse.Id)} must have a positive width, got {watercourse.WidthMetres.ToString(Inv)} m.";
+        }
+        foreach (var building in Buildings)
+        {
+            if (building.WidthPx <= 0 || building.DepthPx <= 0) return $"{Capitalise(building.Id)} covers no ground.";
+            if (!IsPositive(building.HeightMetres)) return $"{Capitalise(building.Id)} must have a positive height, got {building.HeightMetres.ToString(Inv)} m.";
+        }
+        return null;
+    }
+
+    private string? ValidateHeights()
+    {
+        if (Heights is not { } heights) return null;
+        if (string.IsNullOrWhiteSpace(heights.File)) return "'heights.file' is missing.";
+        if (heights.SpacingPx <= 0) return $"'heights.spacingPx' must be a positive number, got {heights.SpacingPx}.";
+        if (!IsPositive(heights.MetresPerUnit)) return $"'heights.metresPerUnit' must be a positive number, got {heights.MetresPerUnit.ToString(Inv)}.";
+        return double.IsFinite(heights.BaseMetres) ? null : "'heights.baseMetres' must be a number.";
+    }
+
+    private static bool IsPositive(double value) => value > 0 && double.IsFinite(value);
 
     /// <summary>Only the format version; missing when the map has none.</summary>
     private sealed record VersionProbe

@@ -4,10 +4,10 @@
 
 - The soil simulation spec is complete and stored in the project (04a). It includes the design, the C# configuration schema (§7) and the ten validation scenarios (§8). Issues found in review are listed in 04-soil-model.
 - The overall architecture direction is agreed but not finalized (see 01-architecture).
-- **Boilerplate (2026-12-23):** the game launches, loads a map (`map.json` + image) and lets the player pan and zoom around it. There is no simulation code yet.
-- **Main menu (2026-12-24):** the game opens on a main menu. New game lists the maps in the user maps folder and opens the chosen one in the map view, loading it in the background with a progress bar. Shared UI controls: button, label, list, progress bar, dialog.
-- **Map content (2026-12-24):** maps hold fields (with islands and several parts), roads, entrances, boundaries and farmyards. The game works out each field's pixels, checks the map (02, Playable maps) and only starts maps without problems. The map view draws the content over the imagery (Tab hides it) and shows the field under the cursor with its area. The placeholder map generator writes this content too.
-- **Map editor (2026-12-24):** players make maps in the game: new maps from an image, or edits to existing ones. It covers scale, fields with islands, split and join, roads, entrances, boundaries and farmyards, with snapping, undo and redo, and live problem checks (02, Map editor). New UI controls: text field, label/value list, toggle buttons and a text prompt dialog.
+- **Maps (2026-12-24):** maps hold fields (with islands and several parts), roads, entrances, boundaries and farmyards. The game works out each field's pixels, checks the map (02, Playable maps) and only starts maps without problems.
+- **3D prototype (2026-12-26, branch `godot-3d`):** the game opens the placeholder map in 3D, with hills, roads, a river, woods, hedges and buildings. The camera pans and zooms, and map layers show ground cover and height.
+- **Field work prototype (2026-12-26):** twelve fields are worked in a loop: combine, cultivator, drill, then growing. Machines follow timed paths and change the ground pixel by pixel, at any speed from paused to 1 day per second. Each pixel holds only a ground cover (stubble, cultivated, drilled, young crop, ripe crop). This stands in for the soil and crop models and will be replaced by them. The loop, implements and growing times are placeholders in `src/FarmGame.Client/data/prototype-farm.json`.
+- **Missing on the branch:** the main menu, choosing a map, and the map editor's user interface. They have to be rebuilt before the branch can replace `main`.
 - Progress on the implementation phases is not recorded yet. Update this section as the phases move.
 
 ## Implementation phases (spec §9)

@@ -4,7 +4,7 @@ These rules override default behaviour.
 
 ## Project
 
-- 2D farming management/tycoon game in C# on MonoGame. The farm is a real simulated system: continuous, layered soil state stored per pixel. Game speed ranges from real time up to a maximum of about 1 in-game day per real second, with almost any speed in between. Design for the whole range, not just the maximum.
+- 3D farming management/tycoon game in C# on Godot, seen from a fixed direction (branch `godot-3d`, a trial meant to replace `main`). The farm is a real simulated system: continuous, layered soil state stored per pixel. Game speed ranges from real time up to a maximum of about 1 in-game day per real second, with almost any speed in between. Design for the whole range, not just the maximum.
 - Extremely early development: one developer, no release, no users, no saves or maps worth keeping.
 - Multiplayer will be important. The networking model is not chosen yet; don't build one without a plan.
 - Change save, map and config formats freely until the first release. No migrations, compatibility shims or format version bumps; fix or regenerate local data instead.
@@ -64,7 +64,8 @@ Commands (from the repository root):
 
 - Build: `dotnet build FarmGame.sln`
 - Test: `dotnet test FarmGame.sln`
-- Run: `dotnet run --project src/FarmGame.Desktop` (opens the main menu; maps are listed from the user maps folder, see README)
+- Run: `godot --path src/FarmGame.Client` after a build; `godot` is the Godot 4.8 .NET executable (README). It opens the placeholder map. Godot starts the last built client, so a failed build runs old code
+- Everything in the Godot project is made in code and text files. Never require work in the Godot editor
 - Generate the development placeholder map into the user maps folder: `dotnet run --project tools/FarmGame.MapGen -c Release`
 
 ## Git
@@ -77,7 +78,7 @@ Commands (from the repository root):
 ## Architecture
 
 - The simulation is authoritative. Rendering and UI read its state and never change it directly.
-- Simulation code never references MonoGame, rendering or UI, and runs headless.
+- Simulation code never references Godot, rendering or UI, and runs headless.
 - Player actions reach the simulation only as explicit commands, applied at a defined simulation tick. Save, replay, tests and multiplayer can then share one path.
 - All spatial state (soil, crop, field work) is per pixel. Never collapse it to a field-level value; derive field figures from the pixels under the mask.
 - Never update every pixel on every tick. Each system runs only as often as it needs to.

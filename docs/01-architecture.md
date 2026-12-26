@@ -2,9 +2,11 @@
 
 ## Decided
 
-- **Language and framework:** C# with MonoGame, DesktopGL backend (cross-platform), targeting .NET 10 (2026-12-23).
-- **Project split** (2026-12-23): `FarmGame.Core` holds the world and simulation and doesn't reference MonoGame, so it runs headless. `FarmGame.Desktop` is the MonoGame app (rendering, input, UI). `FarmGame.Tests` holds the tests. See the README for the layout.
-- **The simulation is authoritative.** MonoGame visualises the simulation's state and handles player input.
+- **Engine:** Godot 4.8 with C#, targeting .NET 10, on the branch `godot-3d` (2026-12-26). It is a trial of the game in 3D: if it works out the branch replaces `main`, which still has the MonoGame version.
+- **No editor work:** scenes, models, materials and UI are made in code and text files. The Godot editor isn't needed to build or run the game.
+- **Platforms:** desktop. Windows is tested; Linux and macOS are meant to work but haven't been tried.
+- **Project split** (2026-12-23): `FarmGame.Core` holds the world and simulation and doesn't reference Godot, so it runs headless. `FarmGame.Editing` holds the map editor's edits, also without Godot. `FarmGame.Client` is the Godot app (rendering, input, UI). `FarmGame.Tests` holds the tests. See the README for the layout.
+- **The simulation is authoritative.** The client visualises the simulation's state and handles player input.
 - **The simulation doesn't depend on rendering.** It shouldn't care whether a field is visible, zoomed out, off-screen, drawn in high detail, drawn as a simple coloured polygon, or not drawn at all. Drawing or inspecting a pixel never changes simulation state (2026-12-23).
 - **Multiplayer is a requirement** (2026-12-23). The networking model is open (see 06, question 7).
 - **Configuration-driven (data over code):** simulation parameters live in data files, not in code.
@@ -21,12 +23,19 @@ The world stores its spatial state per pixel whatever the renderer is showing. S
 ```
 Game / UI
    │
-Rendering (MonoGame)
+Rendering (Godot)
    │  visualises
 World State   — map, per-pixel layers, fields, terrain, vehicles, buildings
    │
 Simulation    — time, crops, weather, field operations, economy, machinery
 ```
+
+## How the ground is drawn
+
+- The ground layer is split into tiles of 256 × 256 pixels. Each tile has a revision that goes up when a pixel in it, or right beside it, is written.
+- The client keeps one small texture per tile and sends it again only when the revision has changed, at most 24 tiles a frame.
+- The terrain shader turns the pixels into blended ground colours, or into a crisp map layer. The crop shader reads the same textures, so nothing is rebuilt when crops grow or are cut.
+- The depth prepass is off. With it on, models with a transform were drawn with holes (seen on an AMD RX 6750 XT; the cause isn't known).
 
 ## Running without rendering
 
@@ -39,10 +48,6 @@ Because the simulation is separate from rendering, it can run with no rendering 
 - AI and farm-management systems
 
 ## Considered
-
-### MonoGame.Extended
-
-Looked at for tilemaps, camera handling, game-world utilities and possibly ECS features. Not yet committed.
 
 ### ECS (Entity Component System)
 

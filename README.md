@@ -1,68 +1,65 @@
 # Farm Management Game
 
-A 2D farm management game in C# / MonoGame (DesktopGL). Design docs are in [docs/](docs/00-index.md).
+A 3D farm management game in C# on Godot. Design docs are in [docs/](docs/00-index.md).
+
+This is the branch `godot-3d`, a trial of the game in 3D. It has no main menu or map editor yet (docs/05).
 
 ## Requirements
 
 - .NET SDK 10 or newer (the projects target `net10.0`)
-- Windows, Linux or macOS. The HUD font is Consolas, so on Linux or macOS change `FontName` in
-  `src/FarmGame.Desktop/Content/Fonts/Hud.spritefont` to a font you have installed.
-
-The MonoGame content builder is a local dotnet tool and restores on the first build (`dotnet tool restore`).
+- Godot 4.8, the .NET version ([download](https://godotengine.org/download)). There is nothing to install: unpack it
+  anywhere. The commands below call it `godot`; use the full path to the executable, or put it on your `PATH` under
+  that name.
+- Tested on Windows only. Linux and macOS haven't been tried.
 
 ## Run
 
+Make the placeholder map once:
+
 ```powershell
-dotnet run --project src/FarmGame.Desktop
+dotnet run --project tools/FarmGame.MapGen -c Release
 ```
 
-The game opens on the main menu:
+Build, then start the game:
 
-- **New game** lists the maps in the maps folder (see Maps below). Choose one to open it. There is no simulation yet,
-  so a new game is the map view.
-- **Map editor** lists the maps, including ones with problems, and opens the chosen one in the editor.
-- **New map from image...** asks for an image (PNG, JPEG or BMP) and a name, copies the image into a new map folder
-  and opens it in the editor, starting with the Scale tool.
+```powershell
+dotnet build FarmGame.sln
+```
+
+```powershell
+godot --path src/FarmGame.Client
+```
+
+Godot starts the client that was built last, so check that the build succeeded.
 
 ## Controls
-
-Menus: click, or Up/Down to select, Enter to choose, Delete to delete a map (asks first), Esc to go back.
-Esc on the main menu quits.
-
-Map view:
 
 | Input | Action |
 |---|---|
 | WASD / arrow keys | Pan (hold Shift to pan faster) |
 | Right- or middle-drag | Pan |
 | Mouse wheel | Zoom at the cursor |
-| Q / E (also PageDown/PageUp, -/+) | Zoom out / in |
-| Home | Fit the whole map in view |
-| F11 | Borderless fullscreen |
-| Tab | Show or hide the map content (fields, roads, entrances, boundaries, farmyards) |
-| F1 | Show or hide the controls help |
-| Esc | Back to the main menu |
+| Home | Show the whole map |
+| F | Go to the next machine |
+| Space | Pause and resume |
+| 1 to 6 | Game speed: 1×, 1 min/s, 10 min/s, 1 h/s, 6 h/s, 1 day/s |
+| Tab | Next map layer: normal, ground cover, height |
 
-Map editor (F1 shows these keys in the editor). The camera keys above work too, except Tab, Esc and F1, which are
-listed here.
+## Development options
 
-| Input | Action |
+Options go after `--`:
+
+| Option | Effect |
 |---|---|
-| V F I C R N B M K | Tools: Select, Field, Island, Split, Road, Entrance, Boundary, Farmyard, Scale |
-| Click | Select tool: select. Drawing tools: add a point |
-| Shift+click | Add to or take from the selection |
-| Drag | Select tool: move a corner, boundary point or junction. Dragging an edge or road adds a point there |
-| Alt (held) | Don't snap; a dragged corner leaves the corners that share its place |
-| Enter, double-click | Finish drawing (or click the first corner of an outline) |
-| Backspace | Take back the last point |
-| J | Join the selected fields |
-| Delete | Delete the selection |
-| Ctrl+Z, Ctrl+Y (or Ctrl+Shift+Z) | Undo, redo |
-| Ctrl+S, Ctrl+Shift+S | Save, save as a new map (also buttons in the toolbar) |
-| Tab | Show or hide the map content |
-| O | Dim the image |
-| F1 | Show or hide the keys |
-| Esc | Cancel drawing, then clear the selection, then close the editor (asks first if there are unsaved changes) |
+| `--map <map.json>` | Opens this map instead of the placeholder |
+| `--config <file>` | Uses this prototype farm instead of `data/prototype-farm.json` |
+| `--hours <h>` | Advances the simulation this far before showing it |
+| `--speed <n>` | Starting speed in simulated seconds per second; 0 is paused |
+| `--view <metres>` | How much ground the view shows from top to bottom |
+| `--at <x,y>`, `--machine <n>` | Looks at a map pixel, or at a machine |
+| `--layer <name>` | `None`, `GroundCover` or `Height` |
+| `--capture <file.png>` | Saves a picture, then quits |
+| `--benchmark <seconds>` | Measures frame times without vsync, prints them, then quits |
 
 ## Maps
 
@@ -71,7 +68,7 @@ Maps live in the player's maps folder, one folder per map:
 - Windows: `%LOCALAPPDATA%\FarmGame\Maps`
 - Linux and macOS: the folder .NET returns for `LocalApplicationData`, plus `FarmGame/Maps`
 
-The menu shows the full path. A map folder holds a `map.json` and an image. What a map holds and the rules it must
+A map folder holds a `map.json`, an image and, if the map has hills, a height file. What a map holds and the rules it must
 meet are in docs/02. The format:
 
 ```json
@@ -92,7 +89,11 @@ meet are in docs/02. The format:
     { "kind": "point", "id": 2, "field": 1, "node": 2 }
   ],
   "boundaries": [ { "id": 1, "points": [[100, 100], [400, 100]] } ],
-  "farmyards": [ { "id": 1, "name": "Home farm", "node": 1 } ]
+  "farmyards": [ { "id": 1, "name": "Home farm", "node": 1 } ],
+  "woods": [ { "id": 1, "outline": [[420, 20], [480, 20], [480, 90]] } ],
+  "watercourses": [ { "id": 1, "points": [[500, 0], [520, 400]], "widthMetres": 20 } ],
+  "buildings": [ { "id": 1, "kind": "barn", "corner": [40, 320], "widthPx": 31, "depthPx": 18, "heightMetres": 7 } ],
+  "heights": { "file": "heights.r16", "spacingPx": 8, "baseMetres": 0, "metresPerUnit": 0.01 }
 }
 ```
 
@@ -102,22 +103,20 @@ meet are in docs/02. The format:
 - A section entrance runs along a chain of connected `segments`, from `startMetres` to `endMetres` measured from the
   chain's start: the end of the first segment that isn't shared with the second (for one segment, its `from` node).
 - `image` is relative to `map.json`. It is decoded with StbImageSharp; PNG and BMP have been tested, JPEG hasn't.
-- The editor's file dialog is NativeFileDialogs.Net. It has only been tried on Windows; on Linux it may need GTK
-  (not checked).
 - Images up to 268,435,456 pixels (16384 × 16384) load. Larger ones are refused at load with a message.
-- The renderer cuts the image into 1024×1024 GPU tiles and draws only the tiles in view, so the map can be larger
-  than the GPU's texture size limit. Tiles are prepared on a background thread while a progress bar shows.
+- `woods`, `watercourses`, `buildings` (`barn` or `silo`) and `heights` may be left out.
+- The height file is a grid of little-endian 16-bit values, row by row from the top-left. A height is
+  `baseMetres + value × metresPerUnit`. Grid points are `spacingPx` pixels apart and cover the whole map, edges included.
 - `metresPerPixel` is the ground size of one map pixel; leave it out while the scale isn't set. All spatial
   simulation state is per pixel, and the real pixel size is still open (docs/06, question 2).
 
-The menu lists each map as Ready, with its number of problems (the first is shown under the list), or with the reason
-it can't be read. Only Ready maps can be started. Failures are written in full to `farmgame.log` next to the
-executable.
+Only maps without problems can be opened. Failures are written to Godot's log (on Windows
+`%APPDATA%\Godot\app_userdata\Farm Management Game\logs`).
 
 ### The placeholder map (development only)
 
 The game ships no maps. For development, `tools/FarmGame.MapGen` generates a procedural map (fields, tramlines,
-hedges, woodland, a river, roads and a farmyard) into the maps folder as `placeholder`. It also writes the map's
+hedges, woodland, a river, hills, roads and a farmyard with buildings) into the maps folder as `placeholder-3d`. It also writes the map's
 content: fields traced from its field grid, the roads, the farmyard, hedges as boundaries and section entrances along
 the main road. It opens hedges, and leaves out fields nothing leads to, until the map is playable. The output is the
 same every time for the same seed:
@@ -134,10 +133,10 @@ dotnet run --project tools/FarmGame.MapGen -c Release -- --size 4096 --seed 2026
 
 | Project | Role |
 |---|---|
-| `src/FarmGame.Core` | World, map files and content (`Maps`: format, field pixels, checks) and simulation. Doesn't reference MonoGame, so it runs headless (docs/01). |
-| `src/FarmGame.Desktop` | The MonoGame app, grouped by feature: `Screens` (screen stack), `Menu`, `Map` (loading, map view and `Overlays` for map content), `Editor` (the map editor: `Model` holds the edits, without MonoGame; `Tools` the editor tools), `Camera`, `Hud`, `Input`, `Errors`, `Ui` (shared style and controls). Uses Clipper2 for field shapes in the editor and NativeFileDialogs.Net for the image picker. |
-| `data` | Tuning values read at startup, copied next to the executable |
-| `tests/FarmGame.Tests` | xUnit tests for Core, the editor's edits and the camera maths |
+| `src/FarmGame.Core` | World, map files and content (`Maps`), the ground (`Ground`), field passes (`FieldWork`) and simulation. Doesn't reference Godot, so it runs headless (docs/01). |
+| `src/FarmGame.Editing` | The map editor's edits, without a user interface. Uses Clipper2 for field shapes. |
+| `src/FarmGame.Client` | The Godot app, grouped by feature: `Terrain`, `Crops`, `Scenery`, `Machines`, `Camera`, `Hud`, `Time` (game speed), `Shapes` (builds the models), `Style` (colours), `Dev` (development options). `data` holds the prototype farm. |
+| `tests/FarmGame.Tests` | xUnit tests for Core and the editor's edits |
 | `tools/FarmGame.MapGen` | Generates the placeholder map (development only) |
 
 ```powershell

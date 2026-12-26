@@ -8,7 +8,7 @@ namespace FarmGame.MapGen;
 /// <summary>
 /// The placeholder map's content, traced from the generator's layout: a field per grid cell (split in two where the
 /// main road crosses it), the main and secondary roads, the farmyard, hedges as boundaries, and section entrances
-/// from the main road. Cells under the river, woods and farmyard aren't fields. The result is checked, and hedges
+/// from the main road, plus woods, the river and the farm's buildings. Cells under the river, woods and farmyard aren't fields. The result is checked, and hedges
 /// are opened until every field can be reached.
 /// </summary>
 internal sealed class PlaceholderMapContent
@@ -23,6 +23,7 @@ internal sealed class PlaceholderMapContent
     // neighbouring fields get identical corners.
     private readonly Dictionary<int, List<(float W, PixelPoint P)>> _verticalLines = [];
     private readonly List<Part> _parts = [];
+    private readonly List<Wood> _woods = [];
 
     /// <param name="TopEdge">Null when the part's top edge is the road.</param>
     /// <param name="AlongRoad">Where the part runs along the main road, as map x from and to; null if it doesn't.</param>
@@ -57,6 +58,9 @@ internal sealed class PlaceholderMapContent
             RoadNodes = nodes.ToValueList(),
             RoadSegments = segments.ToValueList(),
             Farmyards = ValueList.Of(new Farmyard(new FarmyardId(1), "Home farm", yardNode)),
+            Woods = _woods.ToValueList(),
+            Watercourses = ValueList.Of(BuildRiver()),
+            Buildings = BuildBuildings().ToValueList(),
         };
         definition = definition with
         {
@@ -113,13 +117,18 @@ internal sealed class PlaceholderMapContent
     {
         var column = _layout.Columns[c];
         var cell = column.Cells[r];
-        if (cell.Kind == PlaceholderMapGenerator.Kind.Forest) return;
-
         float top = column.RowEdges[r], bottom = column.RowEdges[r + 1];
         var left = Between(_verticalLines[c], top, bottom);
         var right = Between(_verticalLines[c + 1], top, bottom);
         var topEdge = TraceRowEdge(column, top);
         var bottomEdge = TraceRowEdge(column, bottom);
+
+        if (cell.Kind == PlaceholderMapGenerator.Kind.Forest)
+        {
+            var ring = ClipToMap(Deduplicate([.. left, .. bottomEdge, .. Reversed(right), .. Reversed(topEdge)]));
+            if (ring.Count >= 3) _woods.Add(new Wood(new WoodId(_woods.Count + 1), ring.ToValueList()));
+            return;
+        }
 
         var corridor = PlaceholderMapGenerator.MainRoadCorridorHalfWidthPx + 1;
         List<PixelPoint> outline = [.. left, .. bottomEdge, .. right, .. topEdge];
@@ -272,6 +281,26 @@ internal sealed class PlaceholderMapContent
         if (a.Y > b.Y || (a.Y == b.Y && a.X > b.X)) (a, b) = (b, a);
         var t = (y - a.Y) / (double)(b.Y - a.Y);
         return new PixelPoint((int)Math.Round(a.X + (b.X - a.X) * t), y);
+    }
+
+    // ---------------------------------------------------------------- scenery
+
+    private Watercourse BuildRiver()
+    {
+        var points = new List<PixelPoint>();
+        for (var y = 0; y < _size; y += (int)SampleStepPx) points.Add(new PixelPoint((int)MathF.Round(_layout.RiverX(y)), y));
+        points.Add(new PixelPoint((int)MathF.Round(_layout.RiverX(_size)), _size));
+        return new Watercourse(new WatercourseId(1), points.ToValueList(), 2 * PlaceholderMapGenerator.RiverHalfWidthPx);
+    }
+
+    private IEnumerable<Building> BuildBuildings()
+    {
+        var id = 0;
+        foreach (var b in _layout.Buildings)
+            yield return new Building(new BuildingId(++id), BuildingKind.Barn, new PixelPoint(b.X, b.Y), b.W, b.H, Math.Min(b.W, b.H) >= 30 ? 7 : 5);
+        const int radius = PlaceholderMapGenerator.SiloRadiusPx;
+        foreach (var (x, y) in _layout.Silos)
+            yield return new Building(new BuildingId(++id), BuildingKind.Silo, new PixelPoint(x - radius, y - radius), 2 * radius, 2 * radius, 14);
     }
 
     // ---------------------------------------------------------------- roads

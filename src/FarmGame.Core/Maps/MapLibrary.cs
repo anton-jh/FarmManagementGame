@@ -16,6 +16,12 @@ public sealed class MapLibrary(string rootPath)
     /// <summary>A new map's image is copied to this name plus the source's extension.</summary>
     public const string ImageFileStem = "map";
 
+    /// <summary>A map's ground heights are kept under this name.</summary>
+    public const string HeightsFileName = "heights.r16";
+
+    /// <summary>The folder of the generated development map (tools/FarmGame.MapGen).</summary>
+    public const string PlaceholderFolderName = "placeholder-3d";
+
     /// <summary>The per-user application data folder, e.g. <c>%LOCALAPPDATA%\FarmGame\Maps</c> on Windows.</summary>
     public static string DefaultRootPath { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify),
@@ -60,13 +66,16 @@ public sealed class MapLibrary(string rootPath)
     }
 
     /// <summary>
-    /// Makes a new map: a folder named after the map, holding a copy of the image and the definition pointing at it.
+    /// Makes a new map: a folder named after the map, holding copies of the image and heights and the definition pointing at them.
     /// The folder keeps its name if the map is renamed later.
     /// </summary>
     /// <exception cref="IOException">The folder or its files couldn't be written; nothing is left behind.</exception>
     /// <exception cref="UnauthorizedAccessException">The folder or its files couldn't be written; nothing is left behind.</exception>
-    public MapId Create(MapDefinition definition, string imageSourcePath)
+    /// <param name="heightsSourcePath">The heights to copy; needed exactly when the definition has heights.</param>
+    public MapId Create(MapDefinition definition, string imageSourcePath, string? heightsSourcePath = null)
     {
+        if (definition.Heights is null != heightsSourcePath is null)
+            throw new ArgumentException("The heights file must be given exactly when the map has heights.", nameof(heightsSourcePath));
         var id = FreeId(definition.Name);
         var folder = FolderPath(id);
         var imageName = ImageFileStem + Path.GetExtension(imageSourcePath).ToLowerInvariant();
@@ -74,7 +83,9 @@ public sealed class MapLibrary(string rootPath)
         try
         {
             MapFiles.WriteAtomically(Path.Combine(folder, imageName), temp => File.Copy(imageSourcePath, temp));
-            (definition with { Image = imageName }).SaveFile(DefinitionPath(id));
+            if (heightsSourcePath is not null) MapFiles.WriteAtomically(Path.Combine(folder, HeightsFileName), temp => File.Copy(heightsSourcePath, temp));
+            var heights = definition.Heights is { } source ? source with { File = HeightsFileName } : null;
+            (definition with { Image = imageName, Heights = heights }).SaveFile(DefinitionPath(id));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

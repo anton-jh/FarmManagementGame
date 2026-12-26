@@ -53,6 +53,27 @@ public readonly record struct FarmyardId(int Value) : IMapId<FarmyardId>
     public override string ToString() => $"farmyard {Value}";
 }
 
+[JsonConverter(typeof(MapIdJsonConverter<WoodId>))]
+public readonly record struct WoodId(int Value) : IMapId<WoodId>
+{
+    public static WoodId FromValue(int value) => new(value);
+    public override string ToString() => $"wood {Value}";
+}
+
+[JsonConverter(typeof(MapIdJsonConverter<WatercourseId>))]
+public readonly record struct WatercourseId(int Value) : IMapId<WatercourseId>
+{
+    public static WatercourseId FromValue(int value) => new(value);
+    public override string ToString() => $"watercourse {Value}";
+}
+
+[JsonConverter(typeof(MapIdJsonConverter<BuildingId>))]
+public readonly record struct BuildingId(int Value) : IMapId<BuildingId>
+{
+    public static BuildingId FromValue(int value) => new(value);
+    public override string ToString() => $"building {Value}";
+}
+
 /// <summary>Writes an ID as a plain JSON number.</summary>
 public sealed class MapIdJsonConverter<TId> : JsonConverter<TId> where TId : struct, IMapId<TId>
 {

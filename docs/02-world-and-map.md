@@ -75,7 +75,7 @@ This matters most at high time acceleration (see 03-simulation-time).
 
 ## Map files (decided, 2026-12-24)
 
-A map is a `map.json` and an image. The image's pixel grid is the world's pixel grid. Its size sets the world size. The renderer splits the image into GPU tiles, so the map can be bigger than the largest texture the GPU allows.
+A map is a `map.json` and an image. The image's pixel grid is the world's pixel grid. Its size sets the world size. The 3D view doesn't show the image; the editor will.
 
 `map.json` holds:
 
@@ -84,6 +84,8 @@ A map is a `map.json` and an image. The image's pixel grid is the world's pixel 
 - the fields' outlines (see Fields above)
 - the road network: nodes, and straight segments between them. Roads have no width.
 - entrances, boundaries and farmyards (see Access below)
+- scenery: woods, watercourses and buildings (barns and silos). It is only for looks and has no effect on access or the simulation.
+- ground heights, in a file of their own: a regular grid, coarser than the pixels. Between grid points the ground is two flat triangles per grid square. A map without heights is flat.
 
 Format details are in the README.
 
@@ -122,6 +124,8 @@ Maps are made by players from their own imagery, in the map editor. The game shi
 
 ## Map editor (decided, 2026-12-24)
 
+On the branch `godot-3d` the editor has no user interface yet. Its edits are kept and tested in `FarmGame.Editing`. This section describes the editor as it is to be rebuilt.
+
 The editor is part of the game app. The main menu opens it on an existing map, or makes a new map from an image: the image is copied into a new map folder and the editor starts with the Scale tool. Keys and mouse controls are in the README.
 
 - **Scale:** the player picks two points and types how far apart they are on the ground. The image is never resampled.
@@ -141,7 +145,20 @@ The editor is part of the game app. The main menu opens it on an existing map, o
 - **Deleting** takes what depends on it: a field's entrances, a junction's roads, and the entrances and farmyards on those roads. A farmyard's junction goes with it when nothing else uses the junction.
 - **A farmyard moves with its junction.**
 
+## Look (decided, 2026-12-26)
+
+- Clean, stylised and somewhat abstract: a representation of the real world, not a copy of it.
+- The map is a slab with cut edges on a plain background, as in Transport Fever.
+- Ground colours blend between pixels, so the pixel grid doesn't show.
+- **Map layers** (information the player turns on) are crisp, one colour per pixel, and clearly lie over a muted ground. Crops are hidden while one is shown. This is a first try.
+- Machines are simple 3D icons. They grow as the camera moves away, up to 10 times their size to start with.
+- The land has hills. The bands in the map's cut edge are decoration and don't show soil state.
+
 ## Camera and level of detail
+
+- The camera looks from a fixed direction with slight perspective. It pans and zooms but doesn't turn (decided, 2026-12-26).
+- The closest zoom keeps a map pixel small on screen: about 8 screen pixels for 1 m in a window 1080 pixels high.
+- Standing crops are drawn as clumps, one per map pixel. They sink into the ground as the camera moves away, where the ground's colour shows the crop.
 
 The player moves around a large map while the simulation keeps running underneath. The renderer asks "what part of the world is visible?" and draws only that part.
 

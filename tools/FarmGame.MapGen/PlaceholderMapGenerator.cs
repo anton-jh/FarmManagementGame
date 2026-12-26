@@ -2,7 +2,7 @@ namespace FarmGame.MapGen;
 
 /// <summary>
 /// Procedural "satellite photo" of farmland: warped field grid with crops, headlands, tramlines,
-/// hedgerows, woodland, a river, roads, tracks and a farmyard. Purely for testing the map pipeline;
+/// hedgerows, woodland, a river, roads, tracks and a farmyard, on rolling ground. Purely for testing the map pipeline;
 /// nothing here is used by the game at runtime.
 /// </summary>
 internal sealed class PlaceholderMapGenerator(int size, int seed)
@@ -20,7 +20,7 @@ internal sealed class PlaceholderMapGenerator(int size, int seed)
         public static Rgb Lerp(Rgb a, Rgb b, float t) => new(a.R + (b.R - a.R) * t, a.G + (b.G - a.G) * t, a.B + (b.B - a.B) * t);
     }
 
-    private sealed record Building(int X, int Y, int W, int H, Rgb Roof);
+    internal sealed record Building(int X, int Y, int W, int H, Rgb Roof);
 
     private static readonly (Kind Kind, int Weight, Rgb Colour)[] KindTable =
     [
@@ -148,9 +148,9 @@ internal sealed class PlaceholderMapGenerator(int size, int seed)
 
         // River with tree-lined banks.
         var riverDist = MathF.Abs(x - RiverX(y)) / MathF.Sqrt(1 + Sq(RiverSlope(y)));
-        if (riverDist < 9f)
-            return Water * (0.85f + 0.15f * riverDist / 9f + 0.06f * Fbm(x / 40f, y / 40f, 2, 7));
-        var bank = 9f + 4f + 9f * Fbm(x / 30f, y / 30f, 2, 8);
+        if (riverDist < RiverHalfWidthPx)
+            return Water * (0.85f + 0.15f * riverDist / RiverHalfWidthPx + 0.06f * Fbm(x / 40f, y / 40f, 2, 7));
+        var bank = RiverHalfWidthPx + 4f + 9f * Fbm(x / 30f, y / 30f, 2, 8);
         if (riverDist < bank && CanopyAt(x, y) > 0.42f) return TreeShade(x, y);
 
         // Field grid in warped space.
@@ -259,13 +259,10 @@ internal sealed class PlaceholderMapGenerator(int size, int seed)
             return true;
         }
 
-        // Grain silos.
-        for (var i = 0; i < 3; i++)
+        foreach (var (sx, sy) in Silos)
         {
-            var sx = _yard.X1 - 22 - i * 20;
-            var sy = _yard.Y0 + 20;
             var r2 = Sq(x - sx) + Sq(y - sy);
-            if (r2 < 64) { colour = new Rgb(196, 198, 200) * (1f - r2 / 64f * 0.25f); return true; }
+            if (r2 < Sq(SiloRadiusPx)) { colour = new Rgb(196, 198, 200) * (1f - r2 / Sq(SiloRadiusPx) * 0.25f); return true; }
         }
 
         colour = Gravel * (0.9f + 0.15f * Fbm(x / 6f, y / 6f, 2, 12));
@@ -292,6 +289,45 @@ internal sealed class PlaceholderMapGenerator(int size, int seed)
     internal IReadOnlyList<Column> Columns => _columns;
     internal int SecondaryRoadColumn => _secondaryRoadColumn;
     internal (int X0, int Y0, int X1, int Y1) Yard => _yard;
+
+    internal IReadOnlyList<Building> Buildings => _buildings;
+
+    internal const int SiloRadiusPx = 8;
+
+    /// <summary>The centres of the grain silos in the yard.</summary>
+    internal IEnumerable<(int X, int Y)> Silos => Enumerable.Range(0, 3).Select(i => (_yard.X1 - 22 - i * 20, _yard.Y0 + 20));
+
+    internal const float RiverHalfWidthPx = 9f;
+
+    /// <summary>
+    /// Ground height in metres: broad hills with smaller swells, sinking to a valley along the river, with the river's
+    /// bed cut into it and level ground under the farmyard. Call after <see cref="Generate"/>.
+    /// </summary>
+    internal float HeightMetres(float x, float y)
+    {
+        const float yardBlendPx = 80f;
+        var outsideX = MathF.Max(0, MathF.Max(_yard.X0 - x, x - _yard.X1));
+        var outsideY = MathF.Max(0, MathF.Max(_yard.Y0 - y, y - _yard.Y1));
+        var towardsYard = 1 - Smooth(MathF.Sqrt(Sq(outsideX) + Sq(outsideY)) / yardBlendPx);
+        var natural = NaturalHeightMetres(x, y);
+        return natural + (NaturalHeightMetres((_yard.X0 + _yard.X1) / 2f, (_yard.Y0 + _yard.Y1) / 2f) - natural) * towardsYard;
+    }
+
+    private float NaturalHeightMetres(float x, float y)
+    {
+        var hills = 70f * Fbm(x / 1100f, y / 1100f, 2, 21) + 10f * Fbm(x / 260f, y / 260f, 2, 22);
+        var riverDist = MathF.Abs(x - RiverX(y)) / MathF.Sqrt(1 + Sq(RiverSlope(y)));
+        var valley = 0.25f + 0.75f * Smooth(riverDist / 700f);
+        var bed = 4f * (1 - Smooth((riverDist - RiverHalfWidthPx) / 14f));
+        return 6f + hills * valley - bed;
+    }
+
+    /// <summary>0 at or below 0, 1 at or above 1, easing in between.</summary>
+    private static float Smooth(float t)
+    {
+        t = Math.Clamp(t, 0, 1);
+        return t * t * (3 - 2 * t);
+    }
 
     /// <summary>Half the width of the main road with its verges, in pixels.</summary>
     internal const float MainRoadCorridorHalfWidthPx = 7f;
