@@ -18,11 +18,17 @@ public sealed record WorkStep(ImplementId Implement) : CycleStep;
 /// <summary>Nothing happens for a while, then every pixel turns into <paramref name="Becomes"/>.</summary>
 public sealed record GrowStep(double Hours, GroundCover Becomes) : CycleStep;
 
+/// <summary>A machine and the one implement it always works with.</summary>
+public sealed record MachineConfig(string Name, ImplementId Implement);
+
 /// <summary>
-/// What the prototype farm does: its implements and the round every worked field repeats. A stand-in for player
+/// What the prototype farm does: its machines and the round every worked field repeats. A stand-in for player
 /// decisions and the crop model.
 /// </summary>
-public sealed record PrototypeConfig(int WorkedFields, double MinFieldHectares, ValueList<Implement> Implements, ValueList<CycleStep> Cycle)
+/// <param name="StartDate">The calendar date the simulation starts on, at midnight. Only shown; nothing depends on the season yet.</param>
+/// <param name="PlanAheadDays">How far ahead work is planned. It doesn't change what is planned.</param>
+public sealed record PrototypeConfig(
+    DateOnly StartDate, int PlanAheadDays, int WorkedFields, double MinFieldHectares, ValueList<Implement> Implements, ValueList<MachineConfig> Machines, ValueList<CycleStep> Cycle)
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -53,6 +59,7 @@ public sealed record PrototypeConfig(int WorkedFields, double MinFieldHectares, 
 
     private string? Validate()
     {
+        if (PlanAheadDays is < 0 or > 3650) return $"'planAheadDays' must be from 0 to 3650, got {PlanAheadDays}.";
         if (WorkedFields < 0) return $"'workedFields' can't be negative, got {WorkedFields}.";
         foreach (var implement in Implements)
         {
@@ -62,12 +69,19 @@ public sealed record PrototypeConfig(int WorkedFields, double MinFieldHectares, 
             if (!IsPositive(implement.TurnSeconds)) return $"'{implement.Id}' must have a positive 'turnSeconds', got {implement.TurnSeconds}.";
             if (implement.Leaves == GroundCover.Unfarmed) return $"'{implement.Id}' can't leave a field 'unfarmed'.";
         }
+        foreach (var machine in Machines)
+        {
+            if (string.IsNullOrWhiteSpace(machine.Name)) return "'machines' has a machine without a 'name'.";
+            if (Machines.Count(m => m.Name == machine.Name) > 1) return $"there are two machines called '{machine.Name}'.";
+            if (Implements.All(i => i.Id != machine.Implement)) return $"'{machine.Name}' uses an implement that doesn't exist: '{machine.Implement}'.";
+        }
         if (Cycle.Count == 0) return "'cycle' has no steps.";
         foreach (var step in Cycle)
         {
             switch (step)
             {
                 case WorkStep work when Implements.All(i => i.Id != work.Implement): return $"'cycle' uses an implement that doesn't exist: '{work.Implement}'.";
+                case WorkStep work when Machines.All(m => m.Implement != work.Implement): return $"'cycle' uses '{work.Implement}', but no machine has it.";
                 case GrowStep grow when !IsPositive(grow.Hours): return $"'cycle' has a step with 'hours' {grow.Hours}; it must be positive.";
                 case GrowStep { Becomes: GroundCover.Unfarmed }: return "'cycle' can't turn a field 'unfarmed'.";
             }

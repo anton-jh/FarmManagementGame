@@ -18,6 +18,16 @@ A field pass is calculated as a path with known timing, not by moving the vehicl
 
 The prototype has passes of this kind: straight swaths across the field's narrowest direction, with timed turns between them, applied in pieces of 1 m of travel. Time is in integer milliseconds. The tests compare the state after advancing in very different steps.
 
+### Prototype jobs (stand-in)
+
+- The prototype farm has a few named machines, each with one implement. A job is one machine working one whole field.
+- Each field's next step starts as soon as the field is ready. Work goes to the matching machine that is free first; ties go to the machine listed first.
+- Jobs are planned ahead (`planAheadDays`). Fields are taken in the order they become ready, so how far ahead makes no difference to the result.
+- Machines don't drive between fields yet: they wait where the last job ended and are at the next one when it starts.
+- The simulation starts at midnight on the config's `startDate`. Nothing depends on the season yet.
+
+This stands in for player decisions (06, question 8).
+
 How a pass handles changes while it is under way: re-planning is considered (Clock model, Driving). It isn't decided (06, question 1).
 
 ## No collisions (decided, 2026-12-23)

@@ -76,3 +76,16 @@ Multiplayer is a requirement (01-architecture), but how it works isn't decided.
 - **Session shape:** co-op on one farm, separate farms in one world, or both? How many players?
 - **Time control:** who sets the game speed, anywhere from real time to the maximum (question 1)?
 - **Joining and reconnecting:** how does a player get the current world state?
+
+## 8. Planning jobs
+
+Players should be able to queue up jobs for their machines in the timeline. How isn't decided. Ideas:
+
+- **Machine first:** select a machine, then click fields in the order it should work them. Drag a job in the timeline to move it or give it to another machine.
+- **Field first:** select a field and choose the work. The game shows the earliest free slot in the timeline, and the player confirms or drags it.
+
+Until then the prototype plans jobs by itself (03, Prototype jobs).
+
+## 9. Weather
+
+The soil spec needs weather (04a §6), and the timeline should show a forecast. No doc specifies how weather is simulated or how sure a forecast is. The timeline shows no weather until there is a simulation behind it.

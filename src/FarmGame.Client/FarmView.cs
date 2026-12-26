@@ -42,14 +42,14 @@ public sealed partial class FarmView : Node3D
         _camera = new MapCamera(surface);
         _hud = new HudView(simulation, _clock, surface) { ShownLayer = options.Layer };
         _sun = Sun();
-        _machineCount = simulation.WorkedFields.Count;
+        _machineCount = simulation.Machines.Count;
         _machine = options.Machine;
 
         foreach (var node in (ReadOnlySpan<Node>)
                  [Sky(), _sun, new TerrainView(surface, simulation.Ground, _tiles), MapEdge.Create(surface), new SceneryView(surface, map), _crops, _machines, _camera, _hud])
             AddChild(node);
 
-        var lookAt = options.At is { } at ? surface.At(at.X, at.Y) : _machine < _machineCount ? _machines.PositionOf(_machine) : null;
+        Vector3? lookAt = options.At is { } at ? surface.At(at.X, at.Y) : _machine < _machineCount ? _machines.PositionOf(_machine) : null;
         if (lookAt is { } start)
             _camera.JumpTo(start, (options.ViewHeightMetres ?? StartViewHeightMetres) * _camera.Distance / _camera.ViewHeightMetres);
 
@@ -77,7 +77,7 @@ public sealed partial class FarmView : Node3D
                 break;
             case Key.F when _machineCount > 0:
                 _machine = (_machine + 1) % _machineCount;
-                if (_machines.PositionOf(_machine) is { } at) _camera.GlideTo(at);
+                _camera.GlideTo(_machines.PositionOf(_machine));
                 break;
         }
     }

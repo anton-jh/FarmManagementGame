@@ -14,6 +14,9 @@ public sealed class FieldPassPlan
 {
     public const double PieceLengthMetres = 1.0;
 
+    /// <summary>How many points a turn has in <see cref="AddPathAhead"/>.</summary>
+    private const int TurnPoints = 12;
+
     private readonly record struct Swath(long StartMs, long WorkMs, int FirstPiece, int PieceCount, double FromX, double FromY, double ToX, double ToY);
 
     private readonly Swath[] _swaths;
@@ -115,6 +118,13 @@ public sealed class FieldPassPlan
     /// <summary>When the piece is finished.</summary>
     public long PieceEndMs(int piece) => _pieceEndMs[piece];
 
+    /// <summary>How many pieces are finished at a time.</summary>
+    public int PiecesDoneAt(long ms)
+    {
+        var at = Array.BinarySearch(_pieceEndMs, ms);
+        return at >= 0 ? at + 1 : ~at;
+    }
+
     /// <summary>The pixels of pieces <paramref name="from"/> up to but not including <paramref name="to"/>, in the order they are worked.</summary>
     public ReadOnlySpan<int> Cells(int from, int to) => _cells.AsSpan(_pieceStart[from], _pieceStart[to] - _pieceStart[from]);
 
@@ -125,15 +135,9 @@ public sealed class FieldPassPlan
     public MachinePose PoseAt(long ms)
     {
         ms = Math.Clamp(ms, 0, DurationMs);
-        int lo = 0, hi = _swaths.Length - 1;
-        while (lo < hi)
-        {
-            var mid = (lo + hi + 1) / 2;
-            if (_swaths[mid].StartMs <= ms) lo = mid; else hi = mid - 1;
-        }
-
-        var swath = _swaths[lo];
-        var side = lo % 2 == 0 ? 1.0 : -1.0;
+        var index = SwathAt(ms);
+        var swath = _swaths[index];
+        var side = index % 2 == 0 ? 1.0 : -1.0;
         var elapsed = ms - swath.StartMs;
         if (elapsed <= swath.WorkMs)
         {
@@ -141,7 +145,41 @@ public sealed class FieldPassPlan
             return new MachinePose(swath.FromX + (swath.ToX - swath.FromX) * t, swath.FromY + (swath.ToY - swath.FromY) * t,
                 _directionX * side, _directionY * side, ms < DurationMs);
         }
-        return TurnPose(swath, _swaths[lo + 1], side, Math.Min(1, (elapsed - swath.WorkMs) / _turnMs));
+        return TurnPose(swath, _swaths[index + 1], side, Math.Min(1, (elapsed - swath.WorkMs) / _turnMs));
+    }
+
+    /// <summary>
+    /// Adds the path from where the machine is at a time to the end of its swath, then over the next
+    /// <paramref name="moreSwaths"/> swaths with the turns before them, as points in map pixels.
+    /// </summary>
+    public void AddPathAhead(long ms, int moreSwaths, List<MachinePose> output)
+    {
+        ms = Math.Clamp(ms, 0, DurationMs);
+        output.Add(PoseAt(ms));
+        var last = SwathAt(ms) + moreSwaths;
+        for (var i = SwathAt(ms); i <= last && i < _swaths.Length; i++)
+        {
+            var workEndMs = _swaths[i].StartMs + _swaths[i].WorkMs;
+            if (workEndMs > ms) output.Add(PoseAt(workEndMs));
+            if (i == last || i + 1 == _swaths.Length) return;
+            for (var step = 1; step <= TurnPoints; step++)
+            {
+                var at = workEndMs + (_swaths[i + 1].StartMs - workEndMs) * step / TurnPoints;
+                if (at > ms) output.Add(PoseAt(at));
+            }
+        }
+    }
+
+    /// <summary>The last swath started by a time.</summary>
+    private int SwathAt(long ms)
+    {
+        int lo = 0, hi = _swaths.Length - 1;
+        while (lo < hi)
+        {
+            var mid = (lo + hi + 1) / 2;
+            if (_swaths[mid].StartMs <= ms) lo = mid; else hi = mid - 1;
+        }
+        return lo;
     }
 
     /// <summary>A cubic Bézier curve from the end of one swath to the start of the next, leaving and arriving straight.</summary>

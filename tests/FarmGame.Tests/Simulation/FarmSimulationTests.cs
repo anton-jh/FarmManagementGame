@@ -12,10 +12,10 @@ public sealed class FarmSimulationTests
 
     private static readonly string ConfigPath = Path.Combine(AppContext.BaseDirectory, "prototype-farm.json");
 
-    private static PrototypeConfig Config => PrototypeConfig.Parse(File.ReadAllText(ConfigPath), "prototype-farm.json");
+    internal static PrototypeConfig Config => PrototypeConfig.Parse(File.ReadAllText(ConfigPath), "prototype-farm.json");
 
     /// <summary>Four 3 ha fields along a road from the farmyard.</summary>
-    private static CheckedMap Map()
+    internal static CheckedMap Map()
     {
         var definition = new MapDefinition
         {
@@ -72,7 +72,11 @@ public sealed class FarmSimulationTests
         var simulation = new FarmSimulation(Map(), Config);
         simulation.AdvanceTo(HourMs);
         var before = simulation.StateHash();
-        foreach (var field in simulation.WorkedFields) Assert.NotNull(field.PoseAt(simulation.NowMs));
+        foreach (var machine in simulation.Machines)
+        {
+            _ = machine.PoseAt(simulation.NowMs);
+            foreach (var job in machine.Jobs) _ = job.WorkedShareAt(simulation.NowMs);
+        }
         Assert.Equal(before, simulation.StateHash());
     }
 
@@ -114,7 +118,11 @@ public sealed class FarmSimulationTests
 
     [Theory]
     [InlineData("\"speedKmPerHour\": 6", "\"speedKmPerHour\": 0", "farm.json: 'combine' must have a positive 'speedKmPerHour', got 0.")]
-    [InlineData("\"implement\": \"drill\"", "\"implement\": \"plough\"", "farm.json: 'cycle' uses an implement that doesn't exist: 'plough'.")]
+    [InlineData("\"work\", \"implement\": \"drill\"", "\"work\", \"implement\": \"plough\"", "farm.json: 'cycle' uses an implement that doesn't exist: 'plough'.")]
+    [InlineData("\"Combine 1\", \"implement\": \"combine\"", "\"Combine 1\", \"implement\": \"plough\"", "farm.json: 'Combine 1' uses an implement that doesn't exist: 'plough'.")]
+    [InlineData("\"Tractor 3\", \"implement\": \"drill\"", "\"Tractor 3\", \"implement\": \"cultivator\"", "farm.json: 'cycle' uses 'drill', but no machine has it.")]
+    [InlineData("\"Combine 2\"", "\"Combine 1\"", "farm.json: there are two machines called 'Combine 1'.")]
+    [InlineData("\"planAheadDays\": 60", "\"planAheadDays\": -1", "farm.json: 'planAheadDays' must be from 0 to 3650, got -1.")]
     [InlineData("\"hours\": 240", "\"hours\": -1", "farm.json: 'cycle' has a step with 'hours' -1; it must be positive.")]
     public void A_bad_config_is_refused_naming_the_file_and_value(string good, string bad, string message)
     {

@@ -88,6 +88,38 @@ public sealed class FieldPassPlanTests
         }
     }
 
+    [Theory]
+    [MemberData(nameof(Shapes))]
+    public void Counts_the_pieces_finished_at_a_time(string shape)
+    {
+        var (_, plan) = Plan(shape);
+        Assert.Equal(0, plan.PiecesDoneAt(0));
+        Assert.Equal(plan.PieceCount, plan.PiecesDoneAt(plan.DurationMs));
+        for (var piece = 0; piece < plan.PieceCount; piece++)
+        {
+            Assert.Equal(piece + 1, plan.PiecesDoneAt(plan.PieceEndMs(piece)));
+            Assert.Equal(piece, plan.PiecesDoneAt(plan.PieceEndMs(piece) - 1));
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Shapes))]
+    public void The_path_ahead_starts_at_the_machine_and_ends_where_it_will_be(string shape)
+    {
+        var (_, plan) = Plan(shape);
+        for (long ms = 0; ms <= plan.DurationMs; ms += Math.Max(1, plan.DurationMs / 40))
+        {
+            var path = new List<MachinePose>();
+            plan.AddPathAhead(ms, 1, path);
+            Assert.Equal(plan.PoseAt(ms), path[0]);
+
+            var all = new List<MachinePose>();
+            plan.AddPathAhead(ms, int.MaxValue / 2, all);
+            Assert.Equal(plan.PoseAt(plan.DurationMs) with { IsWorking = true }, all[^1] with { IsWorking = true });
+            Assert.Equal(path, all.Take(path.Count));
+        }
+    }
+
     [Fact]
     public void A_long_field_is_worked_lengthways() =>
         Assert.Equal(new WorkDirection(16, 0), WorkDirection.For(Shape("rectangle")));
