@@ -14,7 +14,7 @@ The reference point is Farming Simulator, as a baseline to beat on agronomic and
 |---|---|
 | 01-architecture | Engine, how the simulation is separated from rendering, layer stack, ECS, headless simulation |
 | 02-world-and-map | Raster world, per-pixel spatial state, field objects vs field masks, map files and content, access rules, playable maps, the map editor, large-world cost, look, overlays, interface, camera and level of detail |
-| 03-simulation-time | Time scale, field passes, no collisions, simulation clock vs render clock, how often each system updates, the considered event-queue clock model (driving, player commands, interrupting events, cost at high speed) |
+| 03-simulation-time | Time scale, field passes, no checks between moving vehicles, simulation clock vs render clock, how often each system updates, the considered event-queue clock model (driving, player commands, interrupting events, cost at high speed) |
 | 04-soil-model | Guide to the soil spec, its load-bearing mechanics, open issues, and a change log for 04a |
 | 04a-soil-implement-effects-spec | The full soil spec: state vector, primitives, 19 implements, traffic, natural events, C# schema, validation scenarios, phases |
 | 05-roadmap | Current status, the four implementation phases, eventual simulation scope |
@@ -26,7 +26,7 @@ The reference point is Farming Simulator, as a baseline to beat on agronomic and
 - **Engine:** decided — Godot, in 3D (01).
 - **Architecture:** the direction is agreed but not finalized.
 - **Multiplayer:** required (01). The networking model is open (06).
-- **Simulation clock:** an event-queue design is considered but not committed (03). Machines don't collide (decided, 03).
+- **Simulation clock:** an event-queue design is considered but not committed (03). Moving vehicles are never checked against each other (decided, 03).
 - **Map source:** decided — players make maps from their own imagery in the map editor (02).
 - **Map content and access:** decided — fields, roads, entrances, boundaries and farmyards; vehicles reach fields from a farmyard (02).
 - **Fields during play:** decided — one crop per field, and the player can split and join fields (02).

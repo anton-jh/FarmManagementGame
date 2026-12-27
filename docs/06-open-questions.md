@@ -4,7 +4,7 @@ These are design-level questions the material raises but doesn't answer. Issues 
 
 ## 1. Simulating across the whole speed range
 
-Decided (2026-12-23), all in 03-simulation-time: the game runs at anything from real time up to a maximum of about 1 in-game day per real second, the result is the same at every speed, a field pass is calculated as a path with known timing, and machines don't collide.
+Decided (2026-12-23), all in 03-simulation-time: the game runs at anything from real time up to a maximum of about 1 in-game day per real second, the result is the same at every speed, a field pass is calculated as a path with known timing, and moving vehicles are never checked against each other.
 
 Considered (2026-12-23): a discrete-event clock (03, Clock model). If it's adopted, it answers several questions that were open here:
 

@@ -53,6 +53,24 @@ For example, two cultivators share a job, a drill follows them, and a roller wai
 - If a vehicle leaves in the middle of a strip, the rest of the strip goes back to the job and is claimed before new ground.
 - Claims happen at simulation events in a fixed order, so the result is deterministic.
 
+### Blocking
+
+Anything standing still on a field blocks work. Anything driving through doesn't.
+
+- **A working vehicle has a width:** the working width of its implement. It can't work through something standing in its strip.
+- **A claimed strip belongs to one vehicle,** across all jobs on the field, until it is finished or given back. Working vehicles therefore never meet.
+- **What blocks:** parked trailers and other implements, and any vehicle standing on the field, whether it is waiting, paused, emptying or being filled.
+- **What doesn't:** vehicles driving without working, and anything standing on a road, at an entrance or in a farmyard.
+- **A blocked vehicle** works up to the obstacle and stops. It keeps its strip and carries on by itself when the obstacle is gone. Other vehicles on the job continue with their own strips.
+- **Something that stops in a strip being worked** changes the working vehicle's plan, not the other way round. The stopping point is then known in advance.
+- **Alert:** the player is alerted when a vehicle is blocked and the obstacle has no known time to leave, or won't leave for more than a few in-game minutes. Shorter stops are left alone.
+- The game warns while planning if a job would be blocked, for example by a trailer standing in uncut crop whose tractor waits for that harvest to finish.
+
+### Where vehicles stand
+
+- A vehicle that is waiting or has nothing left to do drives off the field and stands at the entrance. It doesn't drive home unless the player tells it to.
+- It stands on the field only when the player chose a spot there, its work is paused or blocked, it is emptying or being filled, or it is following and has to wait for ground.
+
 ### Following
 
 - A following job works in the same direction as the earlier one, and from the same side.

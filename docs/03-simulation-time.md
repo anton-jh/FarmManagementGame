@@ -30,11 +30,13 @@ This stands in for player decisions (07-vehicles-and-jobs).
 
 How a pass handles changes while it is under way: re-planning is considered (Clock model, Driving). It isn't decided (06, question 1).
 
-## No collisions (decided, 2026-12-23)
+## No checks between moving vehicles (decided, 2026-12-27)
 
-Machines don't collide. The game neither handles nor shows collisions: its level of detail is abstract enough not to need them.
+Moving vehicles are never checked against each other. Vehicles that aren't working pass through each other and through working ones. Working vehicles stay apart because each strip belongs to one vehicle at a time.
 
-This also means no vehicle has to be watched continuously, so all movement can be predicted (see Clock model, Only predictable things).
+Things standing still on a field do block work (07, Blocking). That needs no watching either: it changes only when something stops, leaves or claims a strip, and each of those is an event.
+
+This means no vehicle has to be watched continuously, so all movement can be predicted (see Clock model, Only predictable things).
 
 ## Simulation clock vs render clock
 
@@ -157,7 +159,7 @@ A joint activity, such as a combine unloading into a grain cart, is a segment of
 
 ### Only predictable things
 
-The model works only for things that can be predicted. Anything that needs constant watching, such as checking moving vehicles against each other, would fall back to small fixed steps: deterministic, but expensive at high speed. Collisions aren't simulated (decided, above), which removes the main case.
+The model works only for things that can be predicted. Anything that needs constant watching, such as checking moving vehicles against each other, would fall back to small fixed steps: deterministic, but expensive at high speed. Moving vehicles aren't checked against each other (decided, above), which removes the main case.
 
 ### Cost at high speed
 
