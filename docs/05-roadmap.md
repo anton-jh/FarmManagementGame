@@ -10,6 +10,17 @@
 - **Not built yet:** player-planned jobs (07), splitting and joining fields during play (02), the main menu, choosing a map, and the map editor's user interface.
 - Progress on the implementation phases is not recorded yet. Update this section as the phases move.
 
+## Next steps: vehicles and jobs (decided, 2026-12-27)
+
+In this order (design in 03, Clock model, and 07):
+
+1. The event-queue clock, with the prototype's field work moved onto it.
+2. Player-made queues for single vehicles, with driving between fields.
+3. Implements as separate things, with changing them.
+4. Shared jobs, blocking and waits.
+5. Following.
+6. Trailers and support jobs.
+
 ## Implementation phases (spec §9)
 
 1. **The spine.**

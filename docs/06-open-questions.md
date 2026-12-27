@@ -6,7 +6,7 @@ These are design-level questions the material raises but doesn't answer. Issues 
 
 Decided (2026-12-23), all in 03-simulation-time: the game runs at anything from real time up to a maximum of about 1 in-game day per real second, the result is the same at every speed, a field pass is calculated as a path with known timing, and moving vehicles are never checked against each other.
 
-Considered (2026-12-23): a discrete-event clock (03, Clock model). If it's adopted, it answers several questions that were open here:
+Decided (2026-12-27): a discrete-event clock (03, Clock model). It answers several questions that were open here:
 
 - **Events in the middle of a tick:** there are no ticks. Events run one at a time in time order, and the clock stops right after an interrupting event, so nothing later has been applied. Of the two options listed earlier (rerun the tick up to the event, or process in time order and stop at it), this is the second.
 - **Movement outside field passes:** road transport and other driving use timed paths too, with events only at transitions such as arrival.
@@ -15,7 +15,6 @@ Considered (2026-12-23): a discrete-event clock (03, Clock model). If it's adopt
 
 What remains open:
 
-- **Adopting the clock model** itself.
 - **Speed control:** fixed steps or a continuous setting? Under the clock model both give the same result, so it's a UI and multiplayer choice. Steps suggested in discussion: pause, 1×, 10×, 60×, 360×, 3,600×, 86,400×.
 - **Events that lower time acceleration (03):** which events count, and what each does (suggested: notify only, drop to 1×, or pause, set per event type by the player)? Does the game speed up again by itself (suggested: not by default)? Whose events count in multiplayer (question 7)?
 - **Granularity:** how long is one piece of a pass, the unit whose soil effects are applied together? Suggested starting point: about 1 m of travel, or one pixel row.
@@ -72,7 +71,7 @@ Decided (2026-12-24): players make maps from their own imagery in the map editor
 
 Multiplayer is a requirement (01-architecture), but how it works isn't decided.
 
-- **What is synchronised:** player commands, with every machine running the same simulation, or simulation state sent from a host? Sending only commands requires bit-identical results on every machine. Sending state has to cope with the per-pixel data sizes in question 2. The clock model considered in 03 suits sending commands: each command is stamped with a simulation time slightly in the future and enters every machine's event queue.
+- **What is synchronised:** player commands, with every machine running the same simulation, or simulation state sent from a host? Sending only commands requires bit-identical results on every machine. Sending state has to cope with the per-pixel data sizes in question 2. The clock model in 03 suits sending commands: each command is stamped with a simulation time slightly in the future and enters every machine's event queue.
 - **Session shape:** co-op on one farm, separate farms in one world, or both? How many players?
 - **Time control:** who sets the game speed, anywhere from real time to the maximum (question 1)?
 - **Joining and reconnecting:** how does a player get the current world state?

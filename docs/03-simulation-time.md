@@ -28,7 +28,7 @@ The prototype has passes of this kind: straight swaths across the field's narrow
 
 This stands in for player decisions (07-vehicles-and-jobs).
 
-How a pass handles changes while it is under way: re-planning is considered (Clock model, Driving). It isn't decided (06, question 1).
+When something changes while a pass is under way, the machine re-plans from where it is (Clock model, Driving). The prototype doesn't do this yet.
 
 ## No checks between moving vehicles (decided, 2026-12-27)
 
@@ -63,8 +63,8 @@ The design must avoid "1 real second → thousands or millions of expensive obje
 |---|---|
 | Rendering | ~60 Hz |
 | Player input | Every frame |
-| Field passes | Calculated as a timed path; soil effects apply in a fixed order along it, one piece per event (considered, Clock model) |
-| Driving outside field passes | Timed path; events only at transitions such as arrival (considered, Clock model) |
+| Field passes | Calculated as a timed path; soil effects apply in a fixed order along it, one piece per event (Clock model) |
+| Driving outside field passes | Timed path; events only at transitions such as arrival (Clock model) |
 | Vehicle position on screen | Every frame, read from the path (rendering only) |
 | Weather | Minutes to hours |
 | Crop growth | Hourly or daily |
@@ -74,13 +74,13 @@ The design must avoid "1 real second → thousands or millions of expensive obje
 | Contracts | When events happen |
 | Economic simulation | Periodic or when events happen |
 
-This points to a **discrete-event or variable-frequency** simulation architecture, where not everything is evaluated on every tick. The clock model below is the design considered for it.
+This points to a **discrete-event or variable-frequency** simulation architecture, where not everything is evaluated on every tick. The clock model below is the design for it.
 
 What triggers a soil cell's catch-up, and how event-counted weather fits that model, is still open (06, question 3).
 
-## Clock model (considered, 2026-12-23)
+## Clock model (decided, 2026-12-27)
 
-A discrete-event clock. It was discussed and recommended but isn't committed yet (06, question 1). Numbers in this section are suggested starting points, not decisions.
+A discrete-event clock. It isn't built yet (05, Next steps). Numbers in this section are suggested starting points, not decisions (06, question 1).
 
 ### Events and time
 
