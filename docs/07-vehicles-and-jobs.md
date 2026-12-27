@@ -30,7 +30,7 @@ How the player gets field work done: vehicles, implements, jobs and the timeline
 
 Several implements on one vehicle:
 
-- **Mounting points:** places to attach implements: a front three-point linkage, a rear three-point linkage, a hitch or a header mount. Each vehicle's config says which it has, and each implement's which it fits. The player chooses if several are possible.
+- **Mounting points:** places to attach implements: a front three-point linkage, a rear three-point linkage, a hitch or a header mount. Each vehicle's config says which it has, and each implement's which it fits. The player chooses if several are possible. For now all of a vehicle's mounting points can be used at once, also the rear three-point linkage and the hitch.
 - **Stacking:** some implements have a mounting point of their own, such as a power harrow that carries a seeder. This depends on the implement.
 - **Order:** the implements' effects are applied in their physical order on the vehicle, from front to back.
 - **Different widths:** strips are as wide as the narrowest implement that is working, so no ground is missed. The slowest one sets the speed.
