@@ -5,12 +5,13 @@ using FarmGame.Core.Ground;
 
 namespace FarmGame.Core.FieldWork;
 
+/// <summary>What an implement is for, broadly. Work asks for a kind, not for a certain implement (07, Implements).</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<ImplementKind>))]
 public enum ImplementKind
 {
-    [JsonStringEnumMemberName("cultivator")] Cultivator,
-    [JsonStringEnumMemberName("drill")] Drill,
-    [JsonStringEnumMemberName("combine")] Combine,
+    [JsonStringEnumMemberName("tillage")] Tillage,
+    [JsonStringEnumMemberName("seeding")] Seeding,
+    [JsonStringEnumMemberName("harvesting")] Harvesting,
 }
 
 [JsonConverter(typeof(ImplementIdJsonConverter))]
@@ -19,7 +20,7 @@ public readonly record struct ImplementId(string Value)
     public override string ToString() => Value;
 }
 
-/// <summary>What a vehicle needs to work a field: how wide, how fast, which ground it can work and what it leaves behind.</summary>
+/// <summary>What a vehicle works a field with: how wide, how fast, which ground it can work and what it leaves behind.</summary>
 public sealed record Implement(
     ImplementId Id, string Name, ImplementKind Kind, double WorkingWidthMetres, double SpeedKmPerHour, double TurnSeconds, ValueList<GroundCover> WorksOn, GroundCover Leaves);
 

@@ -1,3 +1,4 @@
+using FarmGame.Core.FieldWork;
 using FarmGame.Core.Maps.Content;
 
 namespace FarmGame.Core.Simulation;
@@ -6,10 +7,16 @@ namespace FarmGame.Core.Simulation;
 public abstract record Command(VehicleId Vehicle);
 
 /// <summary>Adds work on a field to the end of a vehicle's queue.</summary>
-public sealed record AddFieldWork(VehicleId Vehicle, FieldId Field) : Command(Vehicle);
+public sealed record AddFieldWork(VehicleId Vehicle, FieldId Field, ImplementKind Kind) : Command(Vehicle);
 
 /// <summary>Adds a drive to the farmyard to the end of a vehicle's queue.</summary>
 public sealed record AddDriveToFarmyard(VehicleId Vehicle) : Command(Vehicle);
+
+/// <summary>Adds attaching an implement to the end of a vehicle's queue.</summary>
+public sealed record AddAttachImplement(VehicleId Vehicle, ImplementId Implement) : Command(Vehicle);
+
+/// <summary>Adds detaching whatever implement is attached to the end of a vehicle's queue.</summary>
+public sealed record AddDetachImplement(VehicleId Vehicle) : Command(Vehicle);
 
 /// <summary>Takes a step out of a vehicle's queue. If it is under way, the vehicle breaks it off where it is.</summary>
 public sealed record RemoveStep(VehicleId Vehicle, StepId Step) : Command(Vehicle);

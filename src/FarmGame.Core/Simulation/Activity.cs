@@ -1,5 +1,4 @@
 using FarmGame.Core.Routing;
-using FarmGame.Core.Maps.Content;
 
 namespace FarmGame.Core.Simulation;
 
@@ -7,11 +6,22 @@ namespace FarmGame.Core.Simulation;
 /// <param name="Step">The step it is doing this for, or null if its queue is empty.</param>
 public abstract record Activity(long StartMs, VehicleStep? Step);
 
-/// <summary>Standing still: waiting for a field to be ready, or idle if it has no step.</summary>
-public sealed record Standing(long StartMs, VehicleStep? Step) : Activity(StartMs, Step)
+/// <summary>What keeps a vehicle from its step.</summary>
+public enum WaitReason
 {
-    public FieldId? WaitsFor => (Step as WorkField)?.Field;
+    /// <summary>The field has no ground for its implement, or another vehicle works there.</summary>
+    FieldNotReady,
+
+    /// <summary>It has no implement of the kind the work asks for. Only a change to its queue helps.</summary>
+    WrongImplement,
+
+    /// <summary>The implement is attached to another vehicle.</summary>
+    ImplementInUse,
 }
+
+/// <summary>Standing still: waiting, or idle if it has no step.</summary>
+/// <param name="Reason">Null only if it is idle.</param>
+public sealed record Standing(long StartMs, VehicleStep? Step, WaitReason? Reason) : Activity(StartMs, Step);
 
 /// <summary>Driving somewhere without working.</summary>
 /// <param name="Job">The work it starts when it arrives, or null if it only drives.</param>

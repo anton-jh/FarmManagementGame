@@ -11,7 +11,7 @@ public sealed class FieldPassPlanTests
 {
     private const int MapWidth = 200;
 
-    private static readonly Implement Cultivator = new(new ImplementId("c"), "Cultivator", ImplementKind.Cultivator, 6, 10, 18, ValueList.Of(GroundCover.Stubble), GroundCover.Cultivated);
+    private static readonly Implement Cultivator = new(new ImplementId("c"), "Cultivator", ImplementKind.Tillage, 6, 10, 18, ValueList.Of(GroundCover.Stubble), GroundCover.Cultivated);
 
     public static TheoryData<string> Shapes => ["rectangle", "slanted", "with island", "one pixel"];
 

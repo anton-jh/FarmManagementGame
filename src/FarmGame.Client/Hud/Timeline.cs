@@ -143,21 +143,12 @@ public sealed partial class Timeline : Control
         // A bar that starts behind the vehicles' names keeps its text in sight. Names that don't fit are left out, as
         // a cut-off number would be another field's.
         var textFrom = Math.Max(from, NamesWidth) + HudTheme.Gap;
-        var name = FieldName(entry);
+        var name = entry.Step is WorkField work && entry.Reason != WaitReason.WrongImplement
+            ? _simulation.Field(work.Field)!.Pixels.Field.Name
+            : HudText.Describe(entry, _simulation);
         if (!_nameWidths.TryGetValue(name, out var width)) _nameWidths[name] = width = font.GetStringSize(name, fontSize: FontSize).X;
         if (width <= to - textFrom) Write(font, name, textFrom, top, text);
     }
-
-    private string FieldName(ForecastEntry entry) => entry.Field is { } field ? _simulation.Field(field)!.Pixels.Field.Name : "";
-
-    private string Describe(ForecastEntry entry) => entry.Kind switch
-    {
-        ForecastKind.Work => FieldName(entry),
-        ForecastKind.Wait => $"Waiting for {FieldName(entry)}",
-        ForecastKind.Drive when entry.Field is not null => $"Driving to {FieldName(entry)}",
-        ForecastKind.Drive => entry.Step is null ? "Driving to the road" : "Driving to the farmyard",
-        _ => throw new ArgumentException($"Unknown kind {entry.Kind}.", nameof(entry)),
-    };
 
     private void Write(Font font, string text, float x, float top, Color colour)
     {
@@ -190,7 +181,7 @@ public sealed partial class Timeline : Control
         var ms = StartMs + (atPosition.X - NamesWidth) / PxPerMs;
         foreach (var entry in _orders.Forecast?.Of(vehicle.Id) ?? [])
             if (entry.StartMs <= ms && !(ms >= entry.EndMs))
-                return $"{Describe(entry)}\n{HudText.DateTime(_simulation.DateAt(entry.StartMs))} {(entry.EndMs is { } endMs ? $"to {HudText.When(_simulation.DateAt(endMs), _simulation.DateAt(entry.StartMs))}" : "and no end in sight")}";
+                return $"{HudText.Describe(entry, _simulation)}\n{HudText.DateTime(_simulation.DateAt(entry.StartMs))} {(entry.EndMs is { } endMs ? $"to {HudText.When(_simulation.DateAt(endMs), _simulation.DateAt(entry.StartMs))}" : "and no end in sight")}";
         return "";
     }
 

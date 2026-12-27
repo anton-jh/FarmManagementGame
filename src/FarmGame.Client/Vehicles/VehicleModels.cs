@@ -1,12 +1,13 @@
 using FarmGame.Client.Shapes;
 using FarmGame.Client.Style;
 using FarmGame.Core.FieldWork;
+using FarmGame.Core.Simulation;
 using Godot;
 
 namespace FarmGame.Client.Vehicles;
 
 /// <summary>
-/// Vehicles as simple 3D icons, in metres, facing -Z. The origin is on the ground at the working line: where the
+/// Vehicles and implements as simple 3D icons, in metres, facing -Z. The origin is on the ground at the working line: where the
 /// implement meets the soil, or a combine's header meets the crop.
 /// </summary>
 public static class VehicleModels
@@ -14,21 +15,25 @@ public static class VehicleModels
     /// <summary>About how long a vehicle is, for sizing it on screen.</summary>
     public const float LengthMetres = 8;
 
+    /// <summary>A tractor stands ahead of the working line, so an implement at the same place is attached to it.</summary>
+    public static ArrayMesh Create(Vehicle vehicle)
+    {
+        var shape = new ShapeBuilder();
+        if (vehicle.BuiltIn is { } builtIn) Combine(shape, (float)builtIn.WorkingWidthMetres);
+        else Tractor(shape, new Vector3(0, 0, -4.4f));
+        return shape.ToMesh(muted: false);
+    }
+
     public static ArrayMesh Create(Implement implement)
     {
         var shape = new ShapeBuilder();
         var width = (float)implement.WorkingWidthMetres;
         switch (implement.Kind)
         {
-            case ImplementKind.Combine:
-                Combine(shape, width);
-                break;
-            case ImplementKind.Cultivator:
-                Tractor(shape, new Vector3(0, 0, -4.4f));
+            case ImplementKind.Tillage:
                 Cultivator(shape, width);
                 break;
-            case ImplementKind.Drill:
-                Tractor(shape, new Vector3(0, 0, -4.4f));
+            case ImplementKind.Seeding:
                 Drill(shape, width);
                 break;
             default:

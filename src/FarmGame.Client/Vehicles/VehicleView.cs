@@ -5,7 +5,7 @@ using Godot;
 
 namespace FarmGame.Client.Vehicles;
 
-/// <summary>Draws every vehicle where the simulation says it is now. Vehicles grow as the camera moves away so they stay readable.</summary>
+/// <summary>Draws every vehicle and implement where the simulation says it is now. They grow as the camera moves away so they stay readable.</summary>
 public sealed partial class VehicleView : Node3D
 {
     private const float MaxScale = 10;
@@ -18,53 +18,60 @@ public sealed partial class VehicleView : Node3D
     private readonly FarmSimulation _simulation;
     private readonly MapSurface _surface;
     private readonly MeshInstance3D[] _vehicles;
+    private readonly MeshInstance3D[] _implements;
 
     public VehicleView(FarmSimulation simulation, MapSurface surface)
     {
         _simulation = simulation;
         _surface = surface;
-        var models = simulation.Vehicles.Select(m => m.Implement).Distinct().ToDictionary(i => i, VehicleModels.Create);
-        _vehicles = simulation.Vehicles.Select(m => new MeshInstance3D { Mesh = models[m.Implement] }).ToArray();
-        foreach (var vehicle in _vehicles) AddChild(vehicle);
+        _vehicles = simulation.Vehicles.Select(v => new MeshInstance3D { Mesh = VehicleModels.Create(v) }).ToArray();
+        _implements = simulation.Implements.Select(i => new MeshInstance3D { Mesh = VehicleModels.Create(i.Implement) }).ToArray();
+        foreach (var node in _vehicles.Concat(_implements)) AddChild(node);
     }
 
-    /// <summary>Places every vehicle for the simulation's current time.</summary>
+    /// <summary>Places everything for the simulation's current time.</summary>
     /// <param name="viewHeightMetres">How much ground the view shows from top to bottom, seen straight on.</param>
     public void Show(float viewHeightMetres)
     {
         var scale = Mathf.Clamp(viewHeightMetres * MinShareOfView / VehicleModels.LengthMetres, 1, MaxScale);
         for (var i = 0; i < _vehicles.Length; i++) _vehicles[i].Transform = Place(_simulation.Vehicles[i].PoseAt(_simulation.NowMs), scale);
+        for (var i = 0; i < _implements.Length; i++)
+        {
+            var implement = _simulation.Implements[i];
+            _implements[i].Transform = Place(_simulation.HolderOf(implement.Implement.Id)?.PoseAt(_simulation.NowMs) ?? implement.Parking, scale);
+        }
     }
 
-    /// <summary>The vehicle under a screen position, if any; the nearest when several are.</summary>
-    public Vehicle? At(Camera3D camera, Vector2 screen)
+    /// <summary>The <see cref="Vehicle"/> or parked <see cref="FarmImplement"/> under a screen position, if any; the nearest when several are.</summary>
+    public object? At(Camera3D camera, Vector2 screen)
     {
-        Vehicle? nearest = null;
+        object? nearest = null;
         var nearestPx = float.PositiveInfinity;
-        for (var i = 0; i < _vehicles.Length; i++)
-        {
-            var at = _vehicles[i].Position;
-            var centre = camera.UnprojectPosition(at);
-            var distance = centre.DistanceTo(screen);
-            if (distance > Math.Max(ReachPx(camera, i), MinClickPx) || distance >= nearestPx) continue;
-            nearestPx = distance;
-            nearest = _simulation.Vehicles[i];
-        }
+        for (var i = 0; i < _vehicles.Length; i++) Consider(_vehicles[i], _simulation.Vehicles[i]);
+        for (var i = 0; i < _implements.Length; i++)
+            if (_simulation.HolderOf(_simulation.Implements[i].Implement.Id) is null) Consider(_implements[i], _simulation.Implements[i]);
         return nearest;
+
+        void Consider(MeshInstance3D node, object subject)
+        {
+            var distance = camera.UnprojectPosition(node.Position).DistanceTo(screen);
+            if (distance > Math.Max(ReachPx(camera, node), MinClickPx) || distance >= nearestPx) return;
+            nearestPx = distance;
+            nearest = subject;
+        }
     }
 
     /// <summary>Half the vehicle's length across the view, in screen pixels as it is drawn now.</summary>
-    public float ReachPx(Camera3D camera, int vehicle)
-    {
-        var at = _vehicles[vehicle].Position;
-        return camera.UnprojectPosition(at).DistanceTo(camera.UnprojectPosition(at + camera.Basis.X * _vehicles[vehicle].Scale.X * VehicleModels.LengthMetres / 2));
-    }
+    public float ReachPx(Camera3D camera, int vehicle) => ReachPx(camera, _vehicles[vehicle]);
 
     public Vector3 PositionOf(int vehicle)
     {
         var pose = _simulation.Vehicles[vehicle].PoseAt(_simulation.NowMs);
         return _surface.At(pose.XPx, pose.YPx);
     }
+
+    private static float ReachPx(Camera3D camera, MeshInstance3D node) =>
+        camera.UnprojectPosition(node.Position).DistanceTo(camera.UnprojectPosition(node.Position + camera.Basis.X * node.Scale.X * VehicleModels.LengthMetres / 2));
 
     /// <summary>Stands on the ground, tilted to its slope.</summary>
     private Transform3D Place(VehiclePose pose, float scale)

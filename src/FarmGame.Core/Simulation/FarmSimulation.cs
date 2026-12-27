@@ -14,7 +14,7 @@ namespace FarmGame.Core.Simulation;
 /// </summary>
 public sealed class FarmSimulation
 {
-    private const double VehicleSpacingMetres = 14;
+    private const double SpacingMetres = 14;
 
     private readonly FarmField[] _fields;
     private readonly Dictionary<FieldId, FarmField> _fieldsById;
@@ -45,12 +45,13 @@ public sealed class FarmSimulation
             .ToArray();
         _fieldsById = _fields.ToDictionary(f => f.Pixels.Field.Id);
 
-        // The vehicles are parked in a row at the first farmyard.
+        // The vehicles are parked in a row at the first farmyard, with the implements in a row of their own.
         var yard = map.Definition.Roads().Node(map.Definition.Farmyards[0].Node).Position;
+        VehiclePose Spot(int row, int place) => new(yard.X + place * SpacingMetres / World.MetresPerPixel, yard.Y + row * SpacingMetres / World.MetresPerPixel, 0, -1, false);
         _vehicles = config.Vehicles
-            .Select((v, i) => new Vehicle(this, new VehicleId(i + 1), v.Name, config.Implement(v.Implement), new DrivingSpeeds(v.RoadSpeedKmPerHour, v.FieldSpeedKmPerHour),
-                new VehiclePose(yard.X + i * VehicleSpacingMetres / World.MetresPerPixel, yard.Y, 0, -1, false), graph.Yard))
+            .Select((v, i) => new Vehicle(this, new VehicleId(i + 1), v.Name, v.BuiltIn, new DrivingSpeeds(v.RoadSpeedKmPerHour, v.FieldSpeedKmPerHour), Spot(0, i), graph.Yard))
             .ToArray();
+        Implements = config.Implements.Select((implement, i) => new FarmImplement(implement, Spot(1, i))).ToArray();
     }
 
     private FarmSimulation(FarmSimulation other)
@@ -65,6 +66,7 @@ public sealed class FarmSimulation
         _stepsAdded = other._stepsAdded;
         _fields = other._fields.Select(f => new FarmField(f, this)).ToArray();
         _fieldsById = _fields.ToDictionary(f => f.Pixels.Field.Id);
+        Implements = other.Implements;
         _vehicles = other._vehicles.Select(v => new Vehicle(v, this)).ToArray();
     }
 
@@ -80,6 +82,9 @@ public sealed class FarmSimulation
     /// <summary>In the config's order.</summary>
     public IReadOnlyList<Vehicle> Vehicles => _vehicles;
 
+    /// <summary>The implements tractors can attach, in the config's order.</summary>
+    public IReadOnlyList<FarmImplement> Implements { get; }
+
     /// <summary>Every command applied so far. Starting again and applying them at their times gives the same state.</summary>
     public IReadOnlyList<LoggedCommand> Commands => _commands;
 
@@ -94,6 +99,16 @@ public sealed class FarmSimulation
     internal Action<Vehicle>? ActivityBegan { get; set; }
 
     public FarmField? Field(FieldId id) => _fieldsById.GetValueOrDefault(id);
+
+    public FarmImplement? Implement(ImplementId id) => Implements.FirstOrDefault(i => i.Implement.Id == id);
+
+    /// <summary>The vehicle an implement is attached to, or null if it is in its place in the farmyard.</summary>
+    public Vehicle? HolderOf(ImplementId id)
+    {
+        foreach (var vehicle in _vehicles)
+            if (vehicle.Implement is { } implement && implement.Id == id) return vehicle;
+        return null;
+    }
 
     /// <summary>The calendar's date and time at a simulation time.</summary>
     public DateTime DateAt(long ms) => _config.StartDate.ToDateTime(TimeOnly.MinValue).AddTicks(ms * TimeSpan.TicksPerMillisecond);
@@ -117,10 +132,20 @@ public sealed class FarmSimulation
             case AddFieldWork add:
                 if (Field(add.Field) is null) return $"There is no field {add.Field.Value}.";
                 if (!TravelGraph.HasGround(add.Field)) return "No vehicle can drive on this field.";
-                apply = () => vehicle.Add(new WorkField(new StepId(++_stepsAdded), add.Field));
+                if (vehicle.BuiltIn is { } builtIn && builtIn.Kind != add.Kind) return $"{vehicle.Name} can't do this kind of work.";
+                apply = () => vehicle.Add(new WorkField(new StepId(++_stepsAdded), add.Field, add.Kind));
                 break;
             case AddDriveToFarmyard:
                 apply = () => vehicle.Add(new DriveToFarmyard(new StepId(++_stepsAdded)));
+                break;
+            case AddAttachImplement attach:
+                if (vehicle.BuiltIn is not null) return $"{vehicle.Name} can't attach implements.";
+                if (Implement(attach.Implement) is null) return $"There is no implement '{attach.Implement}'.";
+                apply = () => vehicle.Add(new AttachImplement(new StepId(++_stepsAdded), attach.Implement));
+                break;
+            case AddDetachImplement:
+                if (vehicle.BuiltIn is not null) return $"{vehicle.Name} can't detach its implement.";
+                apply = () => vehicle.Add(new DetachImplement(new StepId(++_stepsAdded)));
                 break;
             case RemoveStep remove:
                 if (StepWith(remove.Step) is not { } removed) return stepIsGone;
@@ -160,11 +185,11 @@ public sealed class FarmSimulation
         return _routes;
     }
 
-    /// <summary>Lets vehicles that wait for a field look again whether it is ready.</summary>
-    internal void WakeVehiclesWaitingFor(FieldId field)
+    /// <summary>Lets vehicles that wait look again, if this concerns their step.</summary>
+    internal void WakeVehiclesWaitingFor(Func<VehicleStep, bool> concerns)
     {
         foreach (var vehicle in _vehicles)
-            if (vehicle.Activity is Standing { WaitsFor: { } waitsFor } && waitsFor == field) Events.Schedule(NowMs, vehicle);
+            if (vehicle.Activity is Standing { Step: { } step } && concerns(step)) Events.Schedule(NowMs, vehicle);
     }
 
     private void BringGroundUpToDate(long nowMs)

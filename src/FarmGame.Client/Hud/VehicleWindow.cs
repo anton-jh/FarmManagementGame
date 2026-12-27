@@ -1,4 +1,5 @@
 using FarmGame.Client.Orders;
+using FarmGame.Core.FieldWork;
 using FarmGame.Core.Maps;
 using FarmGame.Core.Simulation;
 using Godot;
@@ -9,10 +10,11 @@ namespace FarmGame.Client.Hud;
 public sealed partial class VehicleWindow(Vehicle vehicle, FarmSimulation simulation, PlayerOrders orders, FieldPicking picking) : InfoWindow(vehicle.Name)
 {
     private readonly List<FieldPixels> _fields = [];
+    private InfoRows _implement = null!;
     private InfoRows _now = null!;
     private QueueRows _queue = null!;
     private Label _empty = null!;
-    private Button _addFields = null!;
+    private readonly List<(ImplementKind Kind, Button Button)> _addWork = [];
 
     public override IReadOnlyList<FieldPixels> ShownFields => _fields;
 
@@ -27,11 +29,7 @@ public sealed partial class VehicleWindow(Vehicle vehicle, FarmSimulation simula
 
     protected override void Build()
     {
-        var facts = AddSection();
-        facts.Begin();
-        facts.Add("Implement", vehicle.Implement.Name);
-        facts.Add("Working width", $"{vehicle.Implement.WorkingWidthMetres:0.#} m");
-        facts.End();
+        _implement = AddSection();
         _now = AddSection("Now");
 
         AddHeading("Queue");
@@ -39,17 +37,16 @@ public sealed partial class VehicleWindow(Vehicle vehicle, FarmSimulation simula
         AddContent(_queue);
         AddContent(_empty = new Label { Text = "Nothing", ThemeTypeVariation = HudTheme.Muted });
 
-        var buttons = new HBoxContainer();
-        _addFields = new Button { Text = "Add fields", ToggleMode = true, FocusMode = FocusModeEnum.None };
-        _addFields.Pressed += () =>
+        AddHeading("Add to queue");
+        var buttons = new HFlowContainer();
+        IEnumerable<ImplementKind> kinds = vehicle.BuiltIn is { } builtIn ? [builtIn.Kind] : simulation.Implements.Select(i => i.Implement.Kind).Distinct().Order();
+        foreach (var kind in kinds) _addWork.Add((kind, AddButton(buttons, new Button { ToggleMode = true }, HudText.Name(kind), () => TogglePicking(kind))));
+        if (vehicle.BuiltIn is null)
         {
-            if (picking.Vehicle == vehicle) picking.Stop();
-            else picking.Start(vehicle);
-        };
-        buttons.AddChild(_addFields);
-        var toFarmyard = new Button { Text = "Add drive to farmyard", FocusMode = FocusModeEnum.None };
-        toFarmyard.Pressed += () => orders.Give(new AddDriveToFarmyard(vehicle.Id));
-        buttons.AddChild(toFarmyard);
+            buttons.AddChild(AttachMenu());
+            AddButton(buttons, new Button(), "Detach", () => orders.Give(new AddDetachImplement(vehicle.Id)));
+        }
+        AddButton(buttons, new Button(), "Drive to farmyard", () => orders.Give(new AddDriveToFarmyard(vehicle.Id)));
         AddContent(buttons);
 
         orders.Given += RefreshAfterCommand;
@@ -60,6 +57,11 @@ public sealed partial class VehicleWindow(Vehicle vehicle, FarmSimulation simula
     protected override void ShowNow()
     {
         var nowMs = simulation.NowMs;
+        _implement.Begin();
+        _implement.Add("Implement", vehicle.Implement?.Name ?? "None");
+        if (vehicle.Implement is { } attached) _implement.Add("Working width", HudText.Metres(attached.WorkingWidthMetres));
+        _implement.End();
+
         _now.Begin();
         _now.Add(HudText.Doing(vehicle, simulation), vehicle.Activity is Working { Job: var job } ? HudText.Percent(job.WorkedShareAt(nowMs)) : "");
         if (HudText.EndMs(vehicle.Activity) is { } endMs)
@@ -87,5 +89,40 @@ public sealed partial class VehicleWindow(Vehicle vehicle, FarmSimulation simula
 
     private void RefreshAfterCommand(string? refusal) => Refresh();
 
-    private void ShowPicking() => _addFields.SetPressedNoSignal(picking.Vehicle == vehicle);
+    private void ShowPicking()
+    {
+        foreach (var (kind, button) in _addWork) button.SetPressedNoSignal(IsPicking(kind));
+    }
+
+    private bool IsPicking(ImplementKind kind) => picking.Vehicle == vehicle && picking.Kind == kind;
+
+    private void TogglePicking(ImplementKind kind)
+    {
+        if (IsPicking(kind)) picking.Stop();
+        else picking.Start(vehicle, kind);
+    }
+
+    /// <summary>Lists the farm's implements, each with the vehicle that has it.</summary>
+    private MenuButton AttachMenu()
+    {
+        var menu = new MenuButton { Text = "Attach", Flat = false, FocusMode = FocusModeEnum.None };
+        var popup = menu.GetPopup();
+        menu.AboutToPopup += () =>
+        {
+            popup.Clear();
+            foreach (var implement in simulation.Implements)
+                popup.AddItem(simulation.HolderOf(implement.Implement.Id) is { } holder ? $"{implement.Implement.Name} ({holder.Name})" : implement.Implement.Name);
+        };
+        popup.IndexPressed += index => orders.Give(new AddAttachImplement(vehicle.Id, simulation.Implements[(int)index].Implement.Id));
+        return menu;
+    }
+
+    private static Button AddButton(Container to, Button button, string text, Action pressed)
+    {
+        button.Text = text;
+        button.FocusMode = FocusModeEnum.None;
+        button.Pressed += pressed;
+        to.AddChild(button);
+        return button;
+    }
 }

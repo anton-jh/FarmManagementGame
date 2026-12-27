@@ -37,6 +37,8 @@ public sealed partial class InfoWindows : Control
 
     public void Open(Vehicle vehicle) => Open(vehicle, () => new VehicleWindow(vehicle, _simulation, _orders, _picking));
 
+    public void Open(FarmImplement implement) => Open(implement, () => new ImplementWindow(implement, _simulation, _orders));
+
     public void Open(FieldPixels field) => Open(field, () => new FieldWindow(field, _simulation, _orders, _heights));
 
     public bool CloseFront()

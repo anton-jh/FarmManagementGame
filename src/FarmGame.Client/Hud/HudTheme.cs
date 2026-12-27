@@ -29,6 +29,9 @@ public static class HudTheme
     private static readonly Color Raised = new("272c2e");
     private static readonly Color Hover = new("3a4244");
 
+    /// <summary>The controls that look like buttons.</summary>
+    private static readonly string[] ButtonTypes = ["Button", "MenuButton"];
+
     public static Theme Create()
     {
         var regular = LoadFont("IBMPlexSansCondensed-Regular.ttf");
@@ -57,12 +60,23 @@ public static class HudTheme
         {
             var button = Box(box, 5, border: false);
             button.ContentMarginLeft = button.ContentMarginRight = 11;
-            theme.SetStylebox(state, "Button", button);
-            theme.SetColor(state == "normal" ? "font_color" : $"font_{state}_color", "Button", text);
+            foreach (var type in ButtonTypes)
+            {
+                theme.SetStylebox(state, type, button);
+                theme.SetColor(state == "normal" ? "font_color" : $"font_{state}_color", type, text);
+            }
         }
-        theme.SetStylebox("disabled", "Button", theme.GetStylebox("normal", "Button"));
-        theme.SetColor("font_disabled_color", "Button", StrongLine);
-        theme.SetStylebox("focus", "Button", new StyleBoxEmpty());
+        foreach (var type in ButtonTypes)
+        {
+            theme.SetStylebox("disabled", type, theme.GetStylebox("normal", type));
+            theme.SetColor("font_disabled_color", type, StrongLine);
+            theme.SetStylebox("focus", type, new StyleBoxEmpty());
+        }
+
+        theme.SetStylebox("panel", "PopupMenu", Box(Surface, 8, border: true));
+        theme.SetStylebox("hover", "PopupMenu", Box(Hover, 0, border: false));
+        theme.SetColor("font_color", "PopupMenu", Text);
+        theme.SetColor("font_hover_color", "PopupMenu", Text);
 
         theme.SetStylebox("panel", "TooltipPanel", Box(Surface, 8, border: true));
         theme.SetColor("font_color", "TooltipLabel", Text);

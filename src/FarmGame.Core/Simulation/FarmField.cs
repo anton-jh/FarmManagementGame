@@ -70,7 +70,7 @@ public sealed class FarmField : IEventHandler
         Job!.BringUpToDate(nowMs);
         Job = null;
         StartGrowth(nowMs);
-        _farm.WakeVehiclesWaitingFor(Pixels.Field.Id);
+        WakeWaiting();
     }
 
     /// <summary>The field has grown.</summary>
@@ -79,8 +79,10 @@ public sealed class FarmField : IEventHandler
         _farm.Ground.Set(_cells, _growth!.Becomes);
         _growth = null;
         StartGrowth(nowMs);
-        _farm.WakeVehiclesWaitingFor(Pixels.Field.Id);
+        WakeWaiting();
     }
+
+    private void WakeWaiting() => _farm.WakeVehiclesWaitingFor(step => step is WorkField work && work.Field == Pixels.Field.Id);
 
     internal IEnumerable<long> StateToHash() =>
         [Pixels.Field.Id.Value, GrownMs ?? -1, Job?.Vehicle.Value ?? 0, Job?.StartMs ?? -1, Job?.PiecesDone ?? -1];

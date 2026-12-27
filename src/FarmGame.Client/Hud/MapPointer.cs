@@ -10,7 +10,7 @@ using Godot;
 namespace FarmGame.Client.Hud;
 
 /// <summary>
-/// The left mouse button on the map. A click opens the window of the vehicle or field under it, or
+/// The left mouse button on the map. A click opens the window of the vehicle, implement or field under it, or
 /// adds the field to a vehicle's queue while fields are being picked. Holding the button
 /// while an overlay is on opens a round window onto the real ground.
 /// </summary>
@@ -98,15 +98,21 @@ public sealed partial class MapPointer : Control
     {
         if (_picking.Vehicle is { } picksFor)
         {
-            if (FieldUnder(at) is { } picked) _orders.Give(new AddFieldWork(picksFor.Id, picked.Field.Id));
+            if (FieldUnder(at) is { } picked) _orders.Give(new AddFieldWork(picksFor.Id, picked.Field.Id, _picking.Kind));
             return;
         }
-        if ((_labels.At(at) ?? _vehicles.At(_camera, at)) is { } vehicle)
+        switch (_labels.At(at) ?? _vehicles.At(_camera, at))
         {
-            _windows.Open(vehicle);
-            return;
+            case Vehicle vehicle:
+                _windows.Open(vehicle);
+                break;
+            case FarmImplement implement:
+                _windows.Open(implement);
+                break;
+            case null when FieldUnder(at) is { } field:
+                _windows.Open(field);
+                break;
         }
-        if (FieldUnder(at) is { } field) _windows.Open(field);
     }
 
     private FieldPixels? FieldUnder(Vector2 at)

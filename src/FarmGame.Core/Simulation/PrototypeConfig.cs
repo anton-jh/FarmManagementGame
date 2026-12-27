@@ -9,12 +9,13 @@ namespace FarmGame.Core.Simulation;
 /// <summary>Once a whole field has a cover, it turns into another one after a while. Stands in for the crop model.</summary>
 public sealed record GrowthRule(GroundCover From, double Hours, GroundCover Becomes);
 
-/// <summary>A vehicle and the one implement it always works with.</summary>
-public sealed record VehicleConfig(string Name, ImplementId Implement, double RoadSpeedKmPerHour, double FieldSpeedKmPerHour);
+/// <param name="BuiltIn">What it works with if it can't attach implements, like a combine; null for a tractor.</param>
+public sealed record VehicleConfig(string Name, double RoadSpeedKmPerHour, double FieldSpeedKmPerHour, Implement? BuiltIn = null);
 
 /// <summary>What the prototype farm has and how its fields and vehicles behave.</summary>
 /// <param name="StartDate">The calendar date the simulation starts on, at midnight. Only shown; nothing depends on the season yet.</param>
 /// <param name="ForecastDays">How far ahead the forecast looks. It doesn't change what happens.</param>
+/// <param name="Implements">Every implement the farm has for its tractors. They start in the farmyard.</param>
 /// <param name="StartCovers">What the fields start with, taken in turn by field number.</param>
 public sealed record PrototypeConfig(
     DateOnly StartDate, int ForecastDays, DrivingRules Driving, ValueList<Implement> Implements, ValueList<VehicleConfig> Vehicles, ValueList<GroundCover> StartCovers, ValueList<GrowthRule> Growth)
@@ -43,17 +44,16 @@ public sealed record PrototypeConfig(
         return config;
     }
 
-    public Implement Implement(ImplementId id) => Implements.First(i => i.Id == id);
-
     private string? Validate()
     {
         if (ForecastDays is < 1 or > 3650) return $"'forecastDays' must be from 1 to 3650, got {ForecastDays}.";
         foreach (var (name, weight) in new[] { ("fieldWeight", Driving.FieldWeight), ("awayFromHeadlandWeight", Driving.AwayFromHeadlandWeight), ("standingCropWeight", Driving.StandingCropWeight) })
             if (!(weight >= 1) || !double.IsFinite(weight)) return $"'driving' must have a '{name}' of at least 1, got {weight}.";
         if (!IsPositive(Driving.HeadlandMetres)) return $"'driving' must have a positive 'headlandMetres', got {Driving.HeadlandMetres}.";
-        foreach (var implement in Implements)
+        var implements = Implements.Concat(Vehicles.Select(v => v.BuiltIn).OfType<Implement>()).ToList();
+        foreach (var implement in implements)
         {
-            if (Implements.Count(i => i.Id == implement.Id) > 1) return $"there are two implements called '{implement.Id}'.";
+            if (implements.Count(i => i.Id == implement.Id) > 1) return $"there are two implements called '{implement.Id}'.";
             if (!IsPositive(implement.WorkingWidthMetres)) return $"'{implement.Id}' must have a positive 'workingWidthMetres', got {implement.WorkingWidthMetres}.";
             if (!IsPositive(implement.SpeedKmPerHour)) return $"'{implement.Id}' must have a positive 'speedKmPerHour', got {implement.SpeedKmPerHour}.";
             if (!IsPositive(implement.TurnSeconds)) return $"'{implement.Id}' must have a positive 'turnSeconds', got {implement.TurnSeconds}.";
@@ -66,7 +66,6 @@ public sealed record PrototypeConfig(
         {
             if (string.IsNullOrWhiteSpace(vehicle.Name)) return "'vehicles' has a vehicle without a 'name'.";
             if (Vehicles.Count(m => m.Name == vehicle.Name) > 1) return $"there are two vehicles called '{vehicle.Name}'.";
-            if (Implements.All(i => i.Id != vehicle.Implement)) return $"'{vehicle.Name}' uses an implement that doesn't exist: '{vehicle.Implement}'.";
             if (!IsPositive(vehicle.FieldSpeedKmPerHour)) return $"'{vehicle.Name}' must have a positive 'fieldSpeedKmPerHour', got {vehicle.FieldSpeedKmPerHour}.";
             if (!(vehicle.RoadSpeedKmPerHour >= vehicle.FieldSpeedKmPerHour) || !double.IsFinite(vehicle.RoadSpeedKmPerHour))
                 return $"'{vehicle.Name}' must have a 'roadSpeedKmPerHour' no lower than its field speed, got {vehicle.RoadSpeedKmPerHour}.";

@@ -1,0 +1,47 @@
+using FarmGame.Client.Orders;
+using FarmGame.Core.Maps;
+using FarmGame.Core.Simulation;
+
+namespace FarmGame.Client.Hud;
+
+/// <summary>What an implement is for, where it is and which vehicles are to attach it.</summary>
+public sealed partial class ImplementWindow(FarmImplement subject, FarmSimulation simulation, PlayerOrders orders) : InfoWindow(subject.Implement.Name)
+{
+    private InfoRows _place = null!;
+    private InfoRows _queued = null!;
+
+    public override IReadOnlyList<FieldPixels> ShownFields => [];
+
+    public override Vehicle? ShownVehicle => null;
+
+    protected override void Build()
+    {
+        var facts = AddSection();
+        facts.Begin();
+        facts.Add("Kind", HudText.Name(subject.Implement.Kind));
+        facts.Add("Working width", HudText.Metres(subject.Implement.WorkingWidthMetres));
+        facts.Add("Working speed", HudText.KmPerHour(subject.Implement.SpeedKmPerHour));
+        facts.End();
+        _place = AddSection();
+        _queued = AddSection("To be attached by");
+    }
+
+    protected override void ShowNow()
+    {
+        _place.Begin();
+        _place.Add("Where", simulation.HolderOf(subject.Implement.Id) is { } holder ? holder.Name : "Farmyard");
+        _place.End();
+
+        _queued.Begin();
+        var isQueued = false;
+        foreach (var vehicle in simulation.Vehicles)
+        foreach (var step in vehicle.Steps)
+        {
+            if (step is not AttachImplement attach || attach.Implement != subject.Implement.Id) continue;
+            isQueued = true;
+            _queued.Add(vehicle.Name, HudText.StepTime(step, vehicle, orders, simulation).Text);
+        }
+        if (!isQueued) _queued.Add("Nobody", "");
+        _queued.End();
+    }
+}

@@ -37,7 +37,7 @@ public sealed partial class Notice : PanelContainer
 
     private void ShowNow()
     {
-        var text = _refusal ?? (_picking.Vehicle is { } vehicle ? $"{vehicle.Name}: click fields to add them. Esc to finish." : null);
+        var text = _refusal ?? (_picking.Vehicle is { } vehicle ? $"{vehicle.Name}: click fields to add {HudText.Name(_picking.Kind).ToLowerInvariant()}. Esc to finish." : null);
         Visible = text is not null;
         _text.Text = text ?? "";
         _text.AddThemeColorOverride("font_color", _refusal is null ? HudTheme.Text : HudTheme.Alert);

@@ -49,7 +49,7 @@ public sealed partial class FieldWindow(FieldPixels subject, FarmSimulation simu
         {
             if (step is not WorkField work || work.Field != subject.Field.Id) continue;
             isQueued = true;
-            _work.Add($"{vehicle.Name}, {vehicle.Implement.Name.ToLowerInvariant()}", HudText.StepTime(step, vehicle, orders, simulation).Text);
+            _work.Add($"{vehicle.Name}, {HudText.Name(work.Kind).ToLowerInvariant()}", HudText.StepTime(step, vehicle, orders, simulation).Text);
         }
         if (!isQueued) _work.Add("Nothing", "");
         _work.End();

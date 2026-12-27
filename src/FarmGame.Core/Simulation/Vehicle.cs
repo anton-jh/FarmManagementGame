@@ -12,7 +12,7 @@ public readonly record struct VehicleId(int Value) : IComparable<VehicleId>
 
 /// <summary>
 /// A vehicle with its implement and its queue of steps (07, Queue and jobs). It does the first step in the queue and
-/// takes it out when it is done. With nothing to do it stands, off the fields.
+/// takes it out when it is done. It never does anything it isn't told to, except leave a field it has nothing to do on.
 /// </summary>
 public sealed class Vehicle : IEventHandler
 {
@@ -24,22 +24,24 @@ public sealed class Vehicle : IEventHandler
     // Where it stands or last stood. While it drives or works, the activity says where it is.
     private VehiclePose _pose;
     private Place _place;
+    private Implement? _attached;
 
-    internal Vehicle(FarmSimulation farm, VehicleId id, string name, Implement implement, DrivingSpeeds speeds, VehiclePose parking, Place yard)
+    internal Vehicle(FarmSimulation farm, VehicleId id, string name, Implement? builtIn, DrivingSpeeds speeds, VehiclePose parking, Place yard)
     {
         _farm = farm;
         Id = id;
         Name = name;
-        Implement = implement;
+        BuiltIn = builtIn;
         _speeds = speeds;
         _parking = _pose = parking;
         _place = yard;
-        Activity = new Standing(0, null);
+        Activity = new Standing(0, null, null);
     }
 
     internal Vehicle(Vehicle other, FarmSimulation farm)
-        : this(farm, other.Id, other.Name, other.Implement, other._speeds, other._parking, other._place)
+        : this(farm, other.Id, other.Name, other.BuiltIn, other._speeds, other._parking, other._place)
     {
+        _attached = other._attached;
         _steps.AddRange(other._steps);
         _pose = other._pose;
         Activity = other.Activity switch
@@ -55,7 +57,11 @@ public sealed class Vehicle : IEventHandler
 
     public string Name { get; }
 
-    public Implement Implement { get; }
+    /// <summary>What a vehicle that can't attach implements works with, like a combine; null for a tractor.</summary>
+    public Implement? BuiltIn { get; }
+
+    /// <summary>What it can work with now, if anything.</summary>
+    public Implement? Implement => BuiltIn ?? _attached;
 
     /// <summary>What it is to do, in order. The first is under way.</summary>
     public IReadOnlyList<VehicleStep> Steps => _steps;
@@ -83,7 +89,7 @@ public sealed class Vehicle : IEventHandler
         if (position is { } at) _steps.Insert(at, step);
     });
 
-    /// <summary>It has arrived, finished a swath, or may find the field it waits for ready.</summary>
+    /// <summary>It has arrived, finished a swath, or may find that what it waits for is over.</summary>
     void IEventHandler.Handle(long nowMs)
     {
         switch (Activity)
@@ -95,8 +101,7 @@ public sealed class Vehicle : IEventHandler
                     claimed.Start(nowMs);
                     Begin(new Working(nowMs, driving.Step!, claimed), claimed.SwathEndMs);
                 }
-                else if (driving.Step is DriveToFarmyard) FinishStep(nowMs);
-                else StartWorkOrStand(nowMs);
+                else Arrive(driving.Step, nowMs);
                 break;
             case Working { Job: var job }:
                 job.BringUpToDate(nowMs);
@@ -109,8 +114,8 @@ public sealed class Vehicle : IEventHandler
                 job.Field.Release(nowMs);
                 FinishStep(nowMs);
                 break;
-            case Standing:
-                StartWorkOrStand(nowMs);
+            case Standing standing:
+                Arrive(standing.Step, nowMs);
                 break;
         }
     }
@@ -124,11 +129,23 @@ public sealed class Vehicle : IEventHandler
         yield return _farm.Events.NextMs(this) ?? -1;
         yield return BitConverter.DoubleToInt64Bits(pose.XPx);
         yield return BitConverter.DoubleToInt64Bits(pose.YPx);
+        yield return IndexOf(_attached?.Id);
         foreach (var step in _steps)
         {
             yield return step.Id.Value;
-            yield return step is WorkField work ? work.Field.Value : 0;
+            var (kind, about) = step switch
+            {
+                WorkField work => (1 + (int)work.Kind, work.Field.Value),
+                AttachImplement attach => (-1, IndexOf(attach.Implement)),
+                DetachImplement => (-2, 0),
+                DriveToFarmyard => (-3, 0),
+                _ => throw new InvalidOperationException($"Unknown step {step.GetType().Name}."),
+            };
+            yield return kind;
+            yield return about;
         }
+
+        int IndexOf(ImplementId? id) => _farm.Implements.TakeWhile(i => i.Implement.Id != id).Count();
     }
 
     /// <summary>Changes the queue. If another step is first after that, what is under way is broken off for it.</summary>
@@ -153,12 +170,24 @@ public sealed class Vehicle : IEventHandler
     {
         switch (_steps.FirstOrDefault())
         {
+            case WorkField work when Implement?.Kind != work.Kind:
+                DriveOrArrive(work, _farm.Routes(nowMs).ToRoad(_pose, _place, _speeds), nowMs);
+                break;
             case WorkField work:
                 if (TryDriveToWork(work, nowMs)) return;
                 DriveOrArrive(work, _farm.Routes(nowMs).ToEntrance(_pose, _place, _speeds, work.Field), nowMs);
                 break;
             case DriveToFarmyard step:
-                DriveOrArrive(step, _farm.Routes(nowMs).ToFarmyard(_pose, _place, _speeds, _parking.XPx, _parking.YPx), nowMs);
+                DriveToYard(step, _parking, nowMs);
+                break;
+            case AttachImplement step when _attached?.Id != step.Implement:
+                DriveToYard(step, _farm.Implement(step.Implement)!.Parking, nowMs);
+                break;
+            case DetachImplement step when _attached is not null:
+                DriveToYard(step, _farm.Implement(_attached.Id)!.Parking, nowMs);
+                break;
+            case AttachImplement or DetachImplement:
+                FinishStep(nowMs);
                 break;
             case null:
                 DriveOrArrive(null, _farm.Routes(nowMs).ToRoad(_pose, _place, _speeds), nowMs);
@@ -168,25 +197,60 @@ public sealed class Vehicle : IEventHandler
         }
     }
 
+    private void DriveToYard(VehicleStep step, VehiclePose spot, long nowMs) =>
+        DriveOrArrive(step, _farm.Routes(nowMs).ToFarmyard(_pose, _place, _speeds, spot.XPx, spot.YPx), nowMs);
+
     private void DriveOrArrive(VehicleStep? step, Route route, long nowMs)
     {
         if (route.DurationMs > 0) Drive(step, route, null, nowMs);
-        else if (step is DriveToFarmyard) FinishStep(nowMs);
-        else Stand(step, nowMs);
+        else Arrive(step, nowMs);
     }
 
-    /// <summary>At the entrance or the road: goes to work if the field is ready, otherwise stays.</summary>
-    private void StartWorkOrStand(long nowMs)
+    /// <summary>It is where the step needs it: does the step if it can, otherwise waits there.</summary>
+    private void Arrive(VehicleStep? step, long nowMs)
     {
-        var step = _steps.FirstOrDefault();
-        if (step is WorkField work && TryDriveToWork(work, nowMs)) return;
-        Stand(step, nowMs);
+        switch (step)
+        {
+            case DriveToFarmyard:
+                FinishStep(nowMs);
+                break;
+            case AttachImplement attach when _farm.HolderOf(attach.Implement) is not null:
+                Stand(step, WaitReason.ImplementInUse, nowMs);
+                break;
+            case AttachImplement attach:
+                ChangeImplement(_farm.Implement(attach.Implement)!.Implement);
+                FinishStep(nowMs);
+                break;
+            case DetachImplement:
+                ChangeImplement(null);
+                FinishStep(nowMs);
+                break;
+            case WorkField work when Implement?.Kind != work.Kind:
+                Stand(step, WaitReason.WrongImplement, nowMs);
+                break;
+            case WorkField work:
+                if (!TryDriveToWork(work, nowMs)) Stand(step, WaitReason.FieldNotReady, nowMs);
+                break;
+            case null:
+                Stand(null, null, nowMs);
+                break;
+            default:
+                throw new InvalidOperationException($"Unknown step {step.GetType().Name}.");
+        }
+    }
+
+    /// <summary>The implement attached until now is back in its place, for others to attach.</summary>
+    private void ChangeImplement(Implement? implement)
+    {
+        var old = _attached;
+        _attached = implement;
+        if (old is not null) _farm.WakeVehiclesWaitingFor(step => step is AttachImplement attach && attach.Implement == old.Id);
     }
 
     /// <summary>Claims the field and sets off for where the pass starts. False if the field isn't ready.</summary>
     private bool TryDriveToWork(WorkField work, long nowMs)
     {
-        if (_farm.Field(work.Field)!.TryClaim(Id, Implement) is not { } job) return false;
+        if (_farm.Field(work.Field)!.TryClaim(Id, Implement!) is not { } job) return false;
         var start = job.Plan.PoseAt(0);
         Drive(work, _farm.Routes(nowMs).ToField(_pose, _place, _speeds, work.Field, start.XPx, start.YPx), job, nowMs);
         return true;
@@ -195,11 +259,11 @@ public sealed class Vehicle : IEventHandler
     private void Drive(VehicleStep? step, Route route, FieldJob? job, long nowMs) =>
         Begin(new Driving(nowMs, step, route, job), nowMs + route.DurationMs);
 
-    private void Stand(VehicleStep? step, long nowMs)
+    private void Stand(VehicleStep? step, WaitReason? reason, long nowMs)
     {
         // Still waiting for the same thing.
-        if (Activity is Standing && Activity.Step == step) return;
-        Begin(new Standing(nowMs, step), null);
+        if (Activity is Standing standing && standing.Step == step && standing.Reason == reason) return;
+        Begin(new Standing(nowMs, step, reason), null);
     }
 
     private void Begin(Activity activity, long? nextEventMs)
