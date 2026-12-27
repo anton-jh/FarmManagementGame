@@ -124,7 +124,7 @@ Only maps without problems can be opened. Failures are written to Godot's log (o
 
 The game ships no maps. For development, `tools/FarmGame.MapGen` generates a procedural map (fields, tramlines,
 hedges, woodland, a river, hills, roads and a farmyard with buildings) into the maps folder as `placeholder-3d`. It also writes the map's
-content: fields traced from its field grid, the roads, the farmyard, hedges as boundaries and section entrances along
+content: fields traced from its field grid, a main road with side roads, the farmyard, hedges as boundaries and section entrances along
 the main road. It opens hedges, and leaves out fields nothing leads to, until the map is playable. The output is the
 same every time for the same seed:
 
@@ -142,7 +142,7 @@ dotnet run --project tools/FarmGame.MapGen -c Release -- --size 4096 --seed 2026
 |---|---|
 | `src/FarmGame.Core` | World, map files and content (`Maps`), the ground (`Ground`), field passes (`FieldWork`) and simulation. Doesn't reference Godot, so it runs headless (docs/01). |
 | `src/FarmGame.Editing` | The map editor's edits, without a user interface. Uses Clipper2 for field shapes. |
-| `src/FarmGame.Client` | The Godot app, grouped by feature: `Terrain`, `Crops`, `Scenery`, `Vehicles`, `Camera`, `Hud` (panels, windows, timeline and labels), `Overlays`, `Marks` (lines on the map), `Time` (game speed), `Shapes` (builds the models), `Style` (colours), `Dev` (development options). `data` holds the prototype farm. The font is IBM Plex Sans Condensed (SIL Open Font License, in `Hud/Fonts`). |
+| `src/FarmGame.Client` | The Godot app, grouped by feature: `Terrain`, `Crops`, `Scenery`, `Vehicles`, `Camera`, `Hud` (panels, windows, timeline and labels), `Orders` (the player's commands and the forecast), `Overlays`, `Marks` (lines on the map), `Time` (game speed), `Shapes` (builds the models), `Style` (colours), `Dev` (development options). `data` holds the prototype farm. The font is IBM Plex Sans Condensed (SIL Open Font License, in `Hud/Fonts`). |
 | `tests/FarmGame.Tests` | xUnit tests for Core and the editor's edits |
 | `tools/FarmGame.MapGen` | Generates the placeholder map (development only) |
 

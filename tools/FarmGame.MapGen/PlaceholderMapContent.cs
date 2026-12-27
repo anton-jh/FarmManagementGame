@@ -7,9 +7,10 @@ namespace FarmGame.MapGen;
 
 /// <summary>
 /// The placeholder map's content, traced from the generator's layout: a field per grid cell (split in two where the
-/// main road crosses it), the main and secondary roads, the farmyard, hedges as boundaries, and section entrances
-/// from the main road, plus woods, the river and the farm's buildings. Cells under the river, woods and farmyard aren't fields. The result is checked, and hedges
-/// are opened until every field can be reached.
+/// main road crosses it), the main road and the side roads, the farmyard, hedges as boundaries, and section entrances
+/// from the main road, plus woods, the river and the farm's buildings. Fields beside a side road can be entered
+/// anywhere along it. Cells under the river, woods and farmyard aren't fields. The result is checked, and hedges are
+/// opened until every field can be reached.
 /// </summary>
 internal sealed class PlaceholderMapContent
 {
@@ -325,37 +326,36 @@ internal sealed class PlaceholderMapContent
 
         PixelPoint OnMainRoad(int x) => new(x, (int)MathF.Round(_layout.MainRoadY(x)));
 
-        // The secondary road runs along a grid line; it meets the main road where it crosses it.
-        var secondaryLine = _verticalLines[_layout.SecondaryRoadColumn]
-            .Select(s => s.P)
-            .Where(p => p.X >= 0 && p.X <= _size && p.Y >= 0 && p.Y <= _size)
+        // The side roads run along grid lines and meet the main road where they cross it.
+        var sideRoads = Enumerable.Range(0, _layout.Columns.Count).Where(_layout.HasSideRoad)
+            .Select(c => Deduplicate(_verticalLines[c].Select(s => s.P).Where(p => p.X >= 0 && p.X <= _size && p.Y >= 0 && p.Y <= _size).ToList()))
             .ToList();
-        secondaryLine = Deduplicate(secondaryLine);
-        var junctionAt = Crossing(_verticalLines[_layout.SecondaryRoadColumn].Where(s => s.P.Y >= 0 && s.P.Y <= _size).ToList(), 0)!.Value;
-        var junctionX = junctionAt.P.X;
+        var junctionXs = sideRoads.Select(line => Crossing(line.Select(p => (0f, p)).ToList(), 0)!.Value.P.X).ToList();
         var yard = _layout.Yard;
         var yardX = (yard.X0 + yard.X1) / 2;
 
-        var mainXs = new SortedSet<int> { 0, _size, junctionX, yardX };
+        var mainXs = new SortedSet<int>([0, _size, yardX, .. junctionXs]);
         for (var x = (int)SampleStepPx; x < _size; x += (int)SampleStepPx) mainXs.Add(x);
         var mainRoad = new List<RoadNodeId>();
-        RoadNodeId junction = default, yardJunction = default;
+        var nodeAt = new Dictionary<int, RoadNodeId>();
         foreach (var x in mainXs)
         {
             var id = AddNode(OnMainRoad(x));
             mainRoad.Add(id);
-            if (x == junctionX) junction = id;
-            if (x == yardX) yardJunction = id;
+            nodeAt[x] = id;
         }
         Connect(mainRoad);
 
-        var junctionPoint = OnMainRoad(junctionX);
-        var north = secondaryLine.Where(p => p.Y < junctionPoint.Y - SampleStepPx / 2).Select(AddNode).ToList();
-        var south = secondaryLine.Where(p => p.Y > junctionPoint.Y + SampleStepPx / 2).Select(AddNode).ToList();
-        Connect([.. north, junction, .. south]);
+        foreach (var (line, junctionX) in sideRoads.Zip(junctionXs))
+        {
+            var junctionPoint = OnMainRoad(junctionX);
+            var north = line.Where(p => p.Y < junctionPoint.Y - SampleStepPx / 2).Select(AddNode).ToList();
+            var south = line.Where(p => p.Y > junctionPoint.Y + SampleStepPx / 2).Select(AddNode).ToList();
+            Connect([.. north, nodeAt[junctionX], .. south]);
+        }
 
         var yardNode = AddNode(new PixelPoint(yardX, (yard.Y0 + yard.Y1) / 2));
-        Connect([yardJunction, yardNode]);
+        Connect([nodeAt[yardX], yardNode]);
         return (nodes, segments, mainRoad, yardNode);
     }
 

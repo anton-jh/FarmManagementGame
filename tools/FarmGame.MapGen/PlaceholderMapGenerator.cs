@@ -37,6 +37,14 @@ internal sealed class PlaceholderMapGenerator(int size, int seed)
         (Kind.Forest, 8, new Rgb(42, 66, 36)),
     ];
 
+    private const int ColumnsPerSideRoad = 3;
+
+    /// <summary>The farmyard lies beside the first side road after this share of the map's width.</summary>
+    private const float YardShareOfWidth = 0.33f;
+
+    private const float SideRoadHalfWidthPx = 3.5f;
+    private const float SideRoadMarginPx = 100;
+
     private static readonly Rgb Margin = new(104, 126, 70);
     private static readonly Rgb Canopy = new(40, 64, 34);
     private static readonly Rgb Water = new(44, 66, 74);
@@ -49,7 +57,7 @@ internal sealed class PlaceholderMapGenerator(int size, int seed)
     private Column[] _columns = [];
     private Building[] _buildings = [];
     private (int X0, int Y0, int X1, int Y1) _yard;
-    private int _secondaryRoadColumn;
+    private int _firstSideRoad;
 
     public byte[] Generate()
     {
@@ -97,8 +105,15 @@ internal sealed class PlaceholderMapGenerator(int size, int seed)
         }
 
         _columns = columns.ToArray();
-        _secondaryRoadColumn = Array.FindIndex(_columns, c => c.Start > size * 0.33f);
+        // One of the side roads is near the farmyard.
+        _firstSideRoad = FirstColumnAfter(YardShareOfWidth) % ColumnsPerSideRoad;
+        // No hedge or track on a road, so the fields on both sides can be entered from it.
+        for (var c = 0; c < _columns.Length; c++)
+            if (HasSideRoad(c)) _columns[c] = _columns[c] with { LeftHedge = false, LeftTrack = false };
     }
+
+    /// <summary>The first column that starts after this share of the map's width.</summary>
+    private int FirstColumnAfter(float share) => Array.FindIndex(_columns, c => c.Start > size * share);
 
     private (Kind, Rgb) PickKind()
     {
@@ -113,7 +128,8 @@ internal sealed class PlaceholderMapGenerator(int size, int seed)
 
     private void BuildFarmyard()
     {
-        var cx = (int)(size * 0.40f);
+        // Beside a side road; grid lines wander by up to 70 px.
+        var cx = (int)_columns[FirstColumnAfter(YardShareOfWidth)].Start + 220;
         var cy = (int)MainRoadY(cx) + 140;
         _yard = (cx - 140, cy - 95, cx + 140, cy + 95);
 
@@ -166,9 +182,8 @@ internal sealed class PlaceholderMapGenerator(int size, int seed)
         var dTop = wy - col.RowEdges[ri];
         var dBottom = col.RowEdges[ri + 1] - wy;
 
-        // Secondary road along one column boundary; farm tracks along others.
-        if (ci == _secondaryRoadColumn && dLeft < 3.5f) return Asphalt;
-        if (ci == _secondaryRoadColumn + 1 && dLeft < 1f) return Asphalt;
+        // Side roads along some column boundaries; farm tracks along others.
+        if ((HasSideRoad(ci) && dLeft < SideRoadHalfWidthPx) || (HasSideRoad(ci + 1) && dRight < SideRoadHalfWidthPx)) return Asphalt;
         if (col.LeftTrack && dLeft < 3f) return TrackSoil * (dLeft is > 0.6f and < 1.6f ? 0.86f : 1f);
 
         // Hedges and grass margins on boundaries.
@@ -287,7 +302,11 @@ internal sealed class PlaceholderMapGenerator(int size, int seed)
 
     internal int Size => size;
     internal IReadOnlyList<Column> Columns => _columns;
-    internal int SecondaryRoadColumn => _secondaryRoadColumn;
+
+    /// <summary>Whether a road runs along the column's left edge. Lines close to the map's edges could leave the map.</summary>
+    internal bool HasSideRoad(int column) =>
+        column % ColumnsPerSideRoad == _firstSideRoad && column < _columns.Length && _columns[column].Start > SideRoadMarginPx && _columns[column].Start < size - SideRoadMarginPx;
+
     internal (int X0, int Y0, int X1, int Y1) Yard => _yard;
 
     internal IReadOnlyList<Building> Buildings => _buildings;
