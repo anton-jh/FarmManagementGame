@@ -58,6 +58,16 @@ The outline is what the map stores (decided, 2026-12-24):
 - The mask is worked out from the outline. A pixel belongs to a part when its centre is inside the outer ring and outside every island (even-odd rule). The field is the union of its parts.
 - The maths is exact integer arithmetic, so every machine gets the same mask. Two fields that share an edge share no pixel and leave no gap between them.
 
+## Fields during play (decided, 2026-12-27)
+
+- **One crop per field.** A different crop can't be drilled while one is standing.
+- **The player can split and join fields** while playing. This is how part of a field gets a crop or treatment of its own.
+- Soil and crops belong to the pixels, so splitting and joining changes only the outlines. A joined field keeps its uneven history.
+- A field can't be split or joined while a job is queued or under way there.
+- Fields can be joined only if they have the same crop, or none has a crop.
+- Every resulting field, and every part of it, must be reachable (see Access).
+- The outlines are therefore part of a saved game. The map holds the ones a new game starts with.
+
 ## Large-world cost
 
 A naive approach multiplies four large numbers:

@@ -23,7 +23,7 @@ All of these must be possible, in any combination:
 
 For example, two cultivators share a job, a drill follows them, and a roller waits until the drill is done.
 
-## Queue and jobs (considered, 2026-12-27)
+## Queue and jobs (decided, 2026-12-27)
 
 - **Each vehicle owns an ordered queue of steps.** The queue is its row in the timeline.
 - **A job belongs to a field.** It holds the work to do, its settings (such as working depth) and the ground that is left. A work step is one vehicle's part in a job.
@@ -44,6 +44,7 @@ For example, two cultivators share a job, a drill follows them, and a roller wai
 ### Claiming ground
 
 - **Paths are simple:** all work goes back and forth in parallel strips. Headlands aren't worked separately.
+- **Turning presses the soil.** Vehicles turn at the ends of their strips, and that traffic compacts the ground there like any other (04a §5).
 - **A vehicle claims one strip at a time,** as wide as its own implement, next to the last one claimed. When it finishes, it claims the next. Vehicles can join and leave at any time, and different widths and speeds even out.
 - All vehicles in a job work in the same direction, which belongs to the job.
 - The last strip is worked even if less than a full width is left. Only the ground that is left is affected.
@@ -55,6 +56,13 @@ For example, two cultivators share a job, a drill follows them, and a roller wai
 - A following job works in the same direction as the earlier one, and from the same side.
 - A following vehicle keeps at least one pass of its own width between itself and unfinished ground.
 - It slows down rather than stopping. When it claims a strip, it sets its speed so that the ground it needs next will be finished in time. It stops only if it would have to go slower than its implement allows.
+
+### Emptying combines
+
+- A combine empties into a trailer: one that a support job brings to it, or one left at the field's edge, with or without a tractor.
+- When its tank is full, it empties into a trailer at the field's edge if one has room, and then goes on with its work.
+- With no trailer to empty into, it pauses its work until there is one, and the player is alerted.
+- A combine never drives to a bin site by itself.
 
 ### Support jobs
 
@@ -75,7 +83,7 @@ For example, two cultivators share a job, a drill follows them, and a roller wai
 - The forecast uses only what the player could know: the weather forecast, not the coming weather, and no breakdowns the simulation has already rolled.
 - Making the forecast never changes simulation state.
 
-### Autonomous vehicles
+## Autonomous vehicles (considered, 2026-12-27)
 
 The vehicles could be autonomous in the game's world. That explains the missing drivers and night work, and sensors would explain how a vehicle knows that a field is dry enough.
 

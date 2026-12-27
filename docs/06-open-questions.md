@@ -79,18 +79,15 @@ Multiplayer is a requirement (01-architecture), but how it works isn't decided.
 
 ## 8. Vehicles and jobs
 
-Decided (2026-12-27): the player dispatches every job, there are no drivers, and vehicles can share or follow each other's work (07-vehicles-and-jobs). What remains open:
+Decided (2026-12-27): how the player plans jobs, and how vehicles queue, share, follow and support work (07-vehicles-and-jobs). Fields hold one crop, and the player can split and join them during play (02, Fields during play). What remains open:
 
-- **Adopting the queue and job design** considered in 07.
 - **Planning in the interface:** besides selecting a vehicle and clicking fields (07), two more ideas:
   - **Field first:** select a field and choose the work. The game shows the earliest free slot in the timeline, and the player confirms or drags it.
   - **Dragging:** drag a job in the timeline to move it or give it to another vehicle.
-- **Turning traffic:** without worked headlands, do turning vehicles still press the soil at the ends of the strips? The spec's headland compaction and scenario 7 (04a §5.3, §8) need heavier traffic there.
-- **Working speed:** following vehicles slow down. Does speed change what an implement does to the soil? The spec's schema has a reference speed (04a §7), but no formula uses it.
-- **Combines without support:** when the tank is full, does the combine drive to the bin site itself or wait?
+- **Working speed:** following vehicles slow down. Does speed change what an implement does to the soil? The spec's schema has a reference speed (04a §7), but no formula uses it. This depends on which implement types are added.
+- **Trailers at the field's edge:** how does the player place one, and how is a full one collected? For example, as steps in a tractor's queue.
 - **Wet ground (put off, 2026-12-27):** what vehicles do when the ground becomes unworkable during a job. The idea is a setting on the job with a default.
 - **Share of the field** that has to meet a condition: which share?
-- **Two crops in one field:** should the game allow it, or let the player split and join fields during play instead?
 
 ## 9. Weather
 
