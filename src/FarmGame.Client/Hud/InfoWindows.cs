@@ -1,3 +1,4 @@
+using FarmGame.Client.Orders;
 using FarmGame.Core.Maps;
 using FarmGame.Core.Simulation;
 using Godot;
@@ -13,14 +14,18 @@ public sealed partial class InfoWindows : Control
     private const int CascadeLength = 6;
 
     private readonly FarmSimulation _simulation;
+    private readonly PlayerOrders _orders;
+    private readonly FieldPicking _picking;
     private readonly HeightField _heights;
     private readonly List<(object Subject, InfoWindow Window)> _open = [];
     private double _untilRefresh;
     private int _opened;
 
-    public InfoWindows(FarmSimulation simulation, HeightField heights)
+    public InfoWindows(FarmSimulation simulation, PlayerOrders orders, FieldPicking picking, HeightField heights)
     {
         _simulation = simulation;
+        _orders = orders;
+        _picking = picking;
         _heights = heights;
         MouseFilter = MouseFilterEnum.Ignore;
     }
@@ -30,9 +35,9 @@ public sealed partial class InfoWindows : Control
     /// <summary>The vehicle the front window is about, if it is about one.</summary>
     public Vehicle? FrontVehicle => _open.Count > 0 ? _open[^1].Subject as Vehicle : null;
 
-    public void Open(Vehicle vehicle) => Open(vehicle, () => new VehicleWindow(vehicle, _simulation));
+    public void Open(Vehicle vehicle) => Open(vehicle, () => new VehicleWindow(vehicle, _simulation, _orders, _picking));
 
-    public void Open(FieldPixels field) => Open(field, () => new FieldWindow(field, _simulation, _heights));
+    public void Open(FieldPixels field) => Open(field, () => new FieldWindow(field, _simulation, _orders, _heights));
 
     public bool CloseFront()
     {

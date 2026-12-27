@@ -5,9 +5,9 @@
 - The soil simulation spec is complete and stored in the project (04a). It includes the design, the C# configuration schema (§7) and the ten validation scenarios (§8). Issues found in review are listed in 04-soil-model.
 - The overall architecture direction is agreed but not finalized (see 01-architecture).
 - **Maps (2026-12-24):** maps hold fields (with islands and several parts), roads, entrances, boundaries and farmyards. The game works out each field's pixels, checks the map (02, Playable maps) and only starts maps without problems.
-- **3D view (2026-12-26):** the game opens the placeholder map in 3D, with hills, roads, a river, woods, hedges and buildings. The camera pans and zooms, and overlays show ground cover and height. Fields and machines have windows, and a timeline shows the planned jobs.
-- **Field work prototype (2026-12-26):** twenty-four fields are worked in a loop: combine, cultivator, drill, then growing. Five machines share the work and have their jobs planned ahead (03, Prototype jobs). They run on the event-queue clock (03), follow timed paths and change the ground pixel by pixel, at any speed from paused to 1 day per second. Each pixel holds only a ground cover (stubble, cultivated, drilled, young crop, ripe crop). This stands in for the soil and crop models and will be replaced by them. The loop, machines, implements and growing times are placeholders in `src/FarmGame.Client/data/prototype-farm.json`.
-- **Not built yet:** player-planned jobs (07), splitting and joining fields during play (02), the main menu, choosing a map, and the map editor's user interface.
+- **3D view (2026-12-26):** the game opens the placeholder map in 3D, with hills, roads, a river, woods, hedges and buildings. The camera pans and zooms, and overlays show ground cover and height. Fields and vehicles have windows, and a timeline shows the forecast.
+- **Field work prototype (2026-12-27):** the player fills the queues of five vehicles: work on a field, or a drive to the farmyard. The farm stands still until then. Vehicles find their own way there, wait at the entrance until the field is ready, and leave it when they are done. They follow timed paths and change the ground pixel by pixel, at any speed from paused to 1 day per second. A drilled field grows by itself. Each pixel holds only a ground cover (stubble, cultivated, drilled, young crop, ripe crop). This stands in for the soil and crop models and will be replaced by them. The vehicles, implements, speeds, driving weights and growing times are placeholders in `src/FarmGame.Client/data/prototype-farm.json`.
+- **Not built yet:** steps 3 to 6 below, damage to crops that are driven through, splitting and joining fields during play (02), the main menu, choosing a map, and the map editor's user interface.
 - Progress on the implementation phases is not recorded yet. Update this section as the phases move.
 
 ## Next steps: vehicles and jobs (decided, 2026-12-27)
@@ -15,7 +15,7 @@
 In this order (design in 03, Clock model, and 07):
 
 1. The event-queue clock, with the prototype's field work moved onto it. Built (2026-12-27).
-2. Player-made queues for single vehicles, with driving between fields.
+2. Player-made queues for single vehicles, with driving between fields. Built (2026-12-27); not yet seen running.
 3. Implements as separate things, with changing them.
 4. Shared jobs, blocking and waits.
 5. Following.

@@ -18,18 +18,7 @@ A field pass is calculated as a path with known timing, not by moving the vehicl
 
 The prototype has passes of this kind: straight swaths across the field's narrowest direction, with timed turns between them, applied in pieces of 1 m of travel. Time is in integer milliseconds. The tests compare the state after advancing in very different steps.
 
-### Prototype jobs (stand-in)
-
-- The prototype farm has a few named machines, each with one implement. A job is one machine working one whole field.
-- Each field's next step starts as soon as the field is ready. Work goes to the matching machine that is free first; ties go to the machine listed first.
-- Each finished swath of a job is an event. It brings the field's ground up to date and schedules the next one.
-- Jobs are planned ahead (`planAheadDays`). Fields are taken in the order they become ready, so how far ahead makes no difference to the result.
-- Machines don't drive between fields yet: they wait where the last job ended and are at the next one when it starts.
-- The simulation starts at midnight on the config's `startDate`. Nothing depends on the season yet.
-
-This stands in for player decisions (07-vehicles-and-jobs).
-
-When something changes while a pass is under way, the machine re-plans from where it is (Clock model, Driving). The prototype doesn't do this yet.
+Each finished swath is an event that brings the field's ground up to date and schedules the next one. When the player breaks a pass off, the vehicle stops where it is. The ground it has finished stays finished, and a new pass covers only the rest.
 
 ## No checks between moving vehicles (decided, 2026-12-27)
 
@@ -81,14 +70,15 @@ What triggers a soil cell's catch-up, and how event-counted weather fits that mo
 
 ## Clock model (decided, 2026-12-27)
 
-A discrete-event clock. The queue is built and runs the prototype's field work and planning. Player commands, interrupting events, driving, cancelling and re-planning aren't built yet (05, Next steps). Numbers in this section are suggested starting points, not decisions (06, question 1).
+A discrete-event clock. The queue, player commands, driving, cancelling and re-planning are built. Trips have a constant speed on each surface so far, and driving across a field doesn't change its ground yet. Interrupting events, fuel and machines working together aren't built (05, Next steps). Numbers in this section are suggested starting points, not decisions (06, question 1).
 
 ### Events and time
 
 - The simulation keeps a **priority queue of events**, each stamped with an exact simulation time.
 - **Time is an integer:** a `long` counting milliseconds, never a floating-point number. Results must be identical on every run and every machine (multiplayer, 06 question 7).
 - **There are no global ticks.** Events are processed one at a time, in time order. Each event sees the world exactly as all earlier events left it.
-- **Events at the same time** are ordered by a fixed tie-break: system order, then the number of the field or machine, then the order they were scheduled in. The order is arbitrary but always the same, and doesn't depend on how far ahead anything is planned.
+- **Events at the same time** are ordered by a fixed tie-break: system order, then the number of the field or vehicle. The order is arbitrary but always the same.
+- **A field or vehicle has at most one event waiting.** Scheduling another replaces it, so a changed plan leaves no old events behind. That also makes the simulation easy to copy, which the forecast relies on (07).
 - **Each system's resolution is fixed in simulation time:** for example weather every 10 minutes, crops hourly, finances daily, a field pass in pieces of about 1 m. Recurring work is a recurring event. Speed never changes how often a system runs.
 - **Between events, state is a function of time.** A vehicle's position is `path.PositionAt(t)`. Fuel is `fuel0 − rate × (t − t0)`. Values that other events read, such as a tank level, are stored this way (value at t0 plus a rate), so a read at any time gives the right answer.
 
@@ -103,7 +93,7 @@ public SimEvent? AdvanceTo(long target)
     while (queue.TryPeek(out var e, out var key) && key.Time <= target)
     {
         queue.Dequeue();
-        if (e.Cancelled) continue;
+        if (e.IsReplaced) continue;
         Now = key.Time;
         e.Execute(this);
         if (e.Interrupts) return e;                        // stop exactly here
@@ -145,7 +135,7 @@ These are the events that lower time acceleration (Time scale, above).
 - **Slowing on approach.** Interrupts are in the queue ahead of time, so the clock can lower the speed when the next one is less than about 2 real seconds away. The player sees it coming.
 - **Random events** (breakdowns) roll their randomness when they're scheduled. They're then predictable too, and stay deterministic.
 - **Policy per event type:** notify only, drop to 1×, or pause, configurable by the player. By default the game doesn't speed up again by itself.
-- **Cancelling.** When a plan changes (the player reroutes, a machine stops), its predicted events are cancelled with a cancelled flag or a generation number, and new ones are scheduled.
+- **Cancelling.** When a plan changes (the player reroutes, a machine stops), its predicted event is replaced by the new plan's.
 
 ### Driving
 
@@ -157,7 +147,7 @@ Movement is never stepped.
 - **Pieces only where the machine writes to the world.** Road driving writes nothing, so it has no pieces. Field work writes per-pixel soil state, so it's processed in pieces. Driving across a field without working gets pieces too, because wheel traffic compacts the soil (04a §5). The pieces apply the ground effects. Position is still a function of time.
 - **In field work, each strip schedules the next one,** so timing is planned one strip ahead. Soil-dependent speed (06, question 1) fits this: the timing of a strip's pieces is worked out from the soil ahead when the strip starts. A road trip planned hours ahead can't react like that and is re-planned instead.
 - **Pieces aren't events (decided, 2026-12-27).** The ground of a field under work is a function of time, like a vehicle's position. The field applies its finished pieces, in order, when a strip ends, at the end of every advance, and before anything else reads or changes its ground. An event per piece gave the same result but took about five times as long with 50 machines.
-- **Re-planning.** Whatever changes a plan (a player command, a breakdown, weather making the field unworkable) is itself an event. It cancels the trip's future events, takes `PositionAt(Now)` as the new start, plans a new path and schedules its events.
+- **Re-planning.** Whatever changes a plan (a player command, a breakdown, weather making the field unworkable) is itself an event. It cancels the trip's event, takes `PositionAt(Now)` as the new start, plans a new path and schedules its event.
 - **A piece changes the ground once the machine has passed its end.** A machine that stops never changes ground it hasn't reached. The ground under an unfinished piece changes a fraction of a second late, which a machine following closer than one piece length could see. It's negligible, and still deterministic.
 
 ### Machines working together

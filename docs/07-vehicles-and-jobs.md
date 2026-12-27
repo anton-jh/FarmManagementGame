@@ -1,6 +1,9 @@
 # Vehicles and Jobs
 
-How the player gets field work done: vehicles, implements, jobs and the timeline. None of this is built yet; the prototype plans its own jobs (03, Prototype jobs).
+How the player gets field work done: vehicles, implements, jobs and the timeline. Queues, driving and the forecast are built for single vehicles. The rest follows in steps (05, Next steps). Until shared jobs are built:
+
+- Only one vehicle at a time works a field, or is on its way to start there. Others wait at the entrance.
+- Each vehicle keeps its one implement. Each implement works certain ground covers, listed in the prototype's config.
 
 ## Principles (decided, 2026-12-27)
 
@@ -41,7 +44,9 @@ For example, two cultivators share a job, a drill follows them, and a roller wai
 - **Joining:** queueing the same work on another vehicle adds it to the existing job. If the job is finished before a vehicle arrives, the vehicle goes on to its next step.
 - **Derived steps:** the player queues the work. The driving and implement changes it needs are worked out from the queue, and again whenever the queue changes.
 - **Shared implements:** if two vehicles need the same implement at overlapping times, the later one waits. The timeline shows the clash while planning.
-- **Quick to use:** selecting a vehicle and clicking several fields should fill its queue.
+- **Quick to use:** selecting a vehicle and clicking several fields fills its queue.
+- **Work can be queued before the field is ready.** The vehicle waits for it at the entrance. Work that the forecast never sees becoming ready is marked.
+- **Changing the queue:** steps can be moved and removed. If the first step is no longer first, the vehicle breaks it off where it is and turns to the new one.
 
 ### Claiming ground
 
@@ -113,7 +118,7 @@ Anything standing still on a field blocks work. Anything driving through doesn't
 
 - The queues and the work under way are simulation state. Future start and finish times are worked out from them and never stored as truth.
 - The forecast uses only what the player could know: the weather forecast, not the coming weather, and no breakdowns the simulation has already rolled.
-- Making the forecast never changes simulation state.
+- Making the forecast never changes simulation state. A copy of the simulation is run ahead, so the forecast follows exactly the same rules. It is made again after every change to a queue.
 
 ## Autonomous vehicles (considered, 2026-12-27)
 

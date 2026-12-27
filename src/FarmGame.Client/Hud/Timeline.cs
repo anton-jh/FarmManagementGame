@@ -1,10 +1,12 @@
+using FarmGame.Client.Orders;
 using FarmGame.Core.Simulation;
 using Godot;
 
 namespace FarmGame.Client.Hud;
 
 /// <summary>
-/// The jobs of every vehicle over time, one row each. Time slides past a line that marks now; the mouse wheel changes
+/// What every vehicle will do as things stand (07, Forecast), one row each: work as named bars, drives as thin ones,
+/// waits as empty ones. Time slides past a line that marks now; the mouse wheel changes
 /// how much time is shown.
 /// </summary>
 public sealed partial class Timeline : Control
@@ -12,6 +14,7 @@ public sealed partial class Timeline : Control
     private const float NamesWidth = 170;
     private const float RowHeight = 24;
     private const float BarInset = 3;
+    private const float DriveInset = 10;
     private const float MinTickPx = 90;
     private const float NowShare = 0.12f;
     private const int FontSize = 15;
@@ -23,6 +26,7 @@ public sealed partial class Timeline : Control
     private static readonly double[] TickSteps = [HourMs, 3 * HourMs, 6 * HourMs, 12 * HourMs, DayMs, 2 * DayMs, 7 * DayMs, 14 * DayMs];
 
     private readonly FarmSimulation _simulation;
+    private readonly PlayerOrders _orders;
     private readonly InfoWindows _windows;
     private readonly double _maxSpanMs;
     private readonly Dictionary<long, string> _tickText = [];
@@ -30,12 +34,14 @@ public sealed partial class Timeline : Control
     private double _spanMs = 2 * DayMs;
     private long _drawnMs = -1;
     private Vehicle? _drawnFront;
+    private Forecast? _drawnForecast;
 
-    public Timeline(FarmSimulation simulation, InfoWindows windows)
+    public Timeline(FarmSimulation simulation, PlayerOrders orders, InfoWindows windows)
     {
         _simulation = simulation;
+        _orders = orders;
         _windows = windows;
-        _maxSpanMs = Math.Max(MinSpanMs, simulation.PlanAheadMs);
+        _maxSpanMs = Math.Max(MinSpanMs, simulation.ForecastMs);
         ClipContents = true;
         CustomMinimumSize = new Vector2(0, RowHeight * (simulation.Vehicles.Count + 1) + BarInset);
         Resized += QueueRedraw;
@@ -49,9 +55,9 @@ public sealed partial class Timeline : Control
 
     public override void _Process(double delta)
     {
-        if (_drawnMs == _simulation.NowMs && _drawnFront == _windows.FrontVehicle) return;
         // Less than half a pixel can't be seen.
-        if (_drawnMs >= 0 && (_simulation.NowMs - _drawnMs) * PxPerMs < 0.5 && _drawnFront == _windows.FrontVehicle) return;
+        var hasMoved = _simulation.NowMs != _drawnMs && (_drawnMs < 0 || (_simulation.NowMs - _drawnMs) * PxPerMs >= 0.5);
+        if (!hasMoved && _drawnFront == _windows.FrontVehicle && _drawnForecast == _orders.Forecast) return;
         QueueRedraw();
     }
 
@@ -59,6 +65,7 @@ public sealed partial class Timeline : Control
     {
         _drawnMs = _simulation.NowMs;
         _drawnFront = _windows.FrontVehicle;
+        _drawnForecast = _orders.Forecast;
         var font = GetThemeDefaultFont();
         DrawLine(Vector2.Zero, new Vector2(Size.X, 0), HudTheme.Line);
         DrawTicks(font);
@@ -67,10 +74,11 @@ public sealed partial class Timeline : Control
         {
             var vehicle = _simulation.Vehicles[i];
             var top = RowHeight * (i + 1);
-            foreach (var job in vehicle.Jobs)
+            if (_drawnForecast is null) continue;
+            foreach (var entry in _drawnForecast.Of(vehicle.Id))
             {
-                if (XAt(job.StartMs) > Size.X) break;
-                DrawJob(job, top, font);
+                if (XAt(entry.StartMs) > Size.X) break;
+                DrawEntry(entry, top, font);
             }
         }
 
@@ -103,20 +111,53 @@ public sealed partial class Timeline : Control
         }
     }
 
-    private void DrawJob(Job job, float top, Font font)
+    private void DrawEntry(ForecastEntry entry, float top, Font font)
     {
-        float from = XAt(job.StartMs), to = Math.Max(XAt(job.EndMs) - 1, from + 1);
-        var bar = new Rect2(from, top + BarInset, to - from, RowHeight - 2 * BarInset);
-        var running = job.StartMs <= _simulation.NowMs;
-        DrawRect(bar, running ? HudTheme.JobLeft : HudTheme.JobPlanned);
-        if (running) DrawRect(bar with { Size = new Vector2(XAt(_simulation.NowMs) - from, bar.Size.Y) }, HudTheme.JobDone);
+        float from = XAt(entry.StartMs), to = entry.EndMs is { } endMs ? Math.Max(XAt(endMs) - 1, from + 1) : Size.X;
+        // What is out of sight isn't drawn, however long the entry is.
+        (from, to) = (Math.Max(from, 0), Math.Min(to, Size.X));
+        if (to <= from) return;
+        var inset = entry.Kind == ForecastKind.Drive ? DriveInset : BarInset;
+        var bar = new Rect2(from, top + inset, to - from, RowHeight - 2 * inset);
+        if (entry.Kind == ForecastKind.Drive)
+        {
+            DrawRect(bar, HudTheme.Drive);
+            return;
+        }
+
+        var now = XAt(_simulation.NowMs);
+        var isRunning = entry.Kind == ForecastKind.Work && entry.StartMs <= _simulation.NowMs;
+        Color text;
+        if (entry.Kind == ForecastKind.Wait)
+        {
+            text = entry.EndMs is null ? HudTheme.Alert : HudTheme.MutedText;
+            DrawRect(bar, text, filled: false);
+        }
+        else
+        {
+            text = isRunning ? HudTheme.DarkText : HudTheme.Text;
+            DrawRect(bar, isRunning ? HudTheme.JobLeft : HudTheme.JobPlanned);
+            if (isRunning && now > from) DrawRect(bar with { Size = new Vector2(Math.Min(now, to) - from, bar.Size.Y) }, HudTheme.JobDone);
+        }
+
         // A bar that starts behind the vehicles' names keeps its text in sight. Names that don't fit are left out, as
         // a cut-off number would be another field's.
         var textFrom = Math.Max(from, NamesWidth) + HudTheme.Gap;
-        var name = job.Field.Pixels.Field.Name;
+        var name = FieldName(entry);
         if (!_nameWidths.TryGetValue(name, out var width)) _nameWidths[name] = width = font.GetStringSize(name, fontSize: FontSize).X;
-        if (width <= to - textFrom) Write(font, name, textFrom, top, running ? HudTheme.DarkText : HudTheme.Text);
+        if (width <= to - textFrom) Write(font, name, textFrom, top, text);
     }
+
+    private string FieldName(ForecastEntry entry) => entry.Field is { } field ? _simulation.Field(field)!.Pixels.Field.Name : "";
+
+    private string Describe(ForecastEntry entry) => entry.Kind switch
+    {
+        ForecastKind.Work => FieldName(entry),
+        ForecastKind.Wait => $"Waiting for {FieldName(entry)}",
+        ForecastKind.Drive when entry.Field is not null => $"Driving to {FieldName(entry)}",
+        ForecastKind.Drive => entry.Step is null ? "Driving to the road" : "Driving to the farmyard",
+        _ => throw new ArgumentException($"Unknown kind {entry.Kind}.", nameof(entry)),
+    };
 
     private void Write(Font font, string text, float x, float top, Color colour)
     {
@@ -147,9 +188,9 @@ public sealed partial class Timeline : Control
     {
         if (VehicleAt(atPosition) is not { } vehicle || atPosition.X < NamesWidth) return "";
         var ms = StartMs + (atPosition.X - NamesWidth) / PxPerMs;
-        foreach (var job in vehicle.Jobs)
-            if (job.StartMs <= ms && ms < job.EndMs)
-                return $"{job.Field.Pixels.Field.Name}\n{HudText.DateTime(_simulation.DateAt(job.StartMs))} to {HudText.When(_simulation.DateAt(job.EndMs), _simulation.DateAt(job.StartMs))}";
+        foreach (var entry in _orders.Forecast?.Of(vehicle.Id) ?? [])
+            if (entry.StartMs <= ms && !(ms >= entry.EndMs))
+                return $"{Describe(entry)}\n{HudText.DateTime(_simulation.DateAt(entry.StartMs))} {(entry.EndMs is { } endMs ? $"to {HudText.When(_simulation.DateAt(endMs), _simulation.DateAt(entry.StartMs))}" : "and no end in sight")}";
         return "";
     }
 

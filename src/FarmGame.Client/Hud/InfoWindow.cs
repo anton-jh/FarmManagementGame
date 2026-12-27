@@ -7,7 +7,7 @@ namespace FarmGame.Client.Hud;
 /// <summary>A window about one thing on the farm: a title, a close button and rows of information. Dragged by its title.</summary>
 public abstract partial class InfoWindow : PanelContainer
 {
-    private const float WidthPx = 300;
+    private const float WidthPx = 320;
 
     private readonly VBoxContainer _content = new();
     private readonly string _title;
@@ -24,11 +24,11 @@ public abstract partial class InfoWindow : PanelContainer
     /// <summary>Raised when the window is pressed anywhere, so it can come to the front.</summary>
     public event Action? Pressed;
 
-    /// <summary>The field to mark on the map while this window is in front.</summary>
-    public abstract FieldPixels? ShownField { get; }
+    /// <summary>The fields to mark on the map while this window is in front.</summary>
+    public abstract IReadOnlyList<FieldPixels> ShownFields { get; }
 
-    /// <summary>The job whose path to show on the map while this window is in front.</summary>
-    public abstract Job? ShownJob { get; }
+    /// <summary>The vehicle whose path to show on the map while this window is in front.</summary>
+    public abstract Vehicle? ShownVehicle { get; }
 
     /// <summary>Brings the contents up to date.</summary>
     protected abstract void ShowNow();
@@ -48,7 +48,7 @@ public abstract partial class InfoWindow : PanelContainer
         Refresh();
     }
 
-    /// <summary>Makes the contents once, with <see cref="AddSection"/>.</summary>
+    /// <summary>Makes the contents once, with <see cref="AddSection"/> and <see cref="AddContent"/>.</summary>
     protected abstract void Build();
 
     public void Refresh()
@@ -60,11 +60,15 @@ public abstract partial class InfoWindow : PanelContainer
 
     protected InfoRows AddSection(string? heading = null)
     {
-        if (heading is not null) _content.AddChild(new Label { Text = heading, ThemeTypeVariation = HudTheme.Heading });
+        if (heading is not null) AddHeading(heading);
         var rows = new InfoRows();
-        _content.AddChild(rows);
+        AddContent(rows);
         return rows;
     }
+
+    protected void AddHeading(string text) => AddContent(new Label { Text = text, ThemeTypeVariation = HudTheme.Heading });
+
+    protected void AddContent(Control control) => _content.AddChild(control);
 
     public override void _Input(InputEvent @event)
     {

@@ -1,0 +1,70 @@
+using FarmGame.Core.Maps.Content;
+
+namespace FarmGame.Core.Simulation;
+
+public enum ForecastKind
+{
+    Drive,
+    Wait,
+    Work,
+}
+
+/// <summary>Something a vehicle will do.</summary>
+/// <param name="Field">The field it is for, or null if it isn't for one.</param>
+/// <param name="EndMs">Null if it isn't over as far ahead as the forecast looks.</param>
+public sealed record ForecastEntry(ForecastKind Kind, StepId? Step, FieldId? Field, long StartMs, long? EndMs);
+
+/// <summary>
+/// What the vehicles will do with the queues they have now (07, Forecast). Found by running a copy of the simulation
+/// ahead, so it follows the same rules and never changes the game. Until something is random or the weather matters,
+/// it is exact. Holds until the next command.
+/// </summary>
+public sealed class Forecast
+{
+    private const long StepMs = 86_400_000;
+
+    private readonly Dictionary<VehicleId, List<ForecastEntry>> _entries;
+
+    private Forecast(Dictionary<VehicleId, List<ForecastEntry>> entries, long endMs) => (_entries, EndMs) = (entries, endMs);
+
+    /// <summary>How far ahead it looked.</summary>
+    public long EndMs { get; }
+
+    /// <summary>What the vehicle will do, in time order, starting with what it is doing now. Standing without a step isn't listed.</summary>
+    public IReadOnlyList<ForecastEntry> Of(VehicleId vehicle) => _entries[vehicle];
+
+    /// <param name="copy">A copy of the simulation, which is used up.</param>
+    public static Forecast Run(FarmSimulation copy, CancellationToken cancellation = default)
+    {
+        var entries = copy.Vehicles.ToDictionary(v => v.Id, _ => new List<ForecastEntry>());
+        var current = copy.Vehicles.ToDictionary(v => v.Id, v => v.Activity);
+        copy.ActivityBegan = vehicle =>
+        {
+            Finish(vehicle.Id, copy.NowMs);
+            current[vehicle.Id] = vehicle.Activity;
+        };
+
+        var endMs = copy.NowMs + copy.ForecastMs;
+        while (copy.NowMs < endMs && copy.Vehicles.Any(v => v.Activity is not Standing { Step: null }))
+        {
+            cancellation.ThrowIfCancellationRequested();
+            copy.AdvanceTo(Math.Min(endMs, copy.NowMs + StepMs));
+        }
+        foreach (var vehicle in copy.Vehicles) Finish(vehicle.Id, null);
+        return new Forecast(entries, endMs);
+
+        void Finish(VehicleId vehicle, long? endedMs)
+        {
+            var activity = current[vehicle];
+            if (activity is Standing { Step: null } || activity.StartMs == endedMs) return;
+            var kind = activity switch
+            {
+                Driving => ForecastKind.Drive,
+                Standing => ForecastKind.Wait,
+                Working => ForecastKind.Work,
+                _ => throw new InvalidOperationException($"Unknown activity {activity.GetType().Name}."),
+            };
+            entries[vehicle].Add(new ForecastEntry(kind, activity.Step?.Id, (activity.Step as WorkField)?.Field, activity.StartMs, endedMs));
+        }
+    }
+}

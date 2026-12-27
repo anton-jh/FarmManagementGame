@@ -1,12 +1,12 @@
 using FarmGame.Core.Collections;
-using FarmGame.Core.Driving;
+using FarmGame.Core.Routing;
 using FarmGame.Core.FieldWork;
 using FarmGame.Core.Ground;
 using FarmGame.Core.Maps;
 using FarmGame.Core.Maps.Content;
 using static FarmGame.Tests.TestMaps;
 
-namespace FarmGame.Tests.Driving;
+namespace FarmGame.Tests.Routing;
 
 public sealed class RoutePlannerTests
 {

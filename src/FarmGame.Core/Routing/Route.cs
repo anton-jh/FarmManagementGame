@@ -1,6 +1,6 @@
 using FarmGame.Core.FieldWork;
 
-namespace FarmGame.Core.Driving;
+namespace FarmGame.Core.Routing;
 
 /// <summary>What a stretch of a route runs over.</summary>
 public enum RouteSurface

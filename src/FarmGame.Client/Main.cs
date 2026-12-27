@@ -43,8 +43,7 @@ public sealed partial class Main : Node3D
         _message.Text = "Loading map…";
         var configPath = _options.ConfigPath ?? ConfigPath;
         var config = Godot.FileAccess.GetFileAsString(configPath);
-        var hours = _options.Hours;
-        _loading = LoadInBackground(() => Load(path, config, configPath, hours));
+        _loading = LoadInBackground(() => Load(path, config, configPath, _options));
     }
 
     public override void _Process(double delta)
@@ -66,13 +65,14 @@ public sealed partial class Main : Node3D
 
     private async Task LoadInBackground(Func<Loaded> load) => _loaded = await Task.Run(load);
 
-    private static Loaded Load(string path, string config, string configPath, double hours)
+    private static Loaded Load(string path, string config, string configPath, DevOptions options)
     {
         var header = MapLoader.ReadHeader(path);
         var map = CheckedMap.Check(header);
         if (!map.IsPlayable) throw new MapLoadException(path, $"The map has problems: {map.Problems[0].Message}");
         var simulation = new FarmSimulation(map, PrototypeConfig.Parse(config, configPath));
-        simulation.AdvanceTo((long)(hours * 3_600_000));
+        DevQueues.Fill(simulation, options.FillQueues);
+        simulation.AdvanceTo((long)(options.Hours * 3_600_000));
         return new Loaded(map, MapLoader.LoadHeights(header), FieldEdges.Distances(map.Fields), simulation);
     }
 

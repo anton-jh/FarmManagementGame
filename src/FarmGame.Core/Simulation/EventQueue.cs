@@ -3,14 +3,14 @@ namespace FarmGame.Core.Simulation;
 /// <summary>The systems with events, in the order their events run when they fall at the same time.</summary>
 internal enum EventPhase
 {
-    FieldWork,
-    Planning,
+    Fields,
+    Vehicles,
 }
 
-/// <summary>Which event goes first when several fall at the same time: by system, then by number within the system.</summary>
+/// <summary>Which event goes first when several fall at the same time: by system, then by number within the system. No two handlers share one.</summary>
 internal readonly record struct EventOrder(EventPhase Phase, int Number);
 
-/// <summary>Something that has events. It keeps what the event is about in its own state.</summary>
+/// <summary>Something that has events. It keeps what its next event is about in its own state.</summary>
 internal interface IEventHandler
 {
     EventOrder Order { get; }
@@ -20,15 +20,16 @@ internal interface IEventHandler
 
 /// <summary>
 /// The simulation clock (03, Clock model). Events run one at a time in time order, so each sees the state exactly as
-/// all earlier ones left it. The steps the clock is advanced in never affect the result.
+/// all earlier ones left it. The steps the clock is advanced in never affect the result. A handler has at most one
+/// event waiting: scheduling another replaces it, so a changed plan leaves nothing behind.
 /// </summary>
-internal sealed class EventQueue
+internal sealed class EventQueue(long nowMs = 0)
 {
     /// <summary>More events than this at one instant means they keep scheduling each other without time passing.</summary>
     private const int MaxEventsPerInstant = 1_000_000;
 
-    /// <summary>The scheduling order comes last, so it only decides between events of the same handler.</summary>
-    private readonly record struct Key(long TimeMs, EventOrder Order, long Sequence) : IComparable<Key>
+    /// <summary>The ticket tells an event that still counts from one that was replaced or cancelled.</summary>
+    private readonly record struct Key(long TimeMs, EventOrder Order, long Ticket) : IComparable<Key>
     {
         public int CompareTo(Key other)
         {
@@ -37,22 +38,30 @@ internal sealed class EventQueue
             var byPhase = ((int)Order.Phase).CompareTo((int)other.Order.Phase);
             if (byPhase != 0) return byPhase;
             var byNumber = Order.Number.CompareTo(other.Order.Number);
-            return byNumber != 0 ? byNumber : Sequence.CompareTo(other.Sequence);
+            return byNumber != 0 ? byNumber : Ticket.CompareTo(other.Ticket);
         }
     }
 
     private readonly PriorityQueue<IEventHandler, Key> _events = new();
-    private long _scheduled;
+    private readonly Dictionary<IEventHandler, Key> _next = [];
+    private long _tickets;
     private int _eventsAtNow;
 
-    public long NowMs { get; private set; }
+    public long NowMs { get; private set; } = nowMs;
 
-    /// <summary>Schedules an event at a time that isn't over yet. One at the current time still runs in the same advance.</summary>
+    /// <summary>When the handler's event is, or null if it has none.</summary>
+    public long? NextMs(IEventHandler handler) => _next.TryGetValue(handler, out var key) ? key.TimeMs : null;
+
+    /// <summary>Schedules the handler's event at a time that isn't over yet. One at the current time still runs in the same advance.</summary>
     public void Schedule(long timeMs, IEventHandler handler)
     {
         if (timeMs < NowMs) throw new InvalidOperationException($"{handler} scheduled an event at {timeMs} ms, but it is already {NowMs} ms.");
-        _events.Enqueue(handler, new Key(timeMs, handler.Order, _scheduled++));
+        var key = new Key(timeMs, handler.Order, _tickets++);
+        _next[handler] = key;
+        _events.Enqueue(handler, key);
     }
+
+    public void Cancel(IEventHandler handler) => _next.Remove(handler);
 
     /// <summary>Runs every event up to and including <paramref name="ms"/>.</summary>
     public void AdvanceTo(long ms)
@@ -61,6 +70,8 @@ internal sealed class EventQueue
         while (_events.TryPeek(out var handler, out var key) && key.TimeMs <= ms)
         {
             _events.Dequeue();
+            if (!_next.TryGetValue(handler, out var next) || next.Ticket != key.Ticket) continue;
+            _next.Remove(handler);
             MoveTo(key.TimeMs);
             if (++_eventsAtNow > MaxEventsPerInstant)
                 throw new InvalidOperationException($"More than {MaxEventsPerInstant} events at {NowMs} ms; the last was for {handler}.");

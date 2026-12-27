@@ -23,8 +23,8 @@ public sealed partial class VehicleLabels : Control
         public Vector2 Anchor { get; set; }
         public float DistancePx { get; set; }
         public int Place { get; set; }
-        public int ShownPercent { get; set; } = -2;
-        public Job? ShownJob { get; set; }
+        public int ShownPercent { get; set; }
+        public Activity? Shown { get; set; }
         public bool? IsFront { get; set; }
     }
 
@@ -83,12 +83,15 @@ public sealed partial class VehicleLabels : Control
 
     private void ShowState(Entry entry)
     {
-        var job = entry.Vehicle.JobAt(_simulation.NowMs);
-        var percent = job is null ? -1 : (int)(job.WorkedShareAt(_simulation.NowMs) * 100);
-        if (job != entry.ShownJob || percent != entry.ShownPercent)
+        var activity = entry.Vehicle.Activity;
+        var working = activity as Working;
+        var percent = working is null ? 0 : (int)(working.Job.WorkedShareAt(_simulation.NowMs) * 100);
+        if (!ReferenceEquals(activity, entry.Shown) || percent != entry.ShownPercent)
         {
-            (entry.ShownJob, entry.ShownPercent) = (job, percent);
-            entry.State.Text = job is null ? "Waiting" : $"{percent} %, done {HudText.When(_simulation.DateAt(job.EndMs), _simulation.DateAt(_simulation.NowMs))}";
+            (entry.Shown, entry.ShownPercent) = (activity, percent);
+            entry.State.Text = working is null
+                ? HudText.Doing(entry.Vehicle, _simulation)
+                : $"{percent} %, done {HudText.When(_simulation.DateAt(working.EndMs), _simulation.DateAt(_simulation.NowMs))}";
         }
 
         var isFront = entry.Vehicle == _windows.FrontVehicle;

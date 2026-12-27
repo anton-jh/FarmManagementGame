@@ -1,3 +1,4 @@
+using FarmGame.Client.Orders;
 using FarmGame.Client.Style;
 using FarmGame.Core.Ground;
 using FarmGame.Core.Maps;
@@ -5,20 +6,17 @@ using FarmGame.Core.Simulation;
 
 namespace FarmGame.Client.Hud;
 
-/// <summary>What is on a field and what happens to it next.</summary>
-public sealed partial class FieldWindow(FieldPixels subject, FarmSimulation simulation, HeightField heights) : InfoWindow(subject.Field.Name)
+/// <summary>What is on a field, what grows there and which vehicles are to work it.</summary>
+public sealed partial class FieldWindow(FieldPixels subject, FarmSimulation simulation, PlayerOrders orders, HeightField heights) : InfoWindow(subject.Field.Name)
 {
-    private const int StepsShown = 5;
-
-    private readonly WorkedField? _worked = simulation.Worked(subject.Field.Id);
+    private readonly FarmField _field = simulation.Field(subject.Field.Id)!;
     private readonly int[] _covers = new int[Enum.GetValues<GroundCover>().Length];
     private InfoRows _cover = null!;
-    private InfoRows? _work;
+    private InfoRows _work = null!;
 
-    public override FieldPixels ShownField => subject;
+    public override IReadOnlyList<FieldPixels> ShownFields { get; } = [subject];
 
-    public override Job? ShownJob =>
-        _worked is not null && _worked.Steps.FirstOrDefault() is Job job && job.StartMs <= simulation.NowMs ? job : null;
+    public override Vehicle? ShownVehicle => _field.Job is { StartMs: not null } job ? simulation.Vehicles.First(v => v.Id == job.Vehicle) : null;
 
     protected override void Build()
     {
@@ -30,7 +28,7 @@ public sealed partial class FieldWindow(FieldPixels subject, FarmSimulation simu
         facts.Add("Height", $"{low:0} to {high:0} m");
         facts.End();
         _cover = AddSection("Ground cover");
-        if (_worked is not null) _work = AddSection("Work");
+        _work = AddSection("Work");
     }
 
     protected override void ShowNow()
@@ -40,18 +38,20 @@ public sealed partial class FieldWindow(FieldPixels subject, FarmSimulation simu
         for (var cover = 0; cover < _covers.Length; cover++)
             if (_covers[cover] > 0)
                 _cover.Add(HudText.Name((GroundCover)cover), HudText.Percent((double)_covers[cover] / subject.Pixels.PixelCount), Palette.Overlay((GroundCover)cover));
+        if (_field is { GrowsInto: { } next, GrownMs: { } grownMs })
+            _cover.Add($"Growing to {HudText.Name(next).ToLowerInvariant()}", HudText.When(simulation.DateAt(grownMs), simulation.DateAt(simulation.NowMs)));
         _cover.End();
 
-        if (_work is null) return;
         _work.Begin();
-        foreach (var step in _worked!.Steps.Take(StepsShown)) _work.Add(StepName(step), HudText.When(step, simulation));
+        var isQueued = false;
+        foreach (var vehicle in simulation.Vehicles)
+        foreach (var step in vehicle.Steps)
+        {
+            if (step is not WorkField work || work.Field != subject.Field.Id) continue;
+            isQueued = true;
+            _work.Add($"{vehicle.Name}, {vehicle.Implement.Name.ToLowerInvariant()}", HudText.StepTime(step, vehicle, orders, simulation).Text);
+        }
+        if (!isQueued) _work.Add("Nothing", "");
         _work.End();
     }
-
-    private static string StepName(FieldStep step) => step switch
-    {
-        Job job => $"{job.Vehicle.Name}, {job.Vehicle.Implement.Name.ToLowerInvariant()}",
-        Growth growth => $"Growing to {HudText.Name(growth.Becomes).ToLowerInvariant()}",
-        _ => throw new ArgumentException($"Unknown step {step.GetType().Name}.", nameof(step)),
-    };
 }

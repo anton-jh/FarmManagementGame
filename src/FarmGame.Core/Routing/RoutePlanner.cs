@@ -2,7 +2,7 @@ using FarmGame.Core.FieldWork;
 using FarmGame.Core.Ground;
 using FarmGame.Core.Maps.Content;
 
-namespace FarmGame.Core.Driving;
+namespace FarmGame.Core.Routing;
 
 /// <summary>
 /// Finds the cheapest routes over a <see cref="TravelGraph"/> for the crops standing now (07, Driving). Equal costs are

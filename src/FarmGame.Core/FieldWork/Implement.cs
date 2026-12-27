@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using FarmGame.Core.Collections;
 using FarmGame.Core.Ground;
 
 namespace FarmGame.Core.FieldWork;
@@ -18,9 +19,9 @@ public readonly record struct ImplementId(string Value)
     public override string ToString() => Value;
 }
 
-/// <summary>What a vehicle needs to work a field: how wide, how fast, and what it leaves behind.</summary>
+/// <summary>What a vehicle needs to work a field: how wide, how fast, which ground it can work and what it leaves behind.</summary>
 public sealed record Implement(
-    ImplementId Id, string Name, ImplementKind Kind, double WorkingWidthMetres, double SpeedKmPerHour, double TurnSeconds, GroundCover Leaves);
+    ImplementId Id, string Name, ImplementKind Kind, double WorkingWidthMetres, double SpeedKmPerHour, double TurnSeconds, ValueList<GroundCover> WorksOn, GroundCover Leaves);
 
 internal sealed class ImplementIdJsonConverter : JsonConverter<ImplementId>
 {

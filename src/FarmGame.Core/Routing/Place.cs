@@ -1,4 +1,4 @@
-namespace FarmGame.Core.Driving;
+namespace FarmGame.Core.Routing;
 
 /// <summary>Where a vehicle is in terms of what it can drive on, so a route can start from there.</summary>
 public abstract record Place;

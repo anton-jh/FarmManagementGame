@@ -1,39 +1,27 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using FarmGame.Core.Collections;
+using FarmGame.Core.Routing;
 using FarmGame.Core.FieldWork;
 using FarmGame.Core.Ground;
 
 namespace FarmGame.Core.Simulation;
 
-/// <summary>One step of the yearly round a field goes through.</summary>
-[JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]
-[JsonDerivedType(typeof(WorkStep), "work")]
-[JsonDerivedType(typeof(GrowStep), "grow")]
-public abstract record CycleStep;
-
-/// <summary>A vehicle works the whole field with an implement.</summary>
-public sealed record WorkStep(ImplementId Implement) : CycleStep;
-
-/// <summary>Nothing happens for a while, then every pixel turns into <paramref name="Becomes"/>.</summary>
-public sealed record GrowStep(double Hours, GroundCover Becomes) : CycleStep;
+/// <summary>Once a whole field has a cover, it turns into another one after a while. Stands in for the crop model.</summary>
+public sealed record GrowthRule(GroundCover From, double Hours, GroundCover Becomes);
 
 /// <summary>A vehicle and the one implement it always works with.</summary>
-public sealed record VehicleConfig(string Name, ImplementId Implement);
+public sealed record VehicleConfig(string Name, ImplementId Implement, double RoadSpeedKmPerHour, double FieldSpeedKmPerHour);
 
-/// <summary>
-/// What the prototype farm does: its vehicles and the round every worked field repeats. A stand-in for player
-/// decisions and the crop model.
-/// </summary>
+/// <summary>What the prototype farm has and how its fields and vehicles behave.</summary>
 /// <param name="StartDate">The calendar date the simulation starts on, at midnight. Only shown; nothing depends on the season yet.</param>
-/// <param name="PlanAheadDays">How far ahead work is planned. It doesn't change what is planned.</param>
+/// <param name="ForecastDays">How far ahead the forecast looks. It doesn't change what happens.</param>
+/// <param name="StartCovers">What the fields start with, taken in turn by field number.</param>
 public sealed record PrototypeConfig(
-    DateOnly StartDate, int PlanAheadDays, int WorkedFields, double MinFieldHectares, ValueList<Implement> Implements, ValueList<VehicleConfig> Vehicles, ValueList<CycleStep> Cycle)
+    DateOnly StartDate, int ForecastDays, DrivingRules Driving, ValueList<Implement> Implements, ValueList<VehicleConfig> Vehicles, ValueList<GroundCover> StartCovers, ValueList<GrowthRule> Growth)
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
         ReadCommentHandling = JsonCommentHandling.Skip,
-        AllowOutOfOrderMetadataProperties = true,
         RespectNullableAnnotations = true,
         RespectRequiredConstructorParameters = true,
     };
@@ -59,8 +47,10 @@ public sealed record PrototypeConfig(
 
     private string? Validate()
     {
-        if (PlanAheadDays is < 0 or > 3650) return $"'planAheadDays' must be from 0 to 3650, got {PlanAheadDays}.";
-        if (WorkedFields < 0) return $"'workedFields' can't be negative, got {WorkedFields}.";
+        if (ForecastDays is < 1 or > 3650) return $"'forecastDays' must be from 1 to 3650, got {ForecastDays}.";
+        foreach (var (name, weight) in new[] { ("fieldWeight", Driving.FieldWeight), ("awayFromHeadlandWeight", Driving.AwayFromHeadlandWeight), ("standingCropWeight", Driving.StandingCropWeight) })
+            if (!(weight >= 1) || !double.IsFinite(weight)) return $"'driving' must have a '{name}' of at least 1, got {weight}.";
+        if (!IsPositive(Driving.HeadlandMetres)) return $"'driving' must have a positive 'headlandMetres', got {Driving.HeadlandMetres}.";
         foreach (var implement in Implements)
         {
             if (Implements.Count(i => i.Id == implement.Id) > 1) return $"there are two implements called '{implement.Id}'.";
@@ -68,23 +58,26 @@ public sealed record PrototypeConfig(
             if (!IsPositive(implement.SpeedKmPerHour)) return $"'{implement.Id}' must have a positive 'speedKmPerHour', got {implement.SpeedKmPerHour}.";
             if (!IsPositive(implement.TurnSeconds)) return $"'{implement.Id}' must have a positive 'turnSeconds', got {implement.TurnSeconds}.";
             if (implement.Leaves == GroundCover.Unfarmed) return $"'{implement.Id}' can't leave a field 'unfarmed'.";
+            if (implement.WorksOn.Count == 0) return $"'{implement.Id}' has nothing in 'worksOn'.";
+            if (implement.WorksOn.Contains(GroundCover.Unfarmed)) return $"'{implement.Id}' can't work 'unfarmed' ground.";
+            if (implement.WorksOn.Contains(implement.Leaves)) return $"'{implement.Id}' can't work the ground it leaves, or it would never be done.";
         }
         foreach (var vehicle in Vehicles)
         {
             if (string.IsNullOrWhiteSpace(vehicle.Name)) return "'vehicles' has a vehicle without a 'name'.";
             if (Vehicles.Count(m => m.Name == vehicle.Name) > 1) return $"there are two vehicles called '{vehicle.Name}'.";
             if (Implements.All(i => i.Id != vehicle.Implement)) return $"'{vehicle.Name}' uses an implement that doesn't exist: '{vehicle.Implement}'.";
+            if (!IsPositive(vehicle.FieldSpeedKmPerHour)) return $"'{vehicle.Name}' must have a positive 'fieldSpeedKmPerHour', got {vehicle.FieldSpeedKmPerHour}.";
+            if (!(vehicle.RoadSpeedKmPerHour >= vehicle.FieldSpeedKmPerHour) || !double.IsFinite(vehicle.RoadSpeedKmPerHour))
+                return $"'{vehicle.Name}' must have a 'roadSpeedKmPerHour' no lower than its field speed, got {vehicle.RoadSpeedKmPerHour}.";
         }
-        if (Cycle.Count == 0) return "'cycle' has no steps.";
-        foreach (var step in Cycle)
+        if (StartCovers.Count == 0) return "'startCovers' is empty.";
+        if (StartCovers.Contains(GroundCover.Unfarmed)) return "'startCovers' can't have a field start 'unfarmed'.";
+        foreach (var rule in Growth)
         {
-            switch (step)
-            {
-                case WorkStep work when Implements.All(i => i.Id != work.Implement): return $"'cycle' uses an implement that doesn't exist: '{work.Implement}'.";
-                case WorkStep work when Vehicles.All(m => m.Implement != work.Implement): return $"'cycle' uses '{work.Implement}', but no vehicle has it.";
-                case GrowStep grow when !IsPositive(grow.Hours): return $"'cycle' has a step with 'hours' {grow.Hours}; it must be positive.";
-                case GrowStep { Becomes: GroundCover.Unfarmed }: return "'cycle' can't turn a field 'unfarmed'.";
-            }
+            if (Growth.Count(r => r.From == rule.From) > 1) return $"'growth' has two rules from '{rule.From}'.";
+            if (!IsPositive(rule.Hours)) return $"'growth' has a rule with 'hours' {rule.Hours}; it must be positive.";
+            if (rule.From == GroundCover.Unfarmed || rule.Becomes == GroundCover.Unfarmed) return "'growth' can't use 'unfarmed'.";
         }
         return null;
     }

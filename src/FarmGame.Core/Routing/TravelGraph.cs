@@ -3,7 +3,7 @@ using FarmGame.Core.Maps;
 using FarmGame.Core.Maps.Content;
 using FarmGame.Core.Maps.Geometry;
 
-namespace FarmGame.Core.Driving;
+namespace FarmGame.Core.Routing;
 
 /// <summary>
 /// Everything vehicles can drive on: the roads connected to a farmyard, the fields' ground, and where they meet (02,
@@ -17,6 +17,9 @@ public sealed class TravelGraph
 
     /// <summary>A square of this many tiles each way, all of it inside one field, is a single cell.</summary>
     private const int BlockSizeTiles = 4;
+
+    /// <summary>Every cell lies inside one square of this many pixels, on a grid of such squares.</summary>
+    internal const int LargestCellPx = BlockSizeTiles * TileSizePx;
 
     private const ulong LeftColumn = 0x0101010101010101;
     private const ulong RightColumn = LeftColumn << 7;

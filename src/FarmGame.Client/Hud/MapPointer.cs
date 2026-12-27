@@ -1,5 +1,6 @@
 using FarmGame.Client.Camera;
 using FarmGame.Client.Vehicles;
+using FarmGame.Client.Orders;
 using FarmGame.Client.Overlays;
 using FarmGame.Client.Terrain;
 using FarmGame.Core.Maps;
@@ -9,7 +10,8 @@ using Godot;
 namespace FarmGame.Client.Hud;
 
 /// <summary>
-/// The left mouse button on the map. A click opens the window of the vehicle or field under it. Holding the button
+/// The left mouse button on the map. A click opens the window of the vehicle or field under it, or
+/// adds the field to a vehicle's queue while fields are being picked. Holding the button
 /// while an overlay is on opens a round window onto the real ground.
 /// </summary>
 public sealed partial class MapPointer : Control
@@ -26,11 +28,14 @@ public sealed partial class MapPointer : Control
     private readonly VehicleView _vehicles;
     private readonly VehicleLabels _labels;
     private readonly InfoWindows _windows;
+    private readonly PlayerOrders _orders;
+    private readonly FieldPicking _picking;
     private double? _heldSeconds;
     private Vector3 _drawnLens;
 
     public MapPointer(
-        FarmSimulation simulation, FieldLayer fields, OverlayChoice overlay, MapSurface surface, MapCamera camera, VehicleView vehicles, VehicleLabels labels, InfoWindows windows)
+        FarmSimulation simulation, FieldLayer fields, OverlayChoice overlay, MapSurface surface, MapCamera camera, VehicleView vehicles, VehicleLabels labels, InfoWindows windows, PlayerOrders orders,
+        FieldPicking picking)
     {
         _simulation = simulation;
         _fields = fields;
@@ -40,6 +45,8 @@ public sealed partial class MapPointer : Control
         _vehicles = vehicles;
         _labels = labels;
         _windows = windows;
+        _orders = orders;
+        _picking = picking;
         MouseFilter = MouseFilterEnum.Ignore;
     }
 
@@ -89,13 +96,23 @@ public sealed partial class MapPointer : Control
 
     private void Click(Vector2 at)
     {
+        if (_picking.Vehicle is { } picksFor)
+        {
+            if (FieldUnder(at) is { } picked) _orders.Give(new AddFieldWork(picksFor.Id, picked.Field.Id));
+            return;
+        }
         if ((_labels.At(at) ?? _vehicles.At(_camera, at)) is { } vehicle)
         {
             _windows.Open(vehicle);
             return;
         }
-        if (_camera.MapPointAt(at) is not { } ground) return;
+        if (FieldUnder(at) is { } field) _windows.Open(field);
+    }
+
+    private FieldPixels? FieldUnder(Vector2 at)
+    {
+        if (_camera.MapPointAt(at) is not { } ground) return null;
         int x = (int)MathF.Floor(ground.X / _surface.MetresPerPixel), y = (int)MathF.Floor(ground.Z / _surface.MetresPerPixel);
-        if (_simulation.World.Contains(x, y) && _fields.FieldAt(x, y) is { } field) _windows.Open(field);
+        return _simulation.World.Contains(x, y) ? _fields.FieldAt(x, y) : null;
     }
 }

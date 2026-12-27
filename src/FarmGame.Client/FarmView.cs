@@ -4,6 +4,7 @@ using FarmGame.Client.Dev;
 using FarmGame.Client.Hud;
 using FarmGame.Client.Vehicles;
 using FarmGame.Client.Marks;
+using FarmGame.Client.Orders;
 using FarmGame.Client.Overlays;
 using FarmGame.Client.Scenery;
 using FarmGame.Client.Style;
@@ -15,7 +16,7 @@ using Godot;
 
 namespace FarmGame.Client;
 
-/// <summary>A loaded farm: runs its clock and shows its state. Nothing here changes the simulation except by advancing time.</summary>
+/// <summary>A loaded farm: runs its clock and shows its state. Only the clock advances the simulation, and only the player's orders change it.</summary>
 public sealed partial class FarmView : Node3D
 {
     private const float StartViewHeightMetres = 420;
@@ -50,13 +51,14 @@ public sealed partial class FarmView : Node3D
         _vehicles = new VehicleView(simulation, surface);
         _marks = new MapMarks(surface, map.Fields);
         _camera = new MapCamera(surface);
-        _hud = new HudView(simulation, _clock, _overlay, heightScale, _tiles, _camera, _vehicles, surface, map.Fields, options.Lens);
+        var orders = new PlayerOrders(simulation);
+        _hud = new HudView(simulation, orders, _clock, _overlay, heightScale, _tiles, _camera, _vehicles, surface, map.Fields, options.Lens);
         _sun = Sun();
         _vehicleCount = simulation.Vehicles.Count;
         _vehicle = options.Vehicle;
 
         foreach (var node in (ReadOnlySpan<Node>)
-                 [Sky(), _sun, new TerrainView(surface, simulation.Ground, _tiles, heightScale), new Backdrop(surface, heightScale), new SceneryView(surface, map), _crops, _vehicles, _marks, _camera, _hud])
+                 [Sky(), _sun, new TerrainView(surface, simulation.Ground, _tiles, heightScale), new Backdrop(surface, heightScale), new SceneryView(surface, map), _crops, _vehicles, _marks, _camera, orders, _hud])
             AddChild(node);
 
         Vector3? lookAt = options.At is { } at ? surface.At(at.X, at.Y) : _vehicle < _vehicleCount ? _vehicles.PositionOf(_vehicle) : null;
@@ -76,7 +78,7 @@ public sealed partial class FarmView : Node3D
         var lens = _hud.Pointer.Lens;
         _crops.Show(_camera.Distance, _overlay.Shown == Overlay.None || lens.Z > 0);
         _vehicles.Show(_camera.ViewHeightMetres);
-        _marks.Show(_hud.Windows.Front?.ShownField, _hud.Windows.Front?.ShownJob, _simulation.NowMs, _camera.ViewHeightMetres, _overlay.Shown != Overlay.None);
+        _marks.Show(_hud.Windows.Front?.ShownFields ?? [], _hud.Windows.Front?.ShownVehicle, _simulation.NowMs, _camera.ViewHeightMetres, _overlay.Shown != Overlay.None);
         _hud.ShowLabels();
         RenderingServer.GlobalShaderParameterSet(OverlayParameter, (int)_overlay.Shown);
         RenderingServer.GlobalShaderParameterSet(LensParameter, lens);

@@ -1,4 +1,4 @@
-namespace FarmGame.Core.Driving;
+namespace FarmGame.Core.Routing;
 
 /// <summary>
 /// How much vehicles in transit avoid driving on fields (07, Driving). A route's cost is its driving time, and time on

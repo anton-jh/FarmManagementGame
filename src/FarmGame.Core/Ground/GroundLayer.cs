@@ -25,6 +25,12 @@ public sealed class GroundLayer
         _tileRevisions = new int[TileColumns * TileRows];
     }
 
+    private GroundLayer(GroundLayer other)
+        : this(other.WidthPx, other.HeightPx) => other._cells.CopyTo(_cells, 0);
+
+    /// <summary>A copy that can change by itself.</summary>
+    internal GroundLayer Copy() => new(this);
+
     public int WidthPx { get; }
 
     public int HeightPx { get; }

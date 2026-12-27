@@ -1,5 +1,6 @@
 using FarmGame.Client.Camera;
 using FarmGame.Client.Vehicles;
+using FarmGame.Client.Orders;
 using FarmGame.Client.Overlays;
 using FarmGame.Client.Terrain;
 using FarmGame.Client.Time;
@@ -16,9 +17,10 @@ public sealed partial class HudView : CanvasLayer
     private readonly OverlayChoice _overlay;
     private readonly MapCamera _camera;
     private readonly BottomPanel _bottom;
+    private readonly FieldPicking _picking = new();
 
     public HudView(
-        FarmSimulation simulation, GameClock clock, OverlayChoice overlay, HeightScale heightScale, GroundTiles tiles, MapCamera camera, VehicleView vehicles, MapSurface surface, FieldLayer fields, Vector2? pinnedLens)
+        FarmSimulation simulation, PlayerOrders orders, GameClock clock, OverlayChoice overlay, HeightScale heightScale, GroundTiles tiles, MapCamera camera, VehicleView vehicles, MapSurface surface, FieldLayer fields, Vector2? pinnedLens)
     {
         _clock = clock;
         _overlay = overlay;
@@ -28,9 +30,9 @@ public sealed partial class HudView : CanvasLayer
         root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(root);
 
-        Windows = new InfoWindows(simulation, surface.Heights);
+        Windows = new InfoWindows(simulation, orders, _picking, surface.Heights);
         Labels = new VehicleLabels(simulation, vehicles, Windows);
-        Pointer = new MapPointer(simulation, fields, overlay, surface, camera, vehicles, Labels, Windows) { PinnedLens = pinnedLens };
+        Pointer = new MapPointer(simulation, fields, overlay, surface, camera, vehicles, Labels, Windows, orders, _picking) { PinnedLens = pinnedLens };
         foreach (var layer in (ReadOnlySpan<Control>)[Pointer, Labels, Windows])
         {
             layer.SetAnchorsPreset(Control.LayoutPreset.FullRect);
@@ -44,9 +46,15 @@ public sealed partial class HudView : CanvasLayer
         legend.AddThemeConstantOverride("margin_right", HudTheme.Gap);
         legend.AddChild(new OverlayWindow(overlay, heightScale));
         stack.AddChild(legend);
-        _bottom = new BottomPanel(simulation, clock, overlay, new Timeline(simulation, Windows));
+        _bottom = new BottomPanel(simulation, clock, overlay, new Timeline(simulation, orders, Windows));
         stack.AddChild(_bottom);
         root.AddChild(stack);
+
+        var top = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        top.SetAnchorsPreset(Control.LayoutPreset.TopWide);
+        top.OffsetTop = HudTheme.Gap;
+        top.AddChild(new Notice(orders, _picking));
+        root.AddChild(top);
 
         root.AddChild(new DebugReadout(clock, tiles, camera) { Position = Vector2.One * HudTheme.Gap });
     }
@@ -66,7 +74,7 @@ public sealed partial class HudView : CanvasLayer
         if (key.PhysicalKeycode == Key.Space) _clock.TogglePause();
         else if (key.PhysicalKeycode is >= Key.Key1 and <= Key.Key6) _clock.Speed = GameClock.Speeds[(int)(key.PhysicalKeycode - Key.Key0)];
         else if (key.PhysicalKeycode == Key.Tab) _overlay.Shown = (Overlay)(((int)_overlay.Shown + 1) % Enum.GetValues<Overlay>().Length);
-        else if (key.PhysicalKeycode != Key.Escape || !Windows.CloseFront()) return;
+        else if (key.PhysicalKeycode != Key.Escape || !(_picking.Stop() || Windows.CloseFront())) return;
         GetViewport().SetInputAsHandled();
     }
 }

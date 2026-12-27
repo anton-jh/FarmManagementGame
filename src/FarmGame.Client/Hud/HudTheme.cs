@@ -23,6 +23,8 @@ public static class HudTheme
     public static readonly Color JobDone = new("fbd17a");
     public static readonly Color JobLeft = new("ad8646");
     public static readonly Color JobPlanned = new("445250");
+    public static readonly Color Drive = new("7d8a88");
+    public static readonly Color Alert = new("f0876a");
 
     private static readonly Color Raised = new("272c2e");
     private static readonly Color Hover = new("3a4244");
@@ -58,6 +60,8 @@ public static class HudTheme
             theme.SetStylebox(state, "Button", button);
             theme.SetColor(state == "normal" ? "font_color" : $"font_{state}_color", "Button", text);
         }
+        theme.SetStylebox("disabled", "Button", theme.GetStylebox("normal", "Button"));
+        theme.SetColor("font_disabled_color", "Button", StrongLine);
         theme.SetStylebox("focus", "Button", new StyleBoxEmpty());
 
         theme.SetStylebox("panel", "TooltipPanel", Box(Surface, 8, border: true));

@@ -19,21 +19,21 @@ The reference point is Farming Simulator, as a baseline to beat on agronomic and
 | 04a-soil-implement-effects-spec | The full soil spec: state vector, primitives, 19 implements, traffic, natural events, C# schema, validation scenarios, phases |
 | 05-roadmap | Current status, the four implementation phases, eventual simulation scope |
 | 06-open-questions | Unresolved design-level questions |
-| 07-vehicles-and-jobs | Vehicles, implements, how the player plans jobs, vehicles working together, the timeline as a forecast |
+| 07-vehicles-and-jobs | Vehicles, implements, how the player plans jobs, driving, vehicles working together, the timeline as a forecast |
 
 ## Status at a glance
 
 - **Engine:** decided — Godot, in 3D (01).
 - **Architecture:** the direction is agreed but not finalized.
 - **Multiplayer:** required (01). The networking model is open (06).
-- **Simulation clock:** decided — an event queue (03). It runs the prototype's field work. Moving vehicles are never checked against each other (03).
+- **Simulation clock:** decided — an event queue (03). Moving vehicles are never checked against each other (03).
 - **Map source:** decided — players make maps from their own imagery in the map editor (02).
 - **Map content and access:** decided — fields, roads, entrances, boundaries and farmyards; vehicles reach fields from a farmyard (02).
 - **Fields during play:** decided — one crop per field, and the player can split and join fields (02).
 - **Spatial resolution:** decided — all spatial state is per pixel (02). Pixel size and storage layout are open (06).
 - **Vehicles and jobs:** decided — the player dispatches every job, there are no drivers, and vehicles work through queues and can share, follow and support each other's work (07).
 - **Soil model:** the spec is complete and stored in the project (04a). Open review issues are listed in 04.
-- **Implementation:** four phases are planned. None has started. Field work runs as a prototype without a soil model (05).
+- **Implementation:** four phases are planned. None has started. Field work that the player plans runs as a prototype without a soil model (05).
 - **Not specified yet:** the crop model (see 06).
 
 ## Conventions

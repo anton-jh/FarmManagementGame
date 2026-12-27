@@ -8,12 +8,12 @@ using Godot;
 namespace FarmGame.Client.Marks;
 
 /// <summary>
-/// Marks what the front window is about: the field's outline, and the path ahead of the vehicle working it. While an
+/// Marks what the front window is about: the fields' outlines, and the path ahead of the vehicle. While an
 /// overlay is on, it also shows the edges of every field.
 /// </summary>
 public sealed partial class MapMarks : Node3D
 {
-    /// <summary>The path shows the rest of this swath, the turn and the next swath.</summary>
+    /// <summary>The path of a working vehicle shows the rest of this swath, the turn and the next swath.</summary>
     private const int MoreSwaths = 1;
 
     /// <summary>A dash and its gap, as a share of the view's height.</summary>
@@ -24,8 +24,8 @@ public sealed partial class MapMarks : Node3D
     private readonly ScreenLine _path;
     private readonly List<VehiclePose> _poses = [];
     private readonly List<Vector2> _points = [];
-    private FieldPixels? _field;
-    private Job? _job;
+    private readonly List<FieldPixels> _fields = [];
+    private Activity? _activity;
     private long _pathMs = -1;
 
     public MapMarks(MapSurface surface, FieldLayer fields)
@@ -39,30 +39,49 @@ public sealed partial class MapMarks : Node3D
         AddChild(_path);
     }
 
-    public void Show(FieldPixels? field, Job? job, long nowMs, float viewHeightMetres, bool overlayShows)
+    public void Show(IReadOnlyList<FieldPixels> fields, Vehicle? vehicle, long nowMs, float viewHeightMetres, bool overlayShows)
     {
         _allFields.Visible = overlayShows;
-        if (field != _field) ShowOutline(field);
-        if (job != _job || (job is not null && nowMs != _pathMs)) ShowPath(job, nowMs);
-        if (job is not null) _path.Dash = viewHeightMetres * DashShareOfView;
+        if (!IsShown(fields)) ShowOutlines(fields);
+        var activity = vehicle?.Activity is Driving or Working ? vehicle.Activity : null;
+        if (!ReferenceEquals(activity, _activity) || (activity is not null && nowMs != _pathMs)) ShowPath(activity, nowMs);
+        if (activity is not null) _path.Dash = viewHeightMetres * DashShareOfView;
     }
 
-    private void ShowOutline(FieldPixels? field)
+    private bool IsShown(IReadOnlyList<FieldPixels> fields)
     {
-        _field = field;
+        if (fields.Count != _fields.Count) return false;
+        for (var i = 0; i < fields.Count; i++)
+            if (fields[i] != _fields[i]) return false;
+        return true;
+    }
+
+    private void ShowOutlines(IReadOnlyList<FieldPixels> fields)
+    {
+        _fields.Clear();
+        _fields.AddRange(fields);
         _outline.Clear();
-        if (field is not null) FieldOutline.AddTo(_outline, field.Field);
+        foreach (var field in fields) FieldOutline.AddTo(_outline, field.Field);
     }
 
-    private void ShowPath(Job? job, long nowMs)
+    private void ShowPath(Activity? activity, long nowMs)
     {
-        _job = job;
+        _activity = activity;
         _pathMs = nowMs;
         _path.Clear();
-        if (job is null) return;
         _poses.Clear();
         _points.Clear();
-        job.Plan.AddPathAhead(nowMs - job.StartMs, MoreSwaths, _poses);
+        switch (activity)
+        {
+            case Driving driving:
+                driving.Route.AddPathAhead(nowMs - driving.StartMs, _poses);
+                break;
+            case Working working:
+                working.Job.Plan.AddPathAhead(nowMs - working.StartMs, MoreSwaths, _poses);
+                break;
+            default:
+                return;
+        }
         foreach (var pose in _poses) _points.Add(new Vector2((float)pose.XPx, (float)pose.YPx));
         _path.Add(_points, closed: false);
     }

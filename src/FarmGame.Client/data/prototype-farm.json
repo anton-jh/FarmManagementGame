@@ -1,27 +1,26 @@
 {
   // The date the simulation starts on. Nothing depends on the season yet.
   "startDate": "2026-08-20",
-  "planAheadDays": 60,
-  // How many fields near the farmyard are worked, and how big a field has to be.
-  "workedFields": 24,
-  "minFieldHectares": 2,
+  "forecastDays": 120,
+  // How much more driving on a field counts than driving on a road, when a route is chosen. The weights multiply.
+  "driving": { "fieldWeight": 3, "awayFromHeadlandWeight": 4, "standingCropWeight": 4, "headlandMetres": 12 },
   "implements": [
-    { "id": "combine", "name": "Combine", "kind": "combine", "workingWidthMetres": 9, "speedKmPerHour": 6, "turnSeconds": 25, "leaves": "stubble" },
-    { "id": "cultivator", "name": "Cultivator", "kind": "cultivator", "workingWidthMetres": 6, "speedKmPerHour": 10, "turnSeconds": 18, "leaves": "cultivated" },
-    { "id": "drill", "name": "Seed drill", "kind": "drill", "workingWidthMetres": 6, "speedKmPerHour": 10, "turnSeconds": 18, "leaves": "drilled" }
+    { "id": "combine", "name": "Combine", "kind": "combine", "workingWidthMetres": 9, "speedKmPerHour": 6, "turnSeconds": 25, "worksOn": ["ripeCrop"], "leaves": "stubble" },
+    { "id": "cultivator", "name": "Cultivator", "kind": "cultivator", "workingWidthMetres": 6, "speedKmPerHour": 10, "turnSeconds": 18, "worksOn": ["stubble"], "leaves": "cultivated" },
+    { "id": "drill", "name": "Seed drill", "kind": "drill", "workingWidthMetres": 6, "speedKmPerHour": 10, "turnSeconds": 18, "worksOn": ["cultivated"], "leaves": "drilled" }
   ],
+  // The speeds are for driving without working.
   "vehicles": [
-    { "name": "Combine 1", "implement": "combine" },
-    { "name": "Combine 2", "implement": "combine" },
-    { "name": "Tractor 1", "implement": "cultivator" },
-    { "name": "Tractor 2", "implement": "cultivator" },
-    { "name": "Tractor 3", "implement": "drill" }
+    { "name": "Combine 1", "implement": "combine", "roadSpeedKmPerHour": 25, "fieldSpeedKmPerHour": 12 },
+    { "name": "Combine 2", "implement": "combine", "roadSpeedKmPerHour": 25, "fieldSpeedKmPerHour": 12 },
+    { "name": "Tractor 1", "implement": "cultivator", "roadSpeedKmPerHour": 40, "fieldSpeedKmPerHour": 15 },
+    { "name": "Tractor 2", "implement": "cultivator", "roadSpeedKmPerHour": 40, "fieldSpeedKmPerHour": 15 },
+    { "name": "Tractor 3", "implement": "drill", "roadSpeedKmPerHour": 40, "fieldSpeedKmPerHour": 15 }
   ],
-  "cycle": [
-    { "kind": "work", "implement": "combine" },
-    { "kind": "work", "implement": "cultivator" },
-    { "kind": "work", "implement": "drill" },
-    { "kind": "grow", "hours": 240, "becomes": "youngCrop" },
-    { "kind": "grow", "hours": 960, "becomes": "ripeCrop" }
+  // What the fields start with, in turn by field number.
+  "startCovers": ["stubble", "cultivated", "drilled", "youngCrop", "ripeCrop"],
+  "growth": [
+    { "from": "drilled", "hours": 240, "becomes": "youngCrop" },
+    { "from": "youngCrop", "hours": 960, "becomes": "ripeCrop" }
   ]
 }

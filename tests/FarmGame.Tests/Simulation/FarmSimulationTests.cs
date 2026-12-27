@@ -1,6 +1,7 @@
 using FarmGame.Core.Collections;
 using FarmGame.Core.Ground;
 using FarmGame.Core.Maps;
+using FarmGame.Core.Maps.Content;
 using FarmGame.Core.Simulation;
 using static FarmGame.Tests.TestMaps;
 
@@ -32,63 +33,103 @@ public sealed class FarmSimulationTests
         return map;
     }
 
+    internal static readonly VehicleId Combine = new(1), Combine2 = new(2), Cultivator = new(3), Cultivator2 = new(4), Drill = new(5);
+
+    /// <summary>
+    /// A game where every kind of command is used, some while the vehicle is driving or working. The fields start
+    /// cultivated (1), drilled (2), as a young crop (3) and ripe (4).
+    /// </summary>
+    private static readonly (long AtMs, Command Command)[] Game =
+    [
+        (0, new AddFieldWork(Combine, new FieldId(4))),
+        (0, new AddFieldWork(Combine2, new FieldId(4))),
+        (0, new AddFieldWork(Cultivator, new FieldId(4))),
+        (0, new AddFieldWork(Cultivator, new FieldId(1))),
+        (0, new AddFieldWork(Drill, new FieldId(4))),
+        (20_123, new AddFieldWork(Drill, new FieldId(1))),
+        (45_678, new MoveStep(Drill, new StepId(6), 0)),
+        (1_000_777, new RemoveStep(Combine, new StepId(1))),
+        (HourMs, new AddDriveToFarmyard(Combine)),
+        (2 * HourMs, new AddFieldWork(Combine, new FieldId(4))),
+        (3 * HourMs, new AddDriveToFarmyard(Drill)),
+    ];
+
+    private static FarmSimulation Play(CheckedMap map, long endMs, Func<long> step)
+    {
+        var simulation = new FarmSimulation(map, Config);
+        foreach (var (atMs, command) in Game.Append((endMs, null!)))
+        {
+            while (simulation.NowMs < Math.Min(atMs, endMs)) simulation.AdvanceTo(Math.Min(Math.Min(atMs, endMs), simulation.NowMs + step()));
+            if (atMs < endMs) Assert.Null(simulation.Apply(command));
+        }
+        return simulation;
+    }
+
     [Fact]
     public void The_result_doesnt_depend_on_the_steps_taken()
     {
         var map = Map();
-        const long end = 400 * HourMs;
-
-        var once = new FarmSimulation(map, Config);
-        once.AdvanceTo(end);
+        const long end = 1300 * HourMs;
+        var once = Play(map, end, () => end).StateHash();
 
         // About a frame at 3,600×, at 86,400× and at random speeds.
-        foreach (var step in new Func<Random, long>[] { _ => 60_000, _ => 1_440_000, r => r.NextInt64(1, 5 * HourMs) })
-        {
-            var random = new Random(1);
-            var stepped = new FarmSimulation(map, Config);
-            while (stepped.NowMs < end) stepped.AdvanceTo(Math.Min(end, stepped.NowMs + step(random)));
-            Assert.Equal(once.StateHash(), stepped.StateHash());
-        }
+        var random = new Random(1);
+        foreach (var step in new Func<long>[] { () => 60_000, () => 1_440_000, () => random.NextInt64(1, 5 * HourMs) })
+            Assert.Equal(once, Play(map, end, step).StateHash());
     }
 
     [Theory]
-    [InlineData(1, 0x100ed284d610b031UL)]
-    [InlineData(4, 0xa4110f4ab2a2ab65UL)]
-    [InlineData(1204, 0x6b777a2f962631b5UL)]
-    [InlineData(3000, 0xfb9fa044145ae1a5UL)]
-    public void The_farm_reaches_a_known_state(int hours, ulong ground)
-    {
-        var simulation = new FarmSimulation(Map(), Config);
-        simulation.AdvanceTo(hours * HourMs);
-        Assert.Equal(ground, simulation.Ground.StateHash());
-    }
-
-    [Fact]
-    public void Real_time_frames_give_the_same_result_as_one_step()
+    [InlineData(100_000)]
+    [InlineData(1_100_000)]
+    [InlineData(3 * HourMs + 50_000)]
+    public void Real_time_frames_give_the_same_result_as_one_step(long end)
     {
         var map = Map();
-        const long start = 2 * HourMs, end = start + 120_000;
-        var once = new FarmSimulation(map, Config);
-        once.AdvanceTo(end);
-
-        var frames = new FarmSimulation(map, Config);
-        frames.AdvanceTo(start);
-        while (frames.NowMs < end) frames.AdvanceTo(Math.Min(end, frames.NowMs + 16));
-
-        Assert.Equal(once.StateHash(), frames.StateHash());
+        Assert.Equal(Play(map, end, () => end).StateHash(), Play(map, end, () => 16).StateHash());
     }
 
     [Fact]
-    public void Looking_at_the_vehicles_changes_nothing()
+    public void Applying_the_logged_commands_again_plays_the_same_game()
     {
-        var simulation = new FarmSimulation(Map(), Config);
-        simulation.AdvanceTo(HourMs);
-        var before = simulation.StateHash();
-        foreach (var vehicle in simulation.Vehicles)
+        var map = Map();
+        const long end = 30 * HourMs;
+        var played = Play(map, end, () => 60_000);
+        Assert.Equal(Game.Length, played.Commands.Count);
+
+        var replayed = new FarmSimulation(map, Config);
+        foreach (var (atMs, command) in played.Commands)
         {
-            _ = vehicle.PoseAt(simulation.NowMs);
-            foreach (var job in vehicle.Jobs) _ = job.WorkedShareAt(simulation.NowMs);
+            replayed.AdvanceTo(atMs);
+            Assert.Null(replayed.Apply(command));
         }
+        replayed.AdvanceTo(end);
+        Assert.Equal(played.StateHash(), replayed.StateHash());
+    }
+
+    [Theory]
+    [InlineData(30_000)]
+    [InlineData(1_500_000)]
+    [InlineData(4 * HourMs)]
+    public void A_copy_goes_on_just_like_the_original_and_doesnt_touch_it(long atMs)
+    {
+        var original = Play(Map(), atMs, () => 60_000);
+        var before = original.StateHash();
+        var copy = original.Copy();
+        Assert.Equal(before, copy.StateHash());
+        copy.AdvanceTo(300 * HourMs);
+        Assert.Equal(before, original.StateHash());
+        original.AdvanceTo(300 * HourMs);
+        Assert.Equal(original.StateHash(), copy.StateHash());
+    }
+
+    [Fact]
+    public void Looking_at_the_farm_changes_nothing()
+    {
+        var simulation = Play(Map(), HourMs / 2, () => 60_000);
+        var before = simulation.StateHash();
+        foreach (var vehicle in simulation.Vehicles) _ = vehicle.PoseAt(simulation.NowMs);
+        foreach (var field in simulation.Fields) _ = field.Job?.WorkedShareAt(simulation.NowMs);
+        Forecast.Run(simulation.Copy());
         Assert.Equal(before, simulation.StateHash());
     }
 
@@ -96,10 +137,9 @@ public sealed class FarmSimulationTests
     public void Ground_outside_fields_stays_unfarmed_and_fields_never_become_unfarmed()
     {
         var map = Map();
-        var simulation = new FarmSimulation(map, Config);
-        for (var day = 1; day <= 60; day += 7)
+        foreach (var hours in new[] { 0, 5, 400, 1300 })
         {
-            simulation.AdvanceTo(day * 24 * HourMs);
+            var simulation = Play(map, hours * HourMs, () => 60 * HourMs);
             for (var y = 0; y < 240; y++)
             for (var x = 0; x < 650; x++)
                 Assert.Equal(map.Fields.FieldAt(x, y) is null, simulation.Ground[x, y] == GroundCover.Unfarmed);
@@ -109,17 +149,35 @@ public sealed class FarmSimulationTests
     [Fact]
     public void Counting_covers_finds_every_pixel_of_the_field_once()
     {
-        var simulation = new FarmSimulation(Map(), Config);
-        simulation.AdvanceTo(HourMs);
+        var simulation = Play(Map(), HourMs / 2, () => HourMs);
         var counts = new int[Enum.GetValues<GroundCover>().Length];
-        foreach (var field in simulation.WorkedFields)
+        foreach (var field in simulation.Fields)
         {
             simulation.Ground.CountCovers(field.Pixels.Pixels, counts);
             Assert.Equal(field.Pixels.Pixels.PixelCount, counts.Sum());
             Assert.Equal(0, counts[(int)GroundCover.Unfarmed]);
-            Assert.True(counts.Count(c => c > 0) is 1 or 2);
         }
     }
+
+    [Fact]
+    public void A_drilled_field_grows_into_a_ripe_crop_by_itself()
+    {
+        var simulation = new FarmSimulation(Map(), Config);
+        var field = simulation.Field(new FieldId(2))!;
+        GroundCover Cover() => simulation.Ground[field.Pixels.Pixels.Left, field.Pixels.Pixels.Top];
+        Assert.Equal(GroundCover.Drilled, Cover());
+        simulation.AdvanceTo(240 * HourMs - 1);
+        Assert.Equal(GroundCover.Drilled, Cover());
+        simulation.AdvanceTo(240 * HourMs);
+        Assert.Equal(GroundCover.YoungCrop, Cover());
+        simulation.AdvanceTo(1200 * HourMs);
+        Assert.Equal(GroundCover.RipeCrop, Cover());
+        Assert.Null(field.GrownMs);
+    }
+
+    [Fact]
+    public void The_calendar_starts_at_midnight_on_the_configs_date() =>
+        Assert.Equal(new DateTime(2026, 8, 21, 6, 30, 0), new FarmSimulation(Map(), Config).DateAt(30 * HourMs + 30 * 60_000));
 
     [Fact]
     public void A_fields_height_range_covers_its_own_pixels_only()
@@ -142,7 +200,8 @@ public sealed class FarmSimulationTests
         simulation.AdvanceTo(1);
         Assert.Equal(revisions, Revisions(ground));
 
-        simulation.AdvanceTo(HourMs / 6);
+        simulation.Apply(new AddFieldWork(Combine, new FieldId(4)));
+        simulation.AdvanceTo(HourMs / 2);
         var after = Revisions(ground);
         var changed = Enumerable.Range(0, cells.Length).Where(i => cells[i] != ground.Cells[i])
             .Select(i => i / ground.WidthPx / GroundLayer.TileSizePx * ground.TileColumns + i % ground.WidthPx / GroundLayer.TileSizePx).ToHashSet();
@@ -155,12 +214,14 @@ public sealed class FarmSimulationTests
 
     [Theory]
     [InlineData("\"speedKmPerHour\": 6", "\"speedKmPerHour\": 0", "farm.json: 'combine' must have a positive 'speedKmPerHour', got 0.")]
-    [InlineData("\"work\", \"implement\": \"drill\"", "\"work\", \"implement\": \"plough\"", "farm.json: 'cycle' uses an implement that doesn't exist: 'plough'.")]
+    [InlineData("\"worksOn\": [\"ripeCrop\"]", "\"worksOn\": []", "farm.json: 'combine' has nothing in 'worksOn'.")]
+    [InlineData("\"worksOn\": [\"ripeCrop\"]", "\"worksOn\": [\"stubble\"]", "farm.json: 'combine' can't work the ground it leaves, or it would never be done.")]
     [InlineData("\"Combine 1\", \"implement\": \"combine\"", "\"Combine 1\", \"implement\": \"plough\"", "farm.json: 'Combine 1' uses an implement that doesn't exist: 'plough'.")]
-    [InlineData("\"Tractor 3\", \"implement\": \"drill\"", "\"Tractor 3\", \"implement\": \"cultivator\"", "farm.json: 'cycle' uses 'drill', but no vehicle has it.")]
     [InlineData("\"Combine 2\"", "\"Combine 1\"", "farm.json: there are two vehicles called 'Combine 1'.")]
-    [InlineData("\"planAheadDays\": 60", "\"planAheadDays\": -1", "farm.json: 'planAheadDays' must be from 0 to 3650, got -1.")]
-    [InlineData("\"hours\": 240", "\"hours\": -1", "farm.json: 'cycle' has a step with 'hours' -1; it must be positive.")]
+    [InlineData("\"implement\": \"drill\", \"roadSpeedKmPerHour\": 40", "\"implement\": \"drill\", \"roadSpeedKmPerHour\": 10", "farm.json: 'Tractor 3' must have a 'roadSpeedKmPerHour' no lower than its field speed, got 10.")]
+    [InlineData("\"forecastDays\": 120", "\"forecastDays\": 0", "farm.json: 'forecastDays' must be from 1 to 3650, got 0.")]
+    [InlineData("\"fieldWeight\": 3", "\"fieldWeight\": 0.5", "farm.json: 'driving' must have a 'fieldWeight' of at least 1, got 0.5.")]
+    [InlineData("\"hours\": 240", "\"hours\": -1", "farm.json: 'growth' has a rule with 'hours' -1; it must be positive.")]
     public void A_bad_config_is_refused_naming_the_file_and_value(string good, string bad, string message)
     {
         var json = File.ReadAllText(ConfigPath);
