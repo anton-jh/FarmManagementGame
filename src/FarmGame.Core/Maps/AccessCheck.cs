@@ -70,13 +70,18 @@ internal sealed class AccessCheck(MapDefinition map, FieldLayer fields, RoadNetw
         return builder.Build();
     }
 
+    /// <summary>The pixels of each field a vehicle can drive on: all but those a boundary touches. In the fields' order.</summary>
+    public static PixelSpans[] PassablePixels(MapDefinition map, FieldLayer fields)
+    {
+        var barrier = PixelSpans.Empty;
+        foreach (var boundary in map.Boundaries) barrier = barrier.Union(LineRasteriser.Barrier(boundary.Points, fields.WidthPx, fields.HeightPx));
+        return fields.Fields.Select(f => f.Pixels.Except(barrier)).ToArray();
+    }
+
     /// <summary>Every field's runs less the boundary pixels, sorted by row then start.</summary>
     private void CollectPassableRuns()
     {
-        var barrier = PixelSpans.Empty;
-        foreach (var boundary in map.Boundaries) barrier = barrier.Union(LineRasteriser.Barrier(boundary.Points, widthPx, heightPx));
-
-        var passable = fields.Fields.Select(f => f.Pixels.Except(barrier)).ToArray();
+        var passable = PassablePixels(map, fields);
         for (var f = 0; f < passable.Length; f++) _runsOfField[f] = [];
         if (passable.All(p => p.IsEmpty)) return;
 
@@ -125,7 +130,7 @@ internal sealed class AccessCheck(MapDefinition map, FieldLayer fields, RoadNetw
     private List<int> SeedRuns()
     {
         var seeds = new List<int>();
-        var reachableNodes = NodesConnectedToAFarmyard();
+        var reachableNodes = roads.NodesConnectedTo(map.Farmyards.Select(f => f.Node));
 
         // Implied access: a road running inside a field.
         foreach (var segment in roads.Segments)
@@ -165,23 +170,6 @@ internal sealed class AccessCheck(MapDefinition map, FieldLayer fields, RoadNetw
             }
         }
         return seeds;
-    }
-
-    private HashSet<RoadNodeId> NodesConnectedToAFarmyard()
-    {
-        var reached = new HashSet<RoadNodeId>();
-        var queue = new Queue<RoadNodeId>();
-        foreach (var farmyard in map.Farmyards)
-            if (reached.Add(farmyard.Node)) queue.Enqueue(farmyard.Node);
-        while (queue.TryDequeue(out var node))
-        {
-            foreach (var segment in roads.SegmentsAtNode(node))
-            {
-                var other = segment.From == node ? segment.To : segment.From;
-                if (reached.Add(other)) queue.Enqueue(other);
-            }
-        }
-        return reached;
     }
 
     private int NearestRun(List<int> runs, double x, double y)

@@ -64,4 +64,21 @@ public sealed class ChainPath
         var count = Math.Max(1, (int)Math.Ceiling((toPx - fromPx) / SampleStepPx));
         for (var k = 0; k <= count; k++) yield return PointAt(fromPx + (toPx - fromPx) * k / count);
     }
+
+    /// <summary>
+    /// The points of <see cref="Samples"/> by where they are on the chain: the index of the segment and the distance
+    /// along it, from the node the chain enters it by.
+    /// </summary>
+    public IEnumerable<(int Segment, double DistancePx)> StopsBetween(double fromPx, double toPx)
+    {
+        toPx = Math.Min(toPx, LengthPx);
+        var count = Math.Max(1, (int)Math.Ceiling((toPx - fromPx) / SampleStepPx));
+        var segment = 0;
+        for (var k = 0; k <= count; k++)
+        {
+            var at = fromPx + (toPx - fromPx) * k / count;
+            while (segment < _nodes.Length - 2 && _startPx[segment + 1] < at) segment++;
+            yield return (segment, at - _startPx[segment]);
+        }
+    }
 }

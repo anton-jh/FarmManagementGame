@@ -1,0 +1,386 @@
+using System.Numerics;
+using FarmGame.Core.Maps;
+using FarmGame.Core.Maps.Content;
+using FarmGame.Core.Maps.Geometry;
+
+namespace FarmGame.Core.Driving;
+
+/// <summary>
+/// Everything vehicles can drive on: the roads connected to a farmyard, the fields' ground, and where they meet (02,
+/// Access). The ground is divided into cells of connected pixels: small ones near the fields' edges, where vehicles
+/// mostly drive, and bigger ones inside. Two cells connect exactly when their pixels touch, so the graph reaches a
+/// pixel when a vehicle can. Doesn't change during a game and can be shared between threads.
+/// </summary>
+public sealed class TravelGraph
+{
+    private const int TileSizePx = 8;
+
+    /// <summary>A square of this many tiles each way, all of it inside one field, is a single cell.</summary>
+    private const int BlockSizeTiles = 4;
+
+    private const ulong LeftColumn = 0x0101010101010101;
+    private const ulong RightColumn = LeftColumn << 7;
+
+    /// <summary>A stretch of road between two nodes. Its direction is a unit vector.</summary>
+    internal readonly record struct RoadStretch(int From, int To, double FromX, double FromY, double DirectionX, double DirectionY, double LengthPx);
+
+    /// <summary>A place on a segment where the road goes on (its nodes) or a vehicle can turn into a field.</summary>
+    internal readonly record struct RoadStop(double DistancePx, int Vertex);
+
+    /// <summary>Where a road meets a field: a spot on a segment and the ground cell it leads to, entered at a pixel.</summary>
+    internal readonly record struct Access(int Segment, double DistancePx, int Cell, int X, int Y);
+
+    /// <summary>Connected pixels of one field. The pixel (X, Y) near the middle stands for all of them when routes are compared.</summary>
+    internal readonly record struct Cell(int Field, int X, int Y, bool IsHeadland);
+
+    /// <summary>A cell's neighbour and the distance between the pixels that stand for them.</summary>
+    internal readonly record struct Neighbour(int Cell, double LengthPx);
+
+    /// <summary>The connected pixels of one field inside one tile.</summary>
+    /// <param name="Pixels">Row by row from the lowest bit.</param>
+    private readonly record struct Patch(int Tile, int Field, ulong Pixels, int X, int Y, bool IsHeadland);
+
+    private readonly int _tileColumns;
+    private readonly int _tileRows;
+    private readonly Patch[] _patches; // By tile.
+    private readonly int[] _tileStart; // Tile t's patches are _patches[_tileStart[t] .. _tileStart[t + 1]).
+    private readonly int[] _cellOfPatch;
+    private readonly int[] _neighbourStart; // Cell c's neighbours are _neighbours[_neighbourStart[c] .. _neighbourStart[c + 1]).
+    private readonly Neighbour[] _neighbours;
+    private readonly PixelSpans[] _ground;
+    private readonly Dictionary<FieldId, int> _fieldIndex;
+
+    /// <summary>The map must be playable, so that everything a vehicle needs to reach can be reached.</summary>
+    /// <param name="headlandMetres">How far from a field's edge its headland reaches.</param>
+    public TravelGraph(CheckedMap map, double headlandMetres)
+    {
+        MetresPerPixel = map.ToWorld().MetresPerPixel;
+        var (width, height) = (map.Fields.WidthPx, map.Fields.HeightPx);
+        _tileColumns = (width + TileSizePx - 1) / TileSizePx;
+        _tileRows = (height + TileSizePx - 1) / TileSizePx;
+        _ground = AccessCheck.PassablePixels(map.Definition, map.Fields);
+        _fieldIndex = map.Fields.Fields.Select((f, i) => (f.Field.Id, i)).ToDictionary(p => p.Id, p => p.i);
+
+        _patches = MakePatches(map.Fields, headlandMetres / MetresPerPixel);
+        _tileStart = new int[_tileColumns * _tileRows + 1];
+        foreach (var patch in _patches) _tileStart[patch.Tile + 1]++;
+        for (var t = 1; t < _tileStart.Length; t++) _tileStart[t] += _tileStart[t - 1];
+        (Cells, _cellOfPatch) = MakeCells();
+        (_neighbourStart, _neighbours) = FindNeighbours();
+
+        var roads = map.Definition.Roads();
+        var connected = roads.NodesConnectedTo(map.Definition.Farmyards.Select(f => f.Node));
+        var nodes = connected.OrderBy(n => n.Value).ToArray();
+        NodeCount = nodes.Length;
+        var nodeIndex = nodes.Select((n, i) => (n, i)).ToDictionary(p => p.n, p => p.i);
+        var segments = roads.Segments.Where(s => connected.Contains(s.From)).ToArray();
+        Segments = segments.Select(s => Stretch(roads, nodeIndex, s)).ToArray();
+        SegmentsAtNode = new int[NodeCount][];
+        for (var n = 0; n < NodeCount; n++) SegmentsAtNode[n] = Enumerable.Range(0, Segments.Length).Where(s => Segments[s].From == n || Segments[s].To == n).ToArray();
+        Yard = PlaceOfNode(nodeIndex[map.Definition.Farmyards[0].Node]);
+
+        Accesses = FindAccesses(map.Definition, roads, segments, nodeIndex, width, height);
+        Stops = Segments.Select((s, i) => StopsOn(s, i)).ToArray();
+        Positions =
+        [
+            .. nodes.Select(n => roads.Node(n).Position).Select(p => ((double)p.X, (double)p.Y)),
+            .. Accesses.Select(a => PointOn(a.Segment, a.DistancePx)),
+            .. Cells.Select(c => (c.X + 0.5, c.Y + 0.5)),
+        ];
+        AccessesOfCell = Accesses.Select((a, i) => (a.Cell, i)).ToLookup(p => p.Cell, p => p.i);
+    }
+
+    internal double MetresPerPixel { get; }
+
+    internal RoadStretch[] Segments { get; }
+
+    /// <summary>Everything that matters along each segment, from its From node.</summary>
+    internal RoadStop[][] Stops { get; }
+
+    internal int NodeCount { get; }
+
+    internal int[][] SegmentsAtNode { get; }
+
+    internal Access[] Accesses { get; }
+
+    internal ILookup<int, int> AccessesOfCell { get; }
+
+    internal Cell[] Cells { get; }
+
+    /// <summary>Where the first farmyard sits on the road.</summary>
+    internal RoadPlace Yard { get; }
+
+    // The graph's vertices are numbered: road nodes, then accesses, then cells.
+
+    internal int VertexCount => Positions.Length;
+
+    /// <summary>Where every vertex is, in map pixels.</summary>
+    internal (double X, double Y)[] Positions { get; }
+
+    internal int AccessVertex(int access) => NodeCount + access;
+
+    internal int CellVertex(int cell) => NodeCount + Accesses.Length + cell;
+
+    /// <summary>Whether a vehicle can drive on any of the field. Boundaries may cover a tiny one completely.</summary>
+    public bool HasGround(FieldId field) => !_ground[_fieldIndex[field]].IsEmpty;
+
+    internal int FieldIndex(FieldId field) => _fieldIndex[field];
+
+    /// <summary>The field's ground as a vehicle can drive on it.</summary>
+    internal PixelSpans GroundOf(FieldId field) => _ground[_fieldIndex[field]];
+
+    /// <summary>The nearest place on the field a vehicle can drive on.</summary>
+    internal GroundPlace NearestGround(FieldId field, double x, double y)
+    {
+        var (px, py) = _ground[_fieldIndex[field]].NearestPixel(x, y);
+        return new GroundPlace(px, py);
+    }
+
+    /// <summary>The cell a pixel is in, or -1 if vehicles can't drive there.</summary>
+    internal int CellAt(int x, int y)
+    {
+        if (x < 0 || y < 0 || x >= _tileColumns * TileSizePx || y >= _tileRows * TileSizePx) return -1;
+        var tile = y / TileSizePx * _tileColumns + x / TileSizePx;
+        var bit = 1UL << (y % TileSizePx * TileSizePx + x % TileSizePx);
+        for (var p = _tileStart[tile]; p < _tileStart[tile + 1]; p++)
+            if ((_patches[p].Pixels & bit) != 0) return _cellOfPatch[p];
+        return -1;
+    }
+
+    /// <summary>The cells whose pixels touch the cell's sides, in a fixed order.</summary>
+    internal ReadOnlySpan<Neighbour> Neighbours(int cell) => _neighbours.AsSpan(_neighbourStart[cell], _neighbourStart[cell + 1] - _neighbourStart[cell]);
+
+    internal (double X, double Y) PointOn(int segment, double distancePx)
+    {
+        var road = Segments[segment];
+        return (road.FromX + road.DirectionX * distancePx, road.FromY + road.DirectionY * distancePx);
+    }
+
+    private RoadPlace PlaceOfNode(int node)
+    {
+        var segment = SegmentsAtNode[node][0];
+        return new RoadPlace(segment, Segments[segment].From == node ? 0 : Segments[segment].LengthPx);
+    }
+
+    /// <summary>The pixels and those beside, above and below them, within the tile.</summary>
+    private static ulong Grow(ulong pixels) =>
+        pixels | pixels << 8 | pixels >> 8 | (pixels & ~RightColumn) << 1 | (pixels & ~LeftColumn) >> 1;
+
+    private Patch[] MakePatches(FieldLayer fields, double headlandPx)
+    {
+        var patches = new List<Patch>();
+        for (var f = 0; f < _ground.Length; f++)
+        {
+            var tiles = new Dictionary<int, ulong>();
+            var ground = _ground[f];
+            for (var y = ground.Top; y < ground.Bottom; y++)
+            {
+                var row = ground.Row(y);
+                for (var i = 0; i < row.Length; i += 2)
+                for (var x = row[i]; x < row[i + 1]; x++)
+                {
+                    var tile = y / TileSizePx * _tileColumns + x / TileSizePx;
+                    tiles[tile] = tiles.GetValueOrDefault(tile) | 1UL << (y % TileSizePx * TileSizePx + x % TileSizePx);
+                }
+            }
+            foreach (var (tile, pixels) in tiles)
+            {
+                for (var left = pixels; left != 0;)
+                {
+                    var part = left & (~left + 1);
+                    for (var grown = Grow(part) & left; grown != part; grown = Grow(part) & left) part = grown;
+                    left &= ~part;
+                    patches.Add(MakePatch(tile, f, part, fields.Fields[f].Pixels, headlandPx));
+                }
+            }
+        }
+        return patches.OrderBy(p => p.Tile).ThenBy(p => p.Field).ThenBy(p => BitOperations.TrailingZeroCount(p.Pixels)).ToArray();
+    }
+
+    private Patch MakePatch(int tile, int field, ulong pixels, PixelSpans fieldPixels, double headlandPx)
+    {
+        int count = 0, sumX = 0, sumY = 0;
+        for (var left = pixels; left != 0; left &= left - 1)
+        {
+            var bit = BitOperations.TrailingZeroCount(left);
+            count++;
+            sumX += bit % TileSizePx;
+            sumY += bit / TileSizePx;
+        }
+        // Whole numbers only: distances to the mean are compared multiplied by the count.
+        int best = 0, bestDistance = int.MaxValue;
+        for (var left = pixels; left != 0; left &= left - 1)
+        {
+            var bit = BitOperations.TrailingZeroCount(left);
+            int dx = bit % TileSizePx * count - sumX, dy = bit / TileSizePx * count - sumY;
+            if (dx * dx + dy * dy >= bestDistance) continue;
+            bestDistance = dx * dx + dy * dy;
+            best = bit;
+        }
+        var (tileRow, tileColumn) = Math.DivRem(tile, _tileColumns);
+        int x = tileColumn * TileSizePx + best % TileSizePx, y = tileRow * TileSizePx + best / TileSizePx;
+
+        var straight = (int)Math.Round(headlandPx);
+        var diagonal = (int)Math.Round(headlandPx * Math.Sqrt(0.5));
+        var isHeadland = false;
+        foreach (var (dx, dy) in (ReadOnlySpan<(int, int)>)
+                 [(straight, 0), (-straight, 0), (0, straight), (0, -straight), (diagonal, diagonal), (-diagonal, diagonal), (diagonal, -diagonal), (-diagonal, -diagonal)])
+            isHeadland |= !fieldPixels.Contains(x + dx, y + dy);
+        return new Patch(tile, field, pixels, x, y, isHeadland);
+    }
+
+    /// <summary>One cell for each patch, except that whole blocks inside a field share one.</summary>
+    private (Cell[] Cells, int[] CellOfPatch) MakeCells()
+    {
+        var cells = new List<Cell>();
+        var cellOfPatch = new int[_patches.Length];
+        var cellOfBlock = new Dictionary<int, int>();
+        var blockColumns = _tileColumns / BlockSizeTiles + 1;
+        for (var p = 0; p < _patches.Length; p++)
+        {
+            var patch = _patches[p];
+            var (row, column) = Math.DivRem(patch.Tile, _tileColumns);
+            int blockRow = row / BlockSizeTiles, blockColumn = column / BlockSizeTiles;
+            var block = blockRow * blockColumns + blockColumn;
+            if (cellOfBlock.TryGetValue(block, out var shared))
+            {
+                cellOfPatch[p] = shared;
+                continue;
+            }
+            cellOfPatch[p] = cells.Count;
+            if (IsInsideField(blockColumn * BlockSizeTiles, blockRow * BlockSizeTiles, patch.Field))
+            {
+                cellOfBlock[block] = cells.Count;
+                const int half = BlockSizeTiles * TileSizePx / 2;
+                cells.Add(new Cell(patch.Field, blockColumn * BlockSizeTiles * TileSizePx + half, blockRow * BlockSizeTiles * TileSizePx + half, false));
+            }
+            else cells.Add(new Cell(patch.Field, patch.X, patch.Y, patch.IsHeadland));
+        }
+        return ([.. cells], cellOfPatch);
+    }
+
+    /// <summary>Whether every tile of a block is full of one field's ground, away from its headland.</summary>
+    private bool IsInsideField(int firstColumn, int firstRow, int field)
+    {
+        if (firstColumn + BlockSizeTiles > _tileColumns || firstRow + BlockSizeTiles > _tileRows) return false;
+        for (var row = firstRow; row < firstRow + BlockSizeTiles; row++)
+        for (var column = firstColumn; column < firstColumn + BlockSizeTiles; column++)
+        {
+            var tile = row * _tileColumns + column;
+            if (_tileStart[tile + 1] - _tileStart[tile] != 1) return false;
+            var patch = _patches[_tileStart[tile]];
+            if (patch.Field != field || patch.IsHeadland || patch.Pixels != ulong.MaxValue) return false;
+        }
+        return true;
+    }
+
+    private (int[] Start, Neighbour[] Neighbours) FindNeighbours()
+    {
+        var pairs = new List<(int Cell, int Next)>();
+        for (var p = 0; p < _patches.Length; p++)
+        {
+            var pixels = _patches[p].Pixels;
+            var (row, column) = Math.DivRem(_patches[p].Tile, _tileColumns);
+            AddTouching(p, column, row, Grow(pixels) & ~pixels);
+            AddTouching(p, column - 1, row, (pixels & LeftColumn) << 7);
+            AddTouching(p, column + 1, row, (pixels & RightColumn) >> 7);
+            AddTouching(p, column, row - 1, pixels << 56);
+            AddTouching(p, column, row + 1, pixels >> 56);
+        }
+        var start = new int[Cells.Length + 1];
+        var neighbours = new List<Neighbour>();
+        foreach (var (cell, next) in pairs.Distinct().Order())
+        {
+            double dx = Cells[next].X - Cells[cell].X, dy = Cells[next].Y - Cells[cell].Y;
+            neighbours.Add(new Neighbour(next, Math.Sqrt(dx * dx + dy * dy)));
+            start[cell + 1]++;
+        }
+        for (var c = 1; c < start.Length; c++) start[c] += start[c - 1];
+        return (start, [.. neighbours]);
+
+        void AddTouching(int patch, int tileColumn, int tileRow, ulong touching)
+        {
+            if (touching == 0 || tileColumn < 0 || tileRow < 0 || tileColumn >= _tileColumns || tileRow >= _tileRows) return;
+            var tile = tileRow * _tileColumns + tileColumn;
+            for (var q = _tileStart[tile]; q < _tileStart[tile + 1]; q++)
+                if ((_patches[q].Pixels & touching) != 0 && _cellOfPatch[q] != _cellOfPatch[patch]) pairs.Add((_cellOfPatch[patch], _cellOfPatch[q]));
+        }
+    }
+
+    private static RoadStretch Stretch(RoadNetwork roads, Dictionary<RoadNodeId, int> nodeIndex, RoadSegment segment)
+    {
+        PixelPoint from = roads.Node(segment.From).Position, to = roads.Node(segment.To).Position;
+        double dx = to.X - from.X, dy = to.Y - from.Y;
+        var length = Math.Sqrt(dx * dx + dy * dy);
+        return new RoadStretch(nodeIndex[segment.From], nodeIndex[segment.To], from.X, from.Y, length > 0 ? dx / length : 0, length > 0 ? dy / length : 0, length);
+    }
+
+    private Access[] FindAccesses(MapDefinition map, RoadNetwork roads, RoadSegment[] segments, Dictionary<RoadNodeId, int> nodeIndex, int width, int height)
+    {
+        var accesses = new List<Access>();
+
+        // Implied access: a road running inside a field, once for each cell it passes.
+        for (var s = 0; s < segments.Length; s++)
+        {
+            var road = LineRasteriser.Barrier([roads.Node(segments[s].From).Position, roads.Node(segments[s].To).Position], width, height);
+            var ofCell = new Dictionary<int, Access>();
+            for (var y = road.Top; y < road.Bottom; y++)
+            {
+                var row = road.Row(y);
+                for (var i = 0; i < row.Length; i += 2)
+                for (var x = row[i]; x < row[i + 1]; x++)
+                {
+                    if (CellAt(x, y) is var cell && cell < 0) continue;
+                    var stretch = Segments[s];
+                    var along = (x + 0.5 - stretch.FromX) * stretch.DirectionX + (y + 0.5 - stretch.FromY) * stretch.DirectionY;
+                    var access = new Access(s, Math.Clamp(along, 0, stretch.LengthPx), cell, x, y);
+                    if (!ofCell.TryGetValue(cell, out var known) || access.DistancePx < known.DistancePx) ofCell[cell] = access;
+                }
+            }
+            accesses.AddRange(ofCell.Values);
+        }
+
+        // Explicit entrances lead to the field's nearest pixel, once for each cell a section reaches.
+        var segmentIndex = segments.Select((s, i) => (s.Id, i)).ToDictionary(p => p.Id, p => p.i);
+        foreach (var entrance in map.Entrances)
+        {
+            if (!HasGround(entrance.Field)) continue;
+            switch (entrance)
+            {
+                case PointEntrance point when nodeIndex.TryGetValue(point.Node, out var node):
+                    var at = PlaceOfNode(node);
+                    accesses.Add(AccessFrom(at.Segment, at.DistancePx, entrance.Field));
+                    break;
+                case SectionEntrance section when segmentIndex.ContainsKey(section.Segments[0]):
+                    var reached = new HashSet<int>();
+                    var path = ChainPath.Resolve(roads, section)!;
+                    foreach (var (chainIndex, distancePx) in path.StopsBetween(section.StartMetres / MetresPerPixel, section.EndMetres / MetresPerPixel))
+                    {
+                        var segment = segmentIndex[section.Segments[chainIndex]];
+                        var isForward = segments[segment].From == path.Nodes[chainIndex].Id;
+                        var access = AccessFrom(segment, isForward ? distancePx : Segments[segment].LengthPx - distancePx, entrance.Field);
+                        if (reached.Add(access.Cell)) accesses.Add(access);
+                    }
+                    break;
+            }
+        }
+        return accesses.OrderBy(a => a.Segment).ThenBy(a => a.DistancePx).ThenBy(a => a.Cell).ToArray();
+    }
+
+    private Access AccessFrom(int segment, double distancePx, FieldId field)
+    {
+        distancePx = Math.Clamp(distancePx, 0, Segments[segment].LengthPx);
+        var (x, y) = PointOn(segment, distancePx);
+        var ground = NearestGround(field, x, y);
+        return new Access(segment, distancePx, CellAt(ground.X, ground.Y), ground.X, ground.Y);
+    }
+
+    private RoadStop[] StopsOn(RoadStretch segment, int index)
+    {
+        var stops = new List<RoadStop> { new(0, segment.From) };
+        for (var a = 0; a < Accesses.Length; a++)
+            if (Accesses[a].Segment == index) stops.Add(new RoadStop(Accesses[a].DistancePx, AccessVertex(a)));
+        stops.Add(new RoadStop(segment.LengthPx, segment.To));
+        return [.. stops];
+    }
+}

@@ -32,6 +32,24 @@ public sealed class RoadNetwork
 
     public IEnumerable<RoadSegment> Segments => _segments.Values.OrderBy(s => s.Id.Value);
 
+    /// <summary>Every node with a way along the roads to one of <paramref name="starts"/>, those included.</summary>
+    public HashSet<RoadNodeId> NodesConnectedTo(IEnumerable<RoadNodeId> starts)
+    {
+        var reached = new HashSet<RoadNodeId>();
+        var queue = new Queue<RoadNodeId>();
+        foreach (var start in starts)
+            if (reached.Add(start)) queue.Enqueue(start);
+        while (queue.TryDequeue(out var node))
+        {
+            foreach (var segment in SegmentsAtNode(node))
+            {
+                var other = segment.From == node ? segment.To : segment.From;
+                if (reached.Add(other)) queue.Enqueue(other);
+            }
+        }
+        return reached;
+    }
+
     /// <summary>
     /// The nodes along a chain of segments, from the chain's start (see <see cref="SectionEntrance"/>), or null if
     /// the segments don't exist or don't form one unbranched path that visits no node twice.

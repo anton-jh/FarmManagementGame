@@ -92,6 +92,29 @@ public sealed class PixelSpans : IEquatable<PixelSpans>
         return Math.Max(0, Math.Sqrt(best) - 0.5);
     }
 
+    /// <summary>The pixel whose centre is nearest to a point; the first in map order when several are.</summary>
+    public (int X, int Y) NearestPixel(double x, double y)
+    {
+        if (IsEmpty) throw new InvalidOperationException("There are no pixels.");
+        var best = double.PositiveInfinity;
+        (int, int) nearest = default;
+        for (var row = Top; row < Bottom; row++)
+        {
+            var dy = row + 0.5 - y;
+            if (dy * dy >= best) continue;
+            var runs = Row(row);
+            for (var i = 0; i < runs.Length; i += 2)
+            {
+                var column = Math.Clamp((int)Math.Floor(x), runs[i], runs[i + 1] - 1);
+                var dx = column + 0.5 - x;
+                if (dx * dx + dy * dy >= best) continue;
+                best = dx * dx + dy * dy;
+                nearest = (column, row);
+            }
+        }
+        return nearest;
+    }
+
     /// <summary>Same pixels. Sets are stored in one canonical form (no empty rows at either end, runs merged), so the arrays compare directly.</summary>
     public bool Equals(PixelSpans? other) =>
         other is not null && (ReferenceEquals(this, other) ||

@@ -14,3 +14,9 @@ public enum GroundCover : byte
     [JsonStringEnumMemberName("youngCrop")] YoungCrop,
     [JsonStringEnumMemberName("ripeCrop")] RipeCrop,
 }
+
+public static class GroundCovers
+{
+    /// <summary>A crop tall enough to be ruined by driving through it.</summary>
+    public static bool IsStandingCrop(this GroundCover cover) => cover is GroundCover.YoungCrop or GroundCover.RipeCrop;
+}

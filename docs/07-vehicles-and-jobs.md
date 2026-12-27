@@ -93,10 +93,14 @@ Anything standing still on a field blocks work. Anything driving through doesn't
 - It ends when the job it serves is finished and the last grain has been collected.
 - In the field, its vehicles stay on ground the served job has finished, so they don't drive through standing crop. They cross unfinished ground only when there is no other way.
 
-### Driving through crops
+### Driving (decided, 2026-12-27)
 
-- Driving through a standing crop destroys it where the wheels go.
-- Vehicles avoid it when they aren't working, for example when leaving or collecting a trailer. They cross it only when there is no other way.
+- **Vehicles prefer roads.** A route's cost is its driving time, and time on a field counts several times over. Vehicles are also slower on fields than on roads.
+- **Crossing a field isn't forbidden.** It happens when the way by road is much longer, for example to a field right behind another one.
+- **When crossing, vehicles keep to the headland.** Driving further inside costs more again.
+- **Standing crops are avoided.** Driving through one costs more still, so it happens only when there is hardly any other way. The wheels destroy the crop they run over.
+- Vehicles never cross a boundary or an island. They go between roads and fields only where there is access (02, Access).
+- Speed is constant on each surface. The weights, the headland's width and the speeds are placeholders to tune.
 
 ### Waiting
 

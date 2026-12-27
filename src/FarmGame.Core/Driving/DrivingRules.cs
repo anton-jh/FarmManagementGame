@@ -1,0 +1,13 @@
+namespace FarmGame.Core.Driving;
+
+/// <summary>
+/// How much vehicles in transit avoid driving on fields (07, Driving). A route's cost is its driving time, and time on
+/// a field counts this many times over. The weights apply on top of each other.
+/// </summary>
+/// <param name="FieldWeight">For any driving on a field.</param>
+/// <param name="AwayFromHeadlandWeight">Also for driving further than <paramref name="HeadlandMetres"/> from the field's edge.</param>
+/// <param name="StandingCropWeight">Also for driving through a standing crop.</param>
+public sealed record DrivingRules(double FieldWeight, double AwayFromHeadlandWeight, double StandingCropWeight, double HeadlandMetres);
+
+/// <summary>How fast a vehicle drives when it isn't working.</summary>
+public sealed record DrivingSpeeds(double RoadKmPerHour, double FieldKmPerHour);
