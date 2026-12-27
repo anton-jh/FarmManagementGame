@@ -160,7 +160,7 @@ The editor is part of the game app. The main menu opens it on an existing map, o
 - Clean, stylised and somewhat abstract: a representation of the real world, not a copy of it.
 - The map lies in plain grey surroundings with faint contour lines, which carry on from the heights at its edge and even out further away. They are decoration, not land.
 - Ground colours blend between pixels, so the pixel grid doesn't show.
-- Machines are simple 3D icons. They grow as the camera moves away, up to 10 times their size to start with.
+- Vehicles are simple 3D icons. They grow as the camera moves away, up to 10 times their size to start with.
 - The land has hills.
 - The ground's fine detail (soil texture, rows, patches, grassy field edges, headlands) is drawn from noise and the field's shape. It doesn't show simulation state; only the ground cover does.
 
@@ -169,7 +169,7 @@ The editor is part of the game app. The main menu opens it on an existing map, o
 An overlay is information the player turns on: ground cover or height. More follow as the simulation gets data to show; an overlay never shows made-up values.
 
 - An overlay is painted into the ground as a texture. It doesn't float above it and doesn't show separate pixels.
-- It stays distinct from the real ground: flat colours, with everything it doesn't cover in grey. Machines keep their colours.
+- It stays distinct from the real ground: flat colours, with everything it doesn't cover in grey. Vehicles keep their colours.
 - The edges of all fields are drawn as thin dark lines while an overlay is on.
 - The height overlay has a colour for each step between contour lines, with every fifth line stronger.
 - Holding the left mouse button opens a round window onto the real ground.
@@ -177,9 +177,9 @@ An overlay is information the player turns on: ground cover or height. More foll
 ## Interface (decided, 2026-12-26)
 
 - One panel along the bottom: date, game speed and overlays, with the timeline below them. The timeline can be folded away.
-- **Timeline:** a row per machine with its job under way and the planned ones. Now stays in place and time slides past it.
-- **Windows:** clicking a field or a machine opens a window about it. Several can be open. The front one decides which field outline and path ahead are marked on the map.
-- Machines have a label with their progress and when they are done.
+- **Timeline:** a row per vehicle with its job under way and the planned ones. Now stays in place and time slides past it.
+- **Windows:** clicking a field or a vehicle opens a window about it. Several can be open. The front one decides which field outline and path ahead are marked on the map.
+- Vehicles have a label with their progress and when they are done.
 - Frame and simulation timing is always shown during development.
 - Things without a simulation behind them (soil, weather) are left out rather than shown empty.
 

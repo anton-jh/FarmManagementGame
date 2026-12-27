@@ -56,7 +56,7 @@ public sealed class FieldPassPlanTests
 
     [Theory]
     [MemberData(nameof(Shapes))]
-    public void A_piece_is_worked_where_the_machine_is(string shape)
+    public void A_piece_is_worked_where_the_vehicle_is(string shape)
     {
         var (_, plan) = Plan(shape);
         for (var piece = 0; piece < plan.PieceCount; piece++)
@@ -75,7 +75,7 @@ public sealed class FieldPassPlanTests
 
     [Theory]
     [MemberData(nameof(Shapes))]
-    public void The_machine_never_jumps(string shape)
+    public void The_vehicle_never_jumps(string shape)
     {
         var (_, plan) = Plan(shape);
         var previous = plan.PoseAt(0);
@@ -100,7 +100,7 @@ public sealed class FieldPassPlanTests
             Assert.Equal(piece + 1, plan.PiecesDoneAt(plan.PieceEndMs(piece)));
             Assert.Equal(piece, plan.PiecesDoneAt(plan.PieceEndMs(piece) - 1));
 
-            // The machine works from here to the end of the swath, and then turns or stops.
+            // The vehicle works from here to the end of the swath, and then turns or stops.
             var swathEndMs = plan.SwathEndMs(piece);
             Assert.True(swathEndMs >= plan.PieceEndMs(piece));
             Assert.True(plan.PoseAt(swathEndMs - 1).IsWorking);
@@ -111,16 +111,16 @@ public sealed class FieldPassPlanTests
 
     [Theory]
     [MemberData(nameof(Shapes))]
-    public void The_path_ahead_starts_at_the_machine_and_ends_where_it_will_be(string shape)
+    public void The_path_ahead_starts_at_the_vehicle_and_ends_where_it_will_be(string shape)
     {
         var (_, plan) = Plan(shape);
         for (long ms = 0; ms <= plan.DurationMs; ms += Math.Max(1, plan.DurationMs / 40))
         {
-            var path = new List<MachinePose>();
+            var path = new List<VehiclePose>();
             plan.AddPathAhead(ms, 1, path);
             Assert.Equal(plan.PoseAt(ms), path[0]);
 
-            var all = new List<MachinePose>();
+            var all = new List<VehiclePose>();
             plan.AddPathAhead(ms, int.MaxValue / 2, all);
             Assert.Equal(plan.PoseAt(plan.DurationMs) with { IsWorking = true }, all[^1] with { IsWorking = true });
             Assert.Equal(path, all.Take(path.Count));

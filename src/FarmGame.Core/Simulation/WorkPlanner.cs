@@ -4,7 +4,7 @@ namespace FarmGame.Core.Simulation;
 
 /// <summary>
 /// Plans the prototype's work ahead: each field's next step starts as soon as the field is ready, and work goes to
-/// the matching machine that is free first. Stands in for the player's decisions. Fields are taken in the order they
+/// the matching vehicle that is free first. Stands in for the player's decisions. Fields are taken in the order they
 /// become ready, so planning further ahead only adds to the plan and never changes it.
 /// </summary>
 internal sealed class WorkPlanner : IEventHandler
@@ -18,19 +18,19 @@ internal sealed class WorkPlanner : IEventHandler
 
     private readonly EventQueue _events;
     private readonly PrototypeConfig _config;
-    private readonly IReadOnlyList<Machine> _machines;
+    private readonly IReadOnlyList<Vehicle> _vehicles;
 
     /// <summary>Fields by when they are ready; those ready together go in field ID order.</summary>
     private readonly PriorityQueue<FieldRound, (long ReadyMs, int FieldId)> _ready = new();
     private readonly long _planAheadMs;
     private int _jobsPlanned;
 
-    public WorkPlanner(EventQueue events, PrototypeConfig config, long planAheadMs, IReadOnlyList<Machine> machines)
+    public WorkPlanner(EventQueue events, PrototypeConfig config, long planAheadMs, IReadOnlyList<Vehicle> vehicles)
     {
         _events = events;
         _planAheadMs = planAheadMs;
         _config = config;
-        _machines = machines;
+        _vehicles = vehicles;
     }
 
     public void Add(WorkedField field, IReadOnlyDictionary<ImplementId, FieldPassPlan> passes, int firstStep) =>
@@ -68,9 +68,9 @@ internal sealed class WorkPlanner : IEventHandler
             case GrowStep grow:
                 return new Growth(readyMs, readyMs + (long)Math.Ceiling(grow.Hours * 3_600_000), grow.Becomes);
             case WorkStep work:
-                var machine = _machines.Where(m => m.Implement.Id == work.Implement).MinBy(m => (m.FreeFromMs, m.Id))!;
-                var job = new Job(new JobId(++_jobsPlanned), machine, round.Field, round.Passes[work.Implement], Math.Max(readyMs, machine.FreeFromMs));
-                machine.Add(job);
+                var vehicle = _vehicles.Where(m => m.Implement.Id == work.Implement).MinBy(m => (m.FreeFromMs, m.Id))!;
+                var job = new Job(new JobId(++_jobsPlanned), vehicle, round.Field, round.Passes[work.Implement], Math.Max(readyMs, vehicle.FreeFromMs));
+                vehicle.Add(job);
                 return job;
             default:
                 throw new InvalidOperationException($"Unknown step {step.GetType().Name}.");

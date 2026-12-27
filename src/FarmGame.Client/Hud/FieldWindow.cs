@@ -50,7 +50,7 @@ public sealed partial class FieldWindow(FieldPixels subject, FarmSimulation simu
 
     private static string StepName(FieldStep step) => step switch
     {
-        Job job => $"{job.Machine.Name}, {job.Machine.Implement.Name.ToLowerInvariant()}",
+        Job job => $"{job.Vehicle.Name}, {job.Vehicle.Implement.Name.ToLowerInvariant()}",
         Growth growth => $"Growing to {HudText.Name(growth.Becomes).ToLowerInvariant()}",
         _ => throw new ArgumentException($"Unknown step {step.GetType().Name}.", nameof(step)),
     };

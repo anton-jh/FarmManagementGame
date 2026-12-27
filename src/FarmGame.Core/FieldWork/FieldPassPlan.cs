@@ -2,12 +2,12 @@ using FarmGame.Core.Maps.Geometry;
 
 namespace FarmGame.Core.FieldWork;
 
-/// <summary>Where a machine is during a pass: a map position in pixels and the unit direction it faces.</summary>
-public readonly record struct MachinePose(double XPx, double YPx, double DirectionX, double DirectionY, bool IsWorking);
+/// <summary>Where a vehicle is during a pass: a map position in pixels and the unit direction it faces.</summary>
+public readonly record struct VehiclePose(double XPx, double YPx, double DirectionX, double DirectionY, bool IsWorking);
 
 /// <summary>
 /// One pass over a field: parallel swaths worked back and forth, with known timing (03, Field passes). Every pixel
-/// belongs to exactly one piece of one swath, and a piece is finished once the machine has passed its end.
+/// belongs to exactly one piece of one swath, and a piece is finished once the vehicle has passed its end.
 /// Times are milliseconds from the start of the pass. Uses only operations that give the same result on every machine.
 /// </summary>
 public sealed class FieldPassPlan
@@ -139,8 +139,8 @@ public sealed class FieldPassPlan
     /// <summary>Every pixel of the field, in the order they are worked.</summary>
     public ReadOnlySpan<int> AllCells => _cells;
 
-    /// <summary>Where the machine is at a time; before the start and after the end it stands at the path's ends.</summary>
-    public MachinePose PoseAt(long ms)
+    /// <summary>Where the vehicle is at a time; before the start and after the end it stands at the path's ends.</summary>
+    public VehiclePose PoseAt(long ms)
     {
         ms = Math.Clamp(ms, 0, DurationMs);
         var index = SwathAt(ms);
@@ -150,17 +150,17 @@ public sealed class FieldPassPlan
         if (elapsed <= swath.WorkMs)
         {
             var t = (double)elapsed / swath.WorkMs;
-            return new MachinePose(swath.FromX + (swath.ToX - swath.FromX) * t, swath.FromY + (swath.ToY - swath.FromY) * t,
+            return new VehiclePose(swath.FromX + (swath.ToX - swath.FromX) * t, swath.FromY + (swath.ToY - swath.FromY) * t,
                 _directionX * side, _directionY * side, ms < DurationMs);
         }
         return TurnPose(swath, _swaths[index + 1], side, Math.Min(1, (elapsed - swath.WorkMs) / _turnMs));
     }
 
     /// <summary>
-    /// Adds the path from where the machine is at a time to the end of its swath, then over the next
+    /// Adds the path from where the vehicle is at a time to the end of its swath, then over the next
     /// <paramref name="moreSwaths"/> swaths with the turns before them, as points in map pixels.
     /// </summary>
-    public void AddPathAhead(long ms, int moreSwaths, List<MachinePose> output)
+    public void AddPathAhead(long ms, int moreSwaths, List<VehiclePose> output)
     {
         ms = Math.Clamp(ms, 0, DurationMs);
         output.Add(PoseAt(ms));
@@ -191,7 +191,7 @@ public sealed class FieldPassPlan
     }
 
     /// <summary>A cubic Bézier curve from the end of one swath to the start of the next, leaving and arriving straight.</summary>
-    private MachinePose TurnPose(Swath from, Swath to, double side, double t)
+    private VehiclePose TurnPose(Swath from, Swath to, double side, double t)
     {
         double reachX = _directionX * side * _turnReachPx, reachY = _directionY * side * _turnReachPx;
         double x1 = from.ToX + reachX, y1 = from.ToY + reachY, x2 = to.FromX + reachX, y2 = to.FromY + reachY;
@@ -202,7 +202,7 @@ public sealed class FieldPassPlan
         var dy = da * (y1 - from.ToY) + db * (y2 - y1) + dc * (to.FromY - y2);
         var length = Math.Sqrt(dx * dx + dy * dy);
         if (length < 1e-9) (dx, dy, length) = (_directionX * side, _directionY * side, 1);
-        return new MachinePose(a * from.ToX + b * x1 + c * x2 + d * to.FromX, a * from.ToY + b * y1 + c * y2 + d * to.FromY,
+        return new VehiclePose(a * from.ToX + b * x1 + c * x2 + d * to.FromX, a * from.ToY + b * y1 + c * y2 + d * to.FromY,
             dx / length, dy / length, false);
     }
 

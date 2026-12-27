@@ -74,7 +74,7 @@ vec3 natural(ivec2 cell, Noise n) {
 	}
 	vec3 field = texelFetch(fields, texel(cell), 0).rgb;
 	float edge_px = field.b * 255.0 / 4.0;
-	// Where machines turn, rows are less clear and the ground is a little darker.
+	// Where vehicles turn, rows are less clear and the ground is a little darker.
 	float inside = smoothstep(8.0, 14.0, edge_px + 5.0 * (n.patches - 0.5));
 	colour *= (0.92 + 0.16 * field.g) * mix(0.95, 1.0, inside);
 	float lines = mix(0.35, 1.0, inside);

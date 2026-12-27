@@ -1,5 +1,5 @@
 using FarmGame.Client.Camera;
-using FarmGame.Client.Machines;
+using FarmGame.Client.Vehicles;
 using FarmGame.Client.Overlays;
 using FarmGame.Client.Terrain;
 using FarmGame.Core.Maps;
@@ -9,7 +9,7 @@ using Godot;
 namespace FarmGame.Client.Hud;
 
 /// <summary>
-/// The left mouse button on the map. A click opens the window of the machine or field under it. Holding the button
+/// The left mouse button on the map. A click opens the window of the vehicle or field under it. Holding the button
 /// while an overlay is on opens a round window onto the real ground.
 /// </summary>
 public sealed partial class MapPointer : Control
@@ -23,21 +23,21 @@ public sealed partial class MapPointer : Control
     private readonly OverlayChoice _overlay;
     private readonly MapSurface _surface;
     private readonly MapCamera _camera;
-    private readonly MachineView _machines;
-    private readonly MachineLabels _labels;
+    private readonly VehicleView _vehicles;
+    private readonly VehicleLabels _labels;
     private readonly InfoWindows _windows;
     private double? _heldSeconds;
     private Vector3 _drawnLens;
 
     public MapPointer(
-        FarmSimulation simulation, FieldLayer fields, OverlayChoice overlay, MapSurface surface, MapCamera camera, MachineView machines, MachineLabels labels, InfoWindows windows)
+        FarmSimulation simulation, FieldLayer fields, OverlayChoice overlay, MapSurface surface, MapCamera camera, VehicleView vehicles, VehicleLabels labels, InfoWindows windows)
     {
         _simulation = simulation;
         _fields = fields;
         _overlay = overlay;
         _surface = surface;
         _camera = camera;
-        _machines = machines;
+        _vehicles = vehicles;
         _labels = labels;
         _windows = windows;
         MouseFilter = MouseFilterEnum.Ignore;
@@ -89,9 +89,9 @@ public sealed partial class MapPointer : Control
 
     private void Click(Vector2 at)
     {
-        if ((_labels.At(at) ?? _machines.At(_camera, at)) is { } machine)
+        if ((_labels.At(at) ?? _vehicles.At(_camera, at)) is { } vehicle)
         {
-            _windows.Open(machine);
+            _windows.Open(vehicle);
             return;
         }
         if (_camera.MapPointAt(at) is not { } ground) return;

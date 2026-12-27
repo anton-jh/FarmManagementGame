@@ -4,7 +4,7 @@ using Godot;
 namespace FarmGame.Client.Hud;
 
 /// <summary>
-/// The jobs of every machine over time, one row each. Time slides past a line that marks now; the mouse wheel changes
+/// The jobs of every vehicle over time, one row each. Time slides past a line that marks now; the mouse wheel changes
 /// how much time is shown.
 /// </summary>
 public sealed partial class Timeline : Control
@@ -29,7 +29,7 @@ public sealed partial class Timeline : Control
     private readonly Dictionary<string, float> _nameWidths = [];
     private double _spanMs = 2 * DayMs;
     private long _drawnMs = -1;
-    private Machine? _drawnFront;
+    private Vehicle? _drawnFront;
 
     public Timeline(FarmSimulation simulation, InfoWindows windows)
     {
@@ -37,7 +37,7 @@ public sealed partial class Timeline : Control
         _windows = windows;
         _maxSpanMs = Math.Max(MinSpanMs, simulation.PlanAheadMs);
         ClipContents = true;
-        CustomMinimumSize = new Vector2(0, RowHeight * (simulation.Machines.Count + 1) + BarInset);
+        CustomMinimumSize = new Vector2(0, RowHeight * (simulation.Vehicles.Count + 1) + BarInset);
         Resized += QueueRedraw;
     }
 
@@ -49,25 +49,25 @@ public sealed partial class Timeline : Control
 
     public override void _Process(double delta)
     {
-        if (_drawnMs == _simulation.NowMs && _drawnFront == _windows.FrontMachine) return;
+        if (_drawnMs == _simulation.NowMs && _drawnFront == _windows.FrontVehicle) return;
         // Less than half a pixel can't be seen.
-        if (_drawnMs >= 0 && (_simulation.NowMs - _drawnMs) * PxPerMs < 0.5 && _drawnFront == _windows.FrontMachine) return;
+        if (_drawnMs >= 0 && (_simulation.NowMs - _drawnMs) * PxPerMs < 0.5 && _drawnFront == _windows.FrontVehicle) return;
         QueueRedraw();
     }
 
     public override void _Draw()
     {
         _drawnMs = _simulation.NowMs;
-        _drawnFront = _windows.FrontMachine;
+        _drawnFront = _windows.FrontVehicle;
         var font = GetThemeDefaultFont();
         DrawLine(Vector2.Zero, new Vector2(Size.X, 0), HudTheme.Line);
         DrawTicks(font);
 
-        for (var i = 0; i < _simulation.Machines.Count; i++)
+        for (var i = 0; i < _simulation.Vehicles.Count; i++)
         {
-            var machine = _simulation.Machines[i];
+            var vehicle = _simulation.Vehicles[i];
             var top = RowHeight * (i + 1);
-            foreach (var job in machine.Jobs)
+            foreach (var job in vehicle.Jobs)
             {
                 if (XAt(job.StartMs) > Size.X) break;
                 DrawJob(job, top, font);
@@ -79,10 +79,10 @@ public sealed partial class Timeline : Control
 
         // Over the bars, which run out of sight behind the names.
         DrawRect(new Rect2(0, 1, NamesWidth, Size.Y), HudTheme.Surface with { A = 1 });
-        for (var i = 0; i < _simulation.Machines.Count; i++)
+        for (var i = 0; i < _simulation.Vehicles.Count; i++)
         {
-            var machine = _simulation.Machines[i];
-            Write(font, machine.Name, 2 * HudTheme.Gap, RowHeight * (i + 1), machine == _drawnFront ? HudTheme.Text : HudTheme.MutedText);
+            var vehicle = _simulation.Vehicles[i];
+            Write(font, vehicle.Name, 2 * HudTheme.Gap, RowHeight * (i + 1), vehicle == _drawnFront ? HudTheme.Text : HudTheme.MutedText);
         }
     }
 
@@ -110,7 +110,7 @@ public sealed partial class Timeline : Control
         var running = job.StartMs <= _simulation.NowMs;
         DrawRect(bar, running ? HudTheme.JobLeft : HudTheme.JobPlanned);
         if (running) DrawRect(bar with { Size = new Vector2(XAt(_simulation.NowMs) - from, bar.Size.Y) }, HudTheme.JobDone);
-        // A bar that starts behind the machines' names keeps its text in sight. Names that don't fit are left out, as
+        // A bar that starts behind the vehicles' names keeps its text in sight. Names that don't fit are left out, as
         // a cut-off number would be another field's.
         var textFrom = Math.Max(from, NamesWidth) + HudTheme.Gap;
         var name = job.Field.Pixels.Field.Name;
@@ -134,8 +134,8 @@ public sealed partial class Timeline : Control
             case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown }:
                 Zoom(ZoomStep);
                 break;
-            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click when MachineAt(click.Position) is { } machine:
-                _windows.Open(machine);
+            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click when VehicleAt(click.Position) is { } vehicle:
+                _windows.Open(vehicle);
                 break;
             default:
                 return;
@@ -145,9 +145,9 @@ public sealed partial class Timeline : Control
 
     public override string _GetTooltip(Vector2 atPosition)
     {
-        if (MachineAt(atPosition) is not { } machine || atPosition.X < NamesWidth) return "";
+        if (VehicleAt(atPosition) is not { } vehicle || atPosition.X < NamesWidth) return "";
         var ms = StartMs + (atPosition.X - NamesWidth) / PxPerMs;
-        foreach (var job in machine.Jobs)
+        foreach (var job in vehicle.Jobs)
             if (job.StartMs <= ms && ms < job.EndMs)
                 return $"{job.Field.Pixels.Field.Name}\n{HudText.DateTime(_simulation.DateAt(job.StartMs))} to {HudText.When(_simulation.DateAt(job.EndMs), _simulation.DateAt(job.StartMs))}";
         return "";
@@ -159,9 +159,9 @@ public sealed partial class Timeline : Control
         QueueRedraw();
     }
 
-    private Machine? MachineAt(Vector2 at)
+    private Vehicle? VehicleAt(Vector2 at)
     {
         var row = (int)MathF.Floor(at.Y / RowHeight) - 1;
-        return row >= 0 && row < _simulation.Machines.Count ? _simulation.Machines[row] : null;
+        return row >= 0 && row < _simulation.Vehicles.Count ? _simulation.Vehicles[row] : null;
     }
 }

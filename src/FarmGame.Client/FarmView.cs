@@ -2,7 +2,7 @@ using FarmGame.Client.Camera;
 using FarmGame.Client.Crops;
 using FarmGame.Client.Dev;
 using FarmGame.Client.Hud;
-using FarmGame.Client.Machines;
+using FarmGame.Client.Vehicles;
 using FarmGame.Client.Marks;
 using FarmGame.Client.Overlays;
 using FarmGame.Client.Scenery;
@@ -28,14 +28,14 @@ public sealed partial class FarmView : Node3D
     private readonly OverlayChoice _overlay;
     private readonly GroundTiles _tiles;
     private readonly CropView _crops;
-    private readonly MachineView _machines;
+    private readonly VehicleView _vehicles;
     private readonly MapMarks _marks;
     private readonly MapCamera _camera;
     private readonly HudView _hud;
     private readonly DirectionalLight3D _sun;
     private readonly DevRun? _devRun;
-    private readonly int _machineCount;
-    private int _machine;
+    private readonly int _vehicleCount;
+    private int _vehicle;
 
     public FarmView(CheckedMap map, HeightField heights, byte[] fieldEdges, FarmSimulation simulation, DevOptions options)
     {
@@ -47,24 +47,24 @@ public sealed partial class FarmView : Node3D
         if (options.Speed is { } speed) _clock.Speed = speed;
         _tiles = new GroundTiles(simulation.Ground, map.Fields, fieldEdges);
         _crops = new CropView(surface, simulation.Ground, _tiles, map.Fields);
-        _machines = new MachineView(simulation, surface);
+        _vehicles = new VehicleView(simulation, surface);
         _marks = new MapMarks(surface, map.Fields);
         _camera = new MapCamera(surface);
-        _hud = new HudView(simulation, _clock, _overlay, heightScale, _tiles, _camera, _machines, surface, map.Fields, options.Lens);
+        _hud = new HudView(simulation, _clock, _overlay, heightScale, _tiles, _camera, _vehicles, surface, map.Fields, options.Lens);
         _sun = Sun();
-        _machineCount = simulation.Machines.Count;
-        _machine = options.Machine;
+        _vehicleCount = simulation.Vehicles.Count;
+        _vehicle = options.Vehicle;
 
         foreach (var node in (ReadOnlySpan<Node>)
-                 [Sky(), _sun, new TerrainView(surface, simulation.Ground, _tiles, heightScale), new Backdrop(surface, heightScale), new SceneryView(surface, map), _crops, _machines, _marks, _camera, _hud])
+                 [Sky(), _sun, new TerrainView(surface, simulation.Ground, _tiles, heightScale), new Backdrop(surface, heightScale), new SceneryView(surface, map), _crops, _vehicles, _marks, _camera, _hud])
             AddChild(node);
 
-        Vector3? lookAt = options.At is { } at ? surface.At(at.X, at.Y) : _machine < _machineCount ? _machines.PositionOf(_machine) : null;
+        Vector3? lookAt = options.At is { } at ? surface.At(at.X, at.Y) : _vehicle < _vehicleCount ? _vehicles.PositionOf(_vehicle) : null;
         if (lookAt is { } start)
             _camera.JumpTo(start, (options.ViewHeightMetres ?? StartViewHeightMetres) * _camera.Distance / _camera.ViewHeightMetres);
 
         if (options.OpenField is { } number && map.Fields.Fields.FirstOrDefault(f => f.Field.Id.Value == number) is { } field) _hud.Windows.Open(field);
-        if (options.OpenMachine is { } index && index < _machineCount) _hud.Windows.Open(simulation.Machines[index]);
+        if (options.OpenVehicle is { } index && index < _vehicleCount) _hud.Windows.Open(simulation.Vehicles[index]);
 
         if (options.CapturePath is not null || options.BenchmarkSeconds > 0) AddChild(_devRun = new DevRun(options, _clock, _tiles));
     }
@@ -75,7 +75,7 @@ public sealed partial class FarmView : Node3D
         _tiles.Update();
         var lens = _hud.Pointer.Lens;
         _crops.Show(_camera.Distance, _overlay.Shown == Overlay.None || lens.Z > 0);
-        _machines.Show(_camera.ViewHeightMetres);
+        _vehicles.Show(_camera.ViewHeightMetres);
         _marks.Show(_hud.Windows.Front?.ShownField, _hud.Windows.Front?.ShownJob, _simulation.NowMs, _camera.ViewHeightMetres, _overlay.Shown != Overlay.None);
         _hud.ShowLabels();
         RenderingServer.GlobalShaderParameterSet(OverlayParameter, (int)_overlay.Shown);
@@ -92,9 +92,9 @@ public sealed partial class FarmView : Node3D
             case Key.Home:
                 _camera.ShowWholeMap();
                 break;
-            case Key.F when _machineCount > 0:
-                _machine = (_machine + 1) % _machineCount;
-                _camera.GlideTo(_machines.PositionOf(_machine));
+            case Key.F when _vehicleCount > 0:
+                _vehicle = (_vehicle + 1) % _vehicleCount;
+                _camera.GlideTo(_vehicles.PositionOf(_vehicle));
                 break;
         }
     }

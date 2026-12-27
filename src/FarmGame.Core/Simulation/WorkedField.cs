@@ -38,7 +38,7 @@ public sealed class WorkedField : IEventHandler
     }
 
     /// <summary>
-    /// Applies the pieces the machine has finished by <paramref name="nowMs"/>. The ground under work is behind until
+    /// Applies the pieces the vehicle has finished by <paramref name="nowMs"/>. The ground under work is behind until
     /// this is called, so anything that reads or changes a field's ground at a time of its own calls it first.
     /// </summary>
     internal void BringUpToDate(long nowMs)
@@ -63,7 +63,7 @@ public sealed class WorkedField : IEventHandler
                     ScheduleNext(job);
                     return;
                 }
-                job.Machine.Finish(job);
+                job.Vehicle.Finish(job);
                 break;
             case Growth growth:
                 _ground.Set(_cells, growth.Leaves);
@@ -85,7 +85,7 @@ public sealed class WorkedField : IEventHandler
     {
         var current = _steps.TryPeek(out var step) && step.StartMs <= nowMs ? step : null;
         foreach (var value in (ReadOnlySpan<long>)
-                 [Pixels.Field.Id.Value, _stepsDone, current?.StartMs ?? -1, current?.EndMs ?? -1, current is Job job ? job.Machine.Id.Value : 0, _nextPiece])
+                 [Pixels.Field.Id.Value, _stepsDone, current?.StartMs ?? -1, current?.EndMs ?? -1, current is Job job ? job.Vehicle.Id.Value : 0, _nextPiece])
             hash = (hash ^ (ulong)value) * 1099511628211UL;
         return hash;
     }

@@ -8,13 +8,13 @@ namespace FarmGame.Client.Dev;
 /// <param name="MapPath">A <c>map.json</c> to open instead of the placeholder map.</param>
 /// <param name="CapturePath">Saves a picture of the first settled view here, then quits.</param>
 /// <param name="ConfigPath">A prototype farm config to use instead of the game's.</param>
-/// <param name="At">The map pixel to look at, as <c>x,y</c>, instead of a machine.</param>
+/// <param name="At">The map pixel to look at, as <c>x,y</c>, instead of a vehicle.</param>
 /// <param name="Lens">Keeps the round window onto the ground open at this screen position, as <c>x,y</c>.</param>
 /// <param name="OpenField">Opens the window of the field with this number.</param>
-/// <param name="OpenMachine">Opens the window of the machine with this number, counted from 0 like <paramref name="Machine"/>.</param>
+/// <param name="OpenVehicle">Opens the window of the vehicle with this number, counted from 0 like <paramref name="Vehicle"/>.</param>
 /// <param name="BenchmarkSeconds">Measures frames for this long, prints the result, then quits. 0 for a normal run.</param>
 public sealed record DevOptions(
-    string? MapPath, string? CapturePath, string? ConfigPath, double BenchmarkSeconds, double Hours, float? ViewHeightMetres, Vector2? At, int Machine, Overlay Overlay, int? Speed, Vector2? Lens, int? OpenField, int? OpenMachine)
+    string? MapPath, string? CapturePath, string? ConfigPath, double BenchmarkSeconds, double Hours, float? ViewHeightMetres, Vector2? At, int Vehicle, Overlay Overlay, int? Speed, Vector2? Lens, int? OpenField, int? OpenVehicle)
 {
     public static DevOptions Parse(string[] args)
     {
@@ -33,11 +33,11 @@ public sealed record DevOptions(
                 "--hours" => options with { Hours = Number(value) },
                 "--view" => options with { ViewHeightMetres = (float)Number(value) },
                 "--at" => options with { At = Point(value) },
-                "--machine" => options with { Machine = (int)Number(value) },
+                "--vehicle" => options with { Vehicle = (int)Number(value) },
                 "--overlay" => options with { Overlay = Enum.Parse<Overlay>(value) },
                 "--lens" => options with { Lens = Point(value) },
                 "--open-field" => options with { OpenField = (int)Number(value) },
-                "--open-machine" => options with { OpenMachine = (int)Number(value) },
+                "--open-vehicle" => options with { OpenVehicle = (int)Number(value) },
                 "--speed" => options with { Speed = (int)Number(value) },
                 _ => throw new ArgumentException($"Unknown option '{name}'."),
             };

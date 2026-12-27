@@ -8,7 +8,7 @@ using Godot;
 namespace FarmGame.Client.Marks;
 
 /// <summary>
-/// Marks what the front window is about: the field's outline, and the path ahead of the machine working it. While an
+/// Marks what the front window is about: the field's outline, and the path ahead of the vehicle working it. While an
 /// overlay is on, it also shows the edges of every field.
 /// </summary>
 public sealed partial class MapMarks : Node3D
@@ -22,7 +22,7 @@ public sealed partial class MapMarks : Node3D
     private readonly ScreenLine _allFields;
     private readonly ScreenLine _outline;
     private readonly ScreenLine _path;
-    private readonly List<MachinePose> _poses = [];
+    private readonly List<VehiclePose> _poses = [];
     private readonly List<Vector2> _points = [];
     private FieldPixels? _field;
     private Job? _job;

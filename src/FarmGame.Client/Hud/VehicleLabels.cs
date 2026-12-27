@@ -1,22 +1,22 @@
-using FarmGame.Client.Machines;
+using FarmGame.Client.Vehicles;
 using FarmGame.Core.Simulation;
 using Godot;
 
 namespace FarmGame.Client.Hud;
 
-/// <summary>A small label beside every machine in view, joined to it by a line. Labels keep clear of each other.</summary>
-public sealed partial class MachineLabels : Control
+/// <summary>A small label beside every vehicle in view, joined to it by a line. Labels keep clear of each other.</summary>
+public sealed partial class VehicleLabels : Control
 {
     private const float NearPx = 34;
     private const float MoreWhenFarPx = 60;
 
-    /// <summary>Where a label may go: the direction from its machine, tried in order.</summary>
+    /// <summary>Where a label may go: the direction from its vehicle, tried in order.</summary>
     private static readonly (int X, int Y, float FurtherPx)[] Places =
         [(1, -1, 0), (-1, -1, 0), (1, 1, 0), (-1, 1, 0), (1, -1, MoreWhenFarPx), (-1, -1, MoreWhenFarPx), (1, 1, MoreWhenFarPx), (-1, 1, MoreWhenFarPx)];
 
     private sealed class Entry
     {
-        public required Machine Machine { get; init; }
+        public required Vehicle Vehicle { get; init; }
         public required PanelContainer Panel { get; init; }
         public required Label Name { get; init; }
         public required Label State { get; init; }
@@ -29,25 +29,25 @@ public sealed partial class MachineLabels : Control
     }
 
     private readonly FarmSimulation _simulation;
-    private readonly MachineView _view;
+    private readonly VehicleView _view;
     private readonly InfoWindows _windows;
     private readonly Entry[] _entries;
 
-    public MachineLabels(FarmSimulation simulation, MachineView view, InfoWindows windows)
+    public VehicleLabels(FarmSimulation simulation, VehicleView view, InfoWindows windows)
     {
         _simulation = simulation;
         _view = view;
         _windows = windows;
         MouseFilter = MouseFilterEnum.Ignore;
-        _entries = simulation.Machines.Select(NewEntry).ToArray();
+        _entries = simulation.Vehicles.Select(NewEntry).ToArray();
         foreach (var entry in _entries) AddChild(entry.Panel);
     }
 
-    /// <summary>The machine whose label is under a screen position.</summary>
-    public Machine? At(Vector2 screen)
+    /// <summary>The vehicle whose label is under a screen position.</summary>
+    public Vehicle? At(Vector2 screen)
     {
         foreach (var entry in _entries)
-            if (entry.Panel.Visible && entry.Panel.GetGlobalRect().HasPoint(screen)) return entry.Machine;
+            if (entry.Panel.Visible && entry.Panel.GetGlobalRect().HasPoint(screen)) return entry.Vehicle;
         return null;
     }
 
@@ -83,7 +83,7 @@ public sealed partial class MachineLabels : Control
 
     private void ShowState(Entry entry)
     {
-        var job = entry.Machine.JobAt(_simulation.NowMs);
+        var job = entry.Vehicle.JobAt(_simulation.NowMs);
         var percent = job is null ? -1 : (int)(job.WorkedShareAt(_simulation.NowMs) * 100);
         if (job != entry.ShownJob || percent != entry.ShownPercent)
         {
@@ -91,7 +91,7 @@ public sealed partial class MachineLabels : Control
             entry.State.Text = job is null ? "Waiting" : $"{percent} %, done {HudText.When(_simulation.DateAt(job.EndMs), _simulation.DateAt(_simulation.NowMs))}";
         }
 
-        var isFront = entry.Machine == _windows.FrontMachine;
+        var isFront = entry.Vehicle == _windows.FrontVehicle;
         if (isFront == entry.IsFront) return;
         entry.IsFront = isFront;
         entry.Panel.ThemeTypeVariation = isFront ? HudTheme.FrontTag : HudTheme.Tag;
@@ -129,13 +129,13 @@ public sealed partial class MachineLabels : Control
         return new Rect2(corner - new Vector2(x < 0 ? size.X : 0, y < 0 ? size.Y : 0), size);
     }
 
-    private static Entry NewEntry(Machine machine)
+    private static Entry NewEntry(Vehicle vehicle)
     {
         var entry = new Entry
         {
-            Machine = machine,
+            Vehicle = vehicle,
             Panel = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore },
-            Name = new Label { Text = machine.Name, ThemeTypeVariation = HudTheme.Heading },
+            Name = new Label { Text = vehicle.Name, ThemeTypeVariation = HudTheme.Heading },
             State = new Label(),
         };
         var lines = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };

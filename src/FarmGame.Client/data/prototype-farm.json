@@ -10,7 +10,7 @@
     { "id": "cultivator", "name": "Cultivator", "kind": "cultivator", "workingWidthMetres": 6, "speedKmPerHour": 10, "turnSeconds": 18, "leaves": "cultivated" },
     { "id": "drill", "name": "Seed drill", "kind": "drill", "workingWidthMetres": 6, "speedKmPerHour": 10, "turnSeconds": 18, "leaves": "drilled" }
   ],
-  "machines": [
+  "vehicles": [
     { "name": "Combine 1", "implement": "combine" },
     { "name": "Combine 2", "implement": "combine" },
     { "name": "Tractor 1", "implement": "cultivator" },

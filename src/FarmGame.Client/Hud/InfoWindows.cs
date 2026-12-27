@@ -27,10 +27,10 @@ public sealed partial class InfoWindows : Control
 
     public InfoWindow? Front => _open.Count > 0 ? _open[^1].Window : null;
 
-    /// <summary>The machine the front window is about, if it is about one.</summary>
-    public Machine? FrontMachine => _open.Count > 0 ? _open[^1].Subject as Machine : null;
+    /// <summary>The vehicle the front window is about, if it is about one.</summary>
+    public Vehicle? FrontVehicle => _open.Count > 0 ? _open[^1].Subject as Vehicle : null;
 
-    public void Open(Machine machine) => Open(machine, () => new MachineWindow(machine, _simulation));
+    public void Open(Vehicle vehicle) => Open(vehicle, () => new VehicleWindow(vehicle, _simulation));
 
     public void Open(FieldPixels field) => Open(field, () => new FieldWindow(field, _simulation, _heights));
 

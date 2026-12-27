@@ -13,12 +13,12 @@ namespace FarmGame.Core.Simulation;
 /// </summary>
 public sealed class FarmSimulation
 {
-    private const double MachineSpacingMetres = 14;
+    private const double VehicleSpacingMetres = 14;
 
     private readonly EventQueue _events = new();
     private readonly WorkedField[] _worked;
     private readonly Dictionary<FieldId, WorkedField> _workedById;
-    private readonly Machine[] _machines;
+    private readonly Vehicle[] _vehicles;
     private readonly DateTime _start;
 
     public FarmSimulation(CheckedMap map, PrototypeConfig config)
@@ -32,13 +32,13 @@ public sealed class FarmSimulation
         foreach (var field in fields)
             Ground.Set(FieldCells.Of(field.Pixels, World.WidthPx), CoverAfter(config, field.Field.Id.Value % config.Cycle.Count));
 
-        // The machines start in a row at the first farmyard.
+        // The vehicles start in a row at the first farmyard.
         var yard = map.Definition.Roads().Node(map.Definition.Farmyards[0].Node).Position;
-        _machines = config.Machines
-            .Select((m, i) => new Machine(new MachineId(i + 1), m.Name, config.Implement(m.Implement),
-                new MachinePose(yard.X + i * MachineSpacingMetres / World.MetresPerPixel, yard.Y, 0, -1, false)))
+        _vehicles = config.Vehicles
+            .Select((m, i) => new Vehicle(new VehicleId(i + 1), m.Name, config.Implement(m.Implement),
+                new VehiclePose(yard.X + i * VehicleSpacingMetres / World.MetresPerPixel, yard.Y, 0, -1, false)))
             .ToArray();
-        var planner = new WorkPlanner(_events, config, PlanAheadMs, _machines);
+        var planner = new WorkPlanner(_events, config, PlanAheadMs, _vehicles);
 
         // The fields nearest the farmyard are worked, each starting at a different work step.
         var workSteps = Enumerable.Range(0, config.Cycle.Count).Where(i => config.Cycle[i] is WorkStep).ToArray();
@@ -70,7 +70,7 @@ public sealed class FarmSimulation
 
     public IReadOnlyList<WorkedField> WorkedFields => _worked;
 
-    public IReadOnlyList<Machine> Machines => _machines;
+    public IReadOnlyList<Vehicle> Vehicles => _vehicles;
 
     /// <summary>How far ahead work is planned.</summary>
     public long PlanAheadMs { get; }

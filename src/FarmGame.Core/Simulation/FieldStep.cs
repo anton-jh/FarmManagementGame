@@ -13,13 +13,13 @@ public sealed record Growth(long StartMs, long EndMs, GroundCover Becomes) : Fie
 /// <summary>Jobs are numbered in the order they are planned.</summary>
 public readonly record struct JobId(int Value);
 
-/// <summary>A machine working a whole field once.</summary>
-public sealed record Job(JobId Id, Machine Machine, WorkedField Field, FieldPassPlan Plan, long StartMs)
-    : FieldStep(StartMs, StartMs + Plan.DurationMs, Machine.Implement.Leaves)
+/// <summary>A vehicle working a whole field once.</summary>
+public sealed record Job(JobId Id, Vehicle Vehicle, WorkedField Field, FieldPassPlan Plan, long StartMs)
+    : FieldStep(StartMs, StartMs + Plan.DurationMs, Vehicle.Implement.Leaves)
 {
     /// <summary>How much of the field's area is worked at <paramref name="nowMs"/>, from 0 to 1.</summary>
     public double WorkedShareAt(long nowMs) => (double)Plan.Cells(0, Plan.PiecesDoneAt(nowMs - StartMs)).Length / Plan.AllCells.Length;
 
-    /// <summary>The numbers and names only: a job, its machine and its field refer to each other.</summary>
-    public override string ToString() => $"job {Id.Value}: {Machine.Name} on {Field.Pixels.Field.Name}";
+    /// <summary>The numbers and names only: a job, its vehicle and its field refer to each other.</summary>
+    public override string ToString() => $"job {Id.Value}: {Vehicle.Name} on {Field.Pixels.Field.Name}";
 }

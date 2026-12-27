@@ -1,5 +1,5 @@
 using FarmGame.Client.Camera;
-using FarmGame.Client.Machines;
+using FarmGame.Client.Vehicles;
 using FarmGame.Client.Overlays;
 using FarmGame.Client.Terrain;
 using FarmGame.Client.Time;
@@ -18,7 +18,7 @@ public sealed partial class HudView : CanvasLayer
     private readonly BottomPanel _bottom;
 
     public HudView(
-        FarmSimulation simulation, GameClock clock, OverlayChoice overlay, HeightScale heightScale, GroundTiles tiles, MapCamera camera, MachineView machines, MapSurface surface, FieldLayer fields, Vector2? pinnedLens)
+        FarmSimulation simulation, GameClock clock, OverlayChoice overlay, HeightScale heightScale, GroundTiles tiles, MapCamera camera, VehicleView vehicles, MapSurface surface, FieldLayer fields, Vector2? pinnedLens)
     {
         _clock = clock;
         _overlay = overlay;
@@ -29,8 +29,8 @@ public sealed partial class HudView : CanvasLayer
         AddChild(root);
 
         Windows = new InfoWindows(simulation, surface.Heights);
-        Labels = new MachineLabels(simulation, machines, Windows);
-        Pointer = new MapPointer(simulation, fields, overlay, surface, camera, machines, Labels, Windows) { PinnedLens = pinnedLens };
+        Labels = new VehicleLabels(simulation, vehicles, Windows);
+        Pointer = new MapPointer(simulation, fields, overlay, surface, camera, vehicles, Labels, Windows) { PinnedLens = pinnedLens };
         foreach (var layer in (ReadOnlySpan<Control>)[Pointer, Labels, Windows])
         {
             layer.SetAnchorsPreset(Control.LayoutPreset.FullRect);
@@ -55,9 +55,9 @@ public sealed partial class HudView : CanvasLayer
 
     public MapPointer Pointer { get; }
 
-    private MachineLabels Labels { get; }
+    private VehicleLabels Labels { get; }
 
-    /// <summary>Call each frame once the camera and machines are in place.</summary>
+    /// <summary>Call each frame once the camera and vehicles are in place.</summary>
     public void ShowLabels() => Labels.Show(_camera, _bottom.GlobalPosition.Y);
 
     public override void _UnhandledKeyInput(InputEvent @event)

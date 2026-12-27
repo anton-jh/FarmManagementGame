@@ -22,10 +22,10 @@ public static class Palette
     public static readonly Color BarnWall = new("9a4238");
     public static readonly Color BarnRoof = new("6a6f74");
     public static readonly Color Silo = new("c4c8c8");
-    public static readonly Color MachineBody = new("d8502f");
-    public static readonly Color MachineDark = new("33383d");
-    public static readonly Color MachineGlass = new("a9cfdb");
-    public static readonly Color MachineMetal = new("c2c6c8");
+    public static readonly Color VehicleBody = new("d8502f");
+    public static readonly Color VehicleDark = new("33383d");
+    public static readonly Color VehicleGlass = new("a9cfdb");
+    public static readonly Color VehicleMetal = new("c2c6c8");
     public static readonly Color ImplementBody = new("2f6f9f");
 
     public static Color Ground(GroundCover cover) => cover switch
