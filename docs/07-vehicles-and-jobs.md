@@ -4,6 +4,7 @@ How the player gets field work done: vehicles, implements, jobs and the timeline
 
 - Only one vehicle at a time works a field, or is on its way to start there. Others wait at the entrance.
 - A tractor has at most one implement, and implements are parked only in the farmyard.
+- Combines have a fixed header that can't be detached.
 - Each implement works certain ground covers, listed in the prototype's config.
 
 ## Principles (decided, 2026-12-27)
@@ -22,16 +23,16 @@ How the player gets field work done: vehicles, implements, jobs and the timeline
 
 - **The player chooses which implement a tractor attaches.** If another vehicle has it, the tractor waits beside its place until it is free.
 - **Swapping:** if the tractor has an implement already, that one goes back to its own place, as long as the tractor is in the farmyard.
-- **Kinds are broad,** such as tillage, seeding and harvesting. A job asks for a kind, not for a certain implement. Tractors with different tillage implements can work on the same tillage job, and the game doesn't mind.
-- **The wrong kind:** a vehicle never starts a job without an implement of the right kind. It waits, and the forecast marks the step.
-- **Built-in implements:** combines can't attach or detach anything, and only harvest.
+- **Kinds are broad,** such as tillage, seeding and harvesting. Tractors with different tillage implements can work on the same job, and the game doesn't mind.
+- **Combines** attach and detach their headers like any other implement. Some can also tow a header on a trailer.
+- **Whether a job asks for a kind** is open again (06, question 8). In the prototype it does, and a vehicle without an implement of that kind waits.
 
 Several implements on one tractor (not built yet):
 
-- **Mounting points:** a tractor has places to attach implements, such as a front three-point linkage, a rear three-point linkage and a hitch. An implement fits certain ones.
+- **Mounting points:** a vehicle has places to attach implements. A tractor's can be a front three-point linkage, a rear three-point linkage and a hitch; a combine has one for its header, and sometimes a hitch. An implement fits certain ones.
 - **Stacking:** some implements have a mounting point of their own, such as a power harrow that carries a seeder. This depends on the implement.
-- **Order:** the implements' effects are applied in the order they are attached.
-- What that means in detail is open (06, question 8).
+- **Order:** the implements' effects are applied in their physical order on the vehicle, from front to back.
+- **Different widths:** strips are as wide as the narrowest implement that is working, so no ground is missed.
 
 ## Working together (decided, 2026-12-27)
 

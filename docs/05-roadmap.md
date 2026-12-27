@@ -16,7 +16,7 @@ In this order (design in 03, Clock model, and 07):
 
 1. The event-queue clock, with the prototype's field work moved onto it. Built (2026-12-27).
 2. Player-made queues for single vehicles, with driving between fields. Built (2026-12-27); not yet seen running.
-3. Implements as separate things, which the player attaches and detaches. Built for one implement per tractor (2026-12-27); not yet seen running. Several per tractor (07, Implements) come later.
+3. Implements as separate things, which the player attaches and detaches. Built for one implement per tractor (2026-12-27); not yet seen running. Next are several implements per vehicle and combine headers that come off (07, Implements), before step 4.
 4. Shared jobs, blocking and waits.
 5. Following.
 6. Trailers and support jobs.
