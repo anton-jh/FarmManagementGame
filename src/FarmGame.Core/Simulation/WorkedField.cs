@@ -4,17 +4,19 @@ using FarmGame.Core.Maps;
 namespace FarmGame.Core.Simulation;
 
 /// <summary>A field going round the prototype's cycle, with the steps planned for it.</summary>
-public sealed class WorkedField
+public sealed class WorkedField : IEventHandler
 {
     private readonly Queue<FieldStep> _steps = new();
+    private readonly EventQueue _events;
     private readonly GroundLayer _ground;
     private readonly int[] _cells;
     private int _stepsDone;
     private int _nextPiece;
 
-    internal WorkedField(FieldPixels pixels, GroundLayer ground, GroundCover startCover)
+    internal WorkedField(FieldPixels pixels, EventQueue events, GroundLayer ground, GroundCover startCover)
     {
         Pixels = pixels;
+        _events = events;
         _ground = ground;
         _cells = FieldCells.Of(pixels.Pixels, ground.WidthPx);
         ground.Set(_cells, startCover);
@@ -25,32 +27,46 @@ public sealed class WorkedField
     /// <summary>The step under way, if any, and the planned ones, in time order.</summary>
     public IReadOnlyCollection<FieldStep> Steps => _steps;
 
-    internal void Add(FieldStep step) => _steps.Enqueue(step);
+    EventOrder IEventHandler.Order => new(EventPhase.FieldWork, Pixels.Field.Id.Value);
 
-    /// <summary>Applies everything that happens up to and including <paramref name="nowMs"/>, in time order.</summary>
-    internal void AdvanceTo(long nowMs)
+    public override string ToString() => Pixels.Field.Name;
+
+    internal void Add(FieldStep step)
     {
-        while (_steps.TryPeek(out var step) && step.StartMs <= nowMs)
-        {
-            switch (step)
-            {
-                case Job job:
-                    var done = job.Plan.PiecesDoneAt(nowMs - job.StartMs);
-                    if (done > _nextPiece) _ground.Set(job.Plan.Cells(_nextPiece, done), job.Leaves);
-                    _nextPiece = done;
-                    break;
-                case Growth growth:
-                    if (growth.EndMs <= nowMs) _ground.Set(_cells, growth.Leaves);
-                    break;
-                default:
-                    throw new InvalidOperationException($"Unknown step {step.GetType().Name}.");
-            }
-            if (step.EndMs > nowMs) return;
-            _steps.Dequeue();
-            _stepsDone++;
-            _nextPiece = 0;
-        }
+        _steps.Enqueue(step);
+        if (_steps.Count == 1) ScheduleNext(step);
     }
+
+    /// <summary>The next piece of the job under way is finished, or the growth is over.</summary>
+    void IEventHandler.Handle(long nowMs)
+    {
+        var step = _steps.Peek();
+        switch (step)
+        {
+            case Job job:
+                _ground.Set(job.Plan.Cells(_nextPiece, _nextPiece + 1), job.Leaves);
+                _nextPiece++;
+                if (_nextPiece < job.Plan.PieceCount)
+                {
+                    ScheduleNext(job);
+                    return;
+                }
+                job.Machine.Finish(job);
+                break;
+            case Growth growth:
+                _ground.Set(_cells, growth.Leaves);
+                break;
+            default:
+                throw new InvalidOperationException($"Unknown step {step.GetType().Name}.");
+        }
+        _steps.Dequeue();
+        _stepsDone++;
+        _nextPiece = 0;
+        if (_steps.TryPeek(out var next)) ScheduleNext(next);
+    }
+
+    private void ScheduleNext(FieldStep step) =>
+        _events.Schedule(step is Job job ? job.StartMs + job.Plan.PieceEndMs(_nextPiece) : step.EndMs, this);
 
     /// <summary>Adds the progress at <paramref name="nowMs"/> to a hash of the simulation's state. Steps that haven't started aren't part of it.</summary>
     internal ulong AddToHash(ulong hash, long nowMs)

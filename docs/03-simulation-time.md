@@ -22,6 +22,7 @@ The prototype has passes of this kind: straight swaths across the field's narrow
 
 - The prototype farm has a few named machines, each with one implement. A job is one machine working one whole field.
 - Each field's next step starts as soon as the field is ready. Work goes to the matching machine that is free first; ties go to the machine listed first.
+- Each finished piece of a job is an event. It changes the piece's ground and schedules the next one.
 - Jobs are planned ahead (`planAheadDays`). Fields are taken in the order they become ready, so how far ahead makes no difference to the result.
 - Machines don't drive between fields yet: they wait where the last job ended and are at the next one when it starts.
 - The simulation starts at midnight on the config's `startDate`. Nothing depends on the season yet.
@@ -80,27 +81,27 @@ What triggers a soil cell's catch-up, and how event-counted weather fits that mo
 
 ## Clock model (decided, 2026-12-27)
 
-A discrete-event clock. It isn't built yet (05, Next steps). Numbers in this section are suggested starting points, not decisions (06, question 1).
+A discrete-event clock. The queue is built and runs the prototype's field work and planning. Player commands, interrupting events, driving, cancelling and re-planning aren't built yet (05, Next steps). Numbers in this section are suggested starting points, not decisions (06, question 1).
 
 ### Events and time
 
 - The simulation keeps a **priority queue of events**, each stamped with an exact simulation time.
 - **Time is an integer:** a `long` counting milliseconds, never a floating-point number. Results must be identical on every run and every machine (multiplayer, 06 question 7).
 - **There are no global ticks.** Events are processed one at a time, in time order. Each event sees the world exactly as all earlier events left it.
-- **Events at the same time** are ordered by a fixed tie-break: system order, then the order they were scheduled in. The order is arbitrary but always the same.
+- **Events at the same time** are ordered by a fixed tie-break: system order, then the number of the field or machine, then the order they were scheduled in. The order is arbitrary but always the same, and doesn't depend on how far ahead anything is planned.
 - **Each system's resolution is fixed in simulation time:** for example weather every 10 minutes, crops hourly, finances daily, a field pass in pieces of about 1 m. Recurring work is a recurring event. Speed never changes how often a system runs.
 - **Between events, state is a function of time.** A vehicle's position is `path.PositionAt(t)`. Fuel is `fuel0 − rate × (t − t0)`. Values that other events read, such as a tank level, are stored this way (value at t0 plus a rate), so a read at any time gives the right answer.
 
 ### Advancing each frame
 
-Each frame asks the simulation to advance to a target time:
+Each frame, the client asks the simulation to advance to a target time, in slices of simulation time. The client watches the frame budget between slices; the simulation never reads the wall clock:
 
 ```csharp
-public SimEvent? AdvanceTo(long target, Stopwatch frame, long budgetTicks)
+// Simulation:
+public SimEvent? AdvanceTo(long target)
 {
     while (queue.TryPeek(out var e, out var key) && key.Time <= target)
     {
-        if (frame.ElapsedTicks > budgetTicks) return null; // fall behind, never coarsen
         queue.Dequeue();
         if (e.Cancelled) continue;
         Now = key.Time;
@@ -111,10 +112,15 @@ public SimEvent? AdvanceTo(long target, Stopwatch frame, long budgetTicks)
     return null;
 }
 
-// Each frame:
-long target = clock.Now + (long)(realDtMs * speed);
-var hit = clock.AdvanceTo(target, frameTimer, budget);
-if (hit != null) speed = interruptPolicy.SpeedAfter(hit); // 1× or paused
+// Client, each frame:
+long target = simulation.Now + (long)(realDtMs * speed);
+while (simulation.Now < target && !frame.IsOverBudget) // fall behind, never coarsen
+{
+    var hit = simulation.AdvanceTo(Math.Min(target, simulation.Now + slice));
+    if (hit == null) continue;
+    speed = interruptPolicy.SpeedAfter(hit); // 1× or paused
+    break;
+}
 ```
 
 - Advancing to a time where no event falls changes no state. Where the frame boundaries fall therefore has no effect on the result, which is what makes the result the same at every speed.
@@ -151,7 +157,7 @@ Movement is never stepped.
 - **Pieces only where the machine writes to the world.** Road driving writes nothing, so it has no pieces. Field work writes per-pixel soil state, so it's processed in pieces. Driving across a field without working gets pieces too, because wheel traffic compacts the soil (04a §5). The pieces apply the ground effects. Position is still a function of time.
 - **In field work, each piece schedules the next one,** so timing is planned only one piece ahead. Soil-dependent speed (06, question 1) fits this: each piece reads the soil ahead and sets its own duration. A road trip planned hours ahead can't react like that and is re-planned instead.
 - **Re-planning.** Whatever changes a plan (a player command, a breakdown, weather making the field unworkable) is itself an event. It cancels the trip's future events, takes `PositionAt(Now)` as the new start, plans a new path and schedules its events.
-- **A small inaccuracy.** A piece's effects are applied at its start, so the ground under the end of a piece changes a fraction of a second early. A machine following closer than one piece length could see that. It's negligible, and still deterministic.
+- **A piece changes the ground once the machine has passed its end.** A machine that stops never changes ground it hasn't reached. The ground under an unfinished piece changes a fraction of a second late, which a machine following closer than one piece length could see. It's negligible, and still deterministic.
 
 ### Machines working together
 
@@ -165,5 +171,5 @@ The model works only for things that can be predicted. Anything that needs const
 
 - **The total work in one game day is the same at every speed.** At maximum speed that work has to fit into one real second. The event queue removes per-frame overhead, not that work.
 - **The heaviest expected load** is the per-pixel soil effects of field passes. As a rough figure, one 6 m implement working 10 hours on 0.5 m pixels touches a few million pixels a day. Several machines working at once at maximum speed will saturate the CPU.
-- **Frame budget.** If the advance can't reach its target within the budget (for example 10 ms of a frame), it stops early and the next frame continues from `Now`. The effective speed drops; the resolution never does. The UI shows the actual speed next to the requested one. Maximum speed is a ceiling, not a promise.
+- **Frame budget.** If the advance can't reach its target within the budget (for example 10 ms of a frame), the client stops asking and the next frame continues from `Now`. The effective speed drops; the resolution never does. The UI shows the actual speed next to the requested one. Maximum speed is a ceiling, not a promise.
 - **Nothing loops over all entities each frame.** Idle machines, idle fields and untouched soil cost nothing until an event reaches them. This fits the lazy soil catch-up (`lastUpdatedTick`, spec §1.3), which would hold the simulation time of the cell's last update. The spec declares it as an `int`. Counted in milliseconds, an `int` overflows after about 24.8 days, so adopting this model means changing it to a `long` or storing a coarser unit (an edit to 04a, logged in 04).

@@ -26,7 +26,7 @@ The reference point is Farming Simulator, as a baseline to beat on agronomic and
 - **Engine:** decided — Godot, in 3D (01).
 - **Architecture:** the direction is agreed but not finalized.
 - **Multiplayer:** required (01). The networking model is open (06).
-- **Simulation clock:** decided — an event queue (03), not built yet. Moving vehicles are never checked against each other (03).
+- **Simulation clock:** decided — an event queue (03). It runs the prototype's field work. Moving vehicles are never checked against each other (03).
 - **Map source:** decided — players make maps from their own imagery in the map editor (02).
 - **Map content and access:** decided — fields, roads, entrances, boundaries and farmyards; vehicles reach fields from a farmyard (02).
 - **Fields during play:** decided — one crop per field, and the player can split and join fields (02).

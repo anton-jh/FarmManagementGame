@@ -7,7 +7,7 @@ namespace FarmGame.Core.Simulation;
 /// the matching machine that is free first. Stands in for the player's decisions. Fields are taken in the order they
 /// become ready, so planning further ahead only adds to the plan and never changes it.
 /// </summary>
-internal sealed class WorkPlanner
+internal sealed class WorkPlanner : IEventHandler
 {
     private sealed class FieldRound(WorkedField field, IReadOnlyDictionary<ImplementId, FieldPassPlan> passes, int nextStep)
     {
@@ -16,15 +16,19 @@ internal sealed class WorkPlanner
         public int NextStep { get; set; } = nextStep;
     }
 
+    private readonly EventQueue _events;
     private readonly PrototypeConfig _config;
     private readonly IReadOnlyList<Machine> _machines;
 
     /// <summary>Fields by when they are ready; those ready together go in field ID order.</summary>
     private readonly PriorityQueue<FieldRound, (long ReadyMs, int FieldId)> _ready = new();
+    private readonly long _planAheadMs;
     private int _jobsPlanned;
 
-    public WorkPlanner(PrototypeConfig config, IReadOnlyList<Machine> machines)
+    public WorkPlanner(EventQueue events, PrototypeConfig config, long planAheadMs, IReadOnlyList<Machine> machines)
     {
+        _events = events;
+        _planAheadMs = planAheadMs;
         _config = config;
         _machines = machines;
     }
@@ -32,11 +36,23 @@ internal sealed class WorkPlanner
     public void Add(WorkedField field, IReadOnlyDictionary<ImplementId, FieldPassPlan> passes, int firstStep) =>
         _ready.Enqueue(new FieldRound(field, passes, firstStep), (0, field.Pixels.Field.Id.Value));
 
-    /// <summary>Plans every step whose field is ready by <paramref name="ms"/>.</summary>
-    public void PlanUntil(long ms)
+    EventOrder IEventHandler.Order => new(EventPhase.Planning, 0);
+
+    public override string ToString() => "the work planner";
+
+    /// <summary>Starts planning. Called once, after every field is added.</summary>
+    public void Start() => _events.Schedule(_events.NowMs, this);
+
+    /// <summary>Plans every step whose field is ready within the time planned ahead, and comes back when the next one is.</summary>
+    void IEventHandler.Handle(long nowMs)
     {
-        while (_ready.TryPeek(out var round, out var key) && key.ReadyMs <= ms)
+        while (_ready.TryPeek(out var round, out var key))
         {
+            if (key.ReadyMs > nowMs + _planAheadMs)
+            {
+                _events.Schedule(key.ReadyMs - _planAheadMs, this);
+                return;
+            }
             _ready.Dequeue();
             var step = Plan(round, _config.Cycle[round.NextStep], key.ReadyMs);
             round.Field.Add(step);

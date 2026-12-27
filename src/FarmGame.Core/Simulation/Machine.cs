@@ -50,13 +50,10 @@ public sealed class Machine
         FreeFromMs = job.EndMs;
     }
 
-    /// <summary>Drops the jobs finished by <paramref name="nowMs"/>.</summary>
-    internal void AdvanceTo(long nowMs)
+    /// <summary>Ends the job under way. The machine stays where it ended.</summary>
+    internal void Finish(Job job)
     {
-        while (_jobs.TryPeek(out var job) && job.EndMs <= nowMs)
-        {
-            _restingPose = job.Plan.PoseAt(job.Plan.DurationMs);
-            _jobs.Dequeue();
-        }
+        if (!_jobs.TryDequeue(out var current) || current != job) throw new InvalidOperationException($"{Name} finished {job}, but was on {current}.");
+        _restingPose = job.Plan.PoseAt(job.Plan.DurationMs);
     }
 }

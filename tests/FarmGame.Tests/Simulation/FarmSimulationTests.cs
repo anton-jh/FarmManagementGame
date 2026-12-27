@@ -51,6 +51,18 @@ public sealed class FarmSimulationTests
         }
     }
 
+    [Theory]
+    [InlineData(1, 0x100ed284d610b031UL)]
+    [InlineData(4, 0xa4110f4ab2a2ab65UL)]
+    [InlineData(1204, 0x6b777a2f962631b5UL)]
+    [InlineData(3000, 0xfb9fa044145ae1a5UL)]
+    public void The_farm_reaches_a_known_state(int hours, ulong ground)
+    {
+        var simulation = new FarmSimulation(Map(), Config);
+        simulation.AdvanceTo(hours * HourMs);
+        Assert.Equal(ground, simulation.Ground.StateHash());
+    }
+
     [Fact]
     public void Real_time_frames_give_the_same_result_as_one_step()
     {

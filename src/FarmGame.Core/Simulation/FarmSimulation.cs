@@ -8,17 +8,17 @@ namespace FarmGame.Core.Simulation;
 
 /// <summary>
 /// The prototype farm: some fields go round a fixed cycle of work and growth, the rest stand still. Time is whole
-/// milliseconds. The state at a time doesn't depend on the steps taken to get there, because everything that happens
-/// has an exact time and worked fields share no pixels.
+/// milliseconds. Everything that happens is an event with an exact time, so the state at a time doesn't depend on
+/// the steps taken to get there.
 /// </summary>
 public sealed class FarmSimulation
 {
     private const double MachineSpacingMetres = 14;
 
+    private readonly EventQueue _events = new();
     private readonly WorkedField[] _worked;
     private readonly Dictionary<FieldId, WorkedField> _workedById;
     private readonly Machine[] _machines;
-    private readonly WorkPlanner _planner;
     private readonly DateTime _start;
 
     public FarmSimulation(CheckedMap map, PrototypeConfig config)
@@ -38,7 +38,7 @@ public sealed class FarmSimulation
             .Select((m, i) => new Machine(new MachineId(i + 1), m.Name, config.Implement(m.Implement),
                 new MachinePose(yard.X + i * MachineSpacingMetres / World.MetresPerPixel, yard.Y, 0, -1, false)))
             .ToArray();
-        _planner = new WorkPlanner(config, _machines);
+        var planner = new WorkPlanner(_events, config, PlanAheadMs, _machines);
 
         // The fields nearest the farmyard are worked, each starting at a different work step.
         var workSteps = Enumerable.Range(0, config.Cycle.Count).Where(i => config.Cycle[i] is WorkStep).ToArray();
@@ -51,13 +51,14 @@ public sealed class FarmSimulation
         for (var i = 0; i < worked.Length; i++)
         {
             var firstStep = workSteps[i % workSteps.Length];
-            _worked[i] = new WorkedField(worked[i], Ground, CoverAfter(config, (firstStep + config.Cycle.Count - 1) % config.Cycle.Count));
+            _worked[i] = new WorkedField(worked[i], _events, Ground, CoverAfter(config, (firstStep + config.Cycle.Count - 1) % config.Cycle.Count));
             var direction = WorkDirection.For(worked[i].Field);
             var passes = config.Cycle.OfType<WorkStep>().Select(s => s.Implement).Distinct()
                 .ToDictionary(id => id, id => new FieldPassPlan(worked[i].Pixels, direction, config.Implement(id), World.MetresPerPixel, World.WidthPx));
-            _planner.Add(_worked[i], passes, firstStep);
+            planner.Add(_worked[i], passes, firstStep);
         }
         _workedById = _worked.ToDictionary(f => f.Pixels.Field.Id);
+        planner.Start();
         AdvanceTo(0);
     }
 
@@ -65,7 +66,7 @@ public sealed class FarmSimulation
 
     public GroundLayer Ground { get; }
 
-    public long NowMs { get; private set; }
+    public long NowMs => _events.NowMs;
 
     public IReadOnlyList<WorkedField> WorkedFields => _worked;
 
@@ -81,14 +82,7 @@ public sealed class FarmSimulation
     public DateTime DateAt(long ms) => _start.AddTicks(ms * TimeSpan.TicksPerMillisecond);
 
     /// <summary>Runs the simulation up to and including <paramref name="ms"/>.</summary>
-    public void AdvanceTo(long ms)
-    {
-        ArgumentOutOfRangeException.ThrowIfLessThan(ms, NowMs);
-        _planner.PlanUntil(ms + PlanAheadMs);
-        foreach (var field in _worked) field.AdvanceTo(ms);
-        foreach (var machine in _machines) machine.AdvanceTo(ms);
-        NowMs = ms;
-    }
+    public void AdvanceTo(long ms) => _events.AdvanceTo(ms);
 
     /// <summary>A hash of the whole simulation state, for comparing runs. Work that hasn't started isn't part of it.</summary>
     public ulong StateHash()
