@@ -33,6 +33,8 @@ For example, two cultivators share a job, a drill follows them, and a roller wai
 |---|---|
 | Work | No ground is left to claim, and none can become available |
 | Change implement | The vehicle has reached the implement and swapped |
+| Leave trailer | The trailer is parked at the chosen spot |
+| Collect trailer | The trailer has been emptied at the bin site |
 | Wait | Its condition is met |
 | Drive | The vehicle arrives |
 
@@ -59,10 +61,12 @@ For example, two cultivators share a job, a drill follows them, and a roller wai
 
 ### Emptying combines
 
-- A combine empties into a trailer: one that a support job brings to it, or one left at the field's edge, with or without a tractor.
-- When its tank is full, it empties into a trailer at the field's edge if one has room, and then goes on with its work.
+- A combine empties into a trailer: one that a support job brings to it, or one left on the field, with or without a tractor.
+- When its tank is full, it drives to a trailer left on the field if one has room, empties into it, and then goes on with its work.
 - With no trailer to empty into, it pauses its work until there is one, and the player is alerted.
 - A combine never drives to a bin site by itself.
+- **A trailer is an implement.** Leaving one on a field, and collecting it and emptying it at a bin site, are steps in a tractor's queue. One tractor can keep several trailers moving.
+- The player chooses where a trailer is left: anywhere on the field.
 
 ### Support jobs
 
