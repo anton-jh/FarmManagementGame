@@ -53,7 +53,7 @@ Because the simulation is separate from rendering, it can run with no rendering 
 
 ### ECS (Entity Component System)
 
-Candidates for ECS are things that exist in large numbers and need spatial or behavioural simulation: vehicles, implements, workers, animals, crops, objects and buildings.
+Candidates for ECS are things that exist in large numbers and need spatial or behavioural simulation: vehicles, implements, animals, crops, objects and buildings.
 
 Not everything has to be an entity. A field object holds only field-wide data (identity, ownership, contracts, its mask) and probably fits better as a conventional domain object. Its spatial state lives in the per-pixel layers, not on the object.
 
@@ -63,6 +63,6 @@ Not everything has to be an entity. A field object holds only field-wide data (i
 Game
 ├── Simulation   — Farm, Fields, Crops, Economy, Weather, Time
 ├── World        — Spatial data (per-pixel layers), Terrain, Map
-├── Entities     — Vehicles, Equipment, Workers
+├── Entities     — Vehicles, Equipment
 └── Rendering    — Camera, Map renderer, Entity renderer, UI
 ```

@@ -77,14 +77,20 @@ Multiplayer is a requirement (01-architecture), but how it works isn't decided.
 - **Time control:** who sets the game speed, anywhere from real time to the maximum (question 1)?
 - **Joining and reconnecting:** how does a player get the current world state?
 
-## 8. Planning jobs
+## 8. Vehicles and jobs
 
-Players should be able to queue up jobs for their machines in the timeline. How isn't decided. Ideas:
+Decided (2026-12-27): the player dispatches every job, there are no drivers, and vehicles can share or follow each other's work (07-vehicles-and-jobs). What remains open:
 
-- **Machine first:** select a machine, then click fields in the order it should work them. Drag a job in the timeline to move it or give it to another machine.
-- **Field first:** select a field and choose the work. The game shows the earliest free slot in the timeline, and the player confirms or drags it.
-
-Until then the prototype plans jobs by itself (03, Prototype jobs).
+- **Adopting the queue and job design** considered in 07.
+- **Planning in the interface:** besides selecting a vehicle and clicking fields (07), two more ideas:
+  - **Field first:** select a field and choose the work. The game shows the earliest free slot in the timeline, and the player confirms or drags it.
+  - **Dragging:** drag a job in the timeline to move it or give it to another vehicle.
+- **Different working widths** on the same job: how do the vehicles divide the ground?
+- **Following:** how much finished ground must there be before a following vehicle starts or resumes, so that it doesn't keep stopping?
+- **Support vehicles:** a grain cart serving combines has no ground of its own. How is it planned? How the transfer itself could work is considered in 03 (Machines working together).
+- **Wet ground default:** stop or carry on? And how much of the ground must be unworkable before a vehicle stops?
+- **Share of the field** that has to meet a condition: which default, and can the player change it?
+- **Two crops in one field:** the per-pixel state could hold them. Should the game allow it?
 
 ## 9. Weather
 

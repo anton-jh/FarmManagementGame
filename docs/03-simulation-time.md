@@ -26,7 +26,7 @@ The prototype has passes of this kind: straight swaths across the field's narrow
 - Machines don't drive between fields yet: they wait where the last job ended and are at the next one when it starts.
 - The simulation starts at midnight on the config's `startDate`. Nothing depends on the season yet.
 
-This stands in for player decisions (06, question 8).
+This stands in for player decisions (07-vehicles-and-jobs).
 
 How a pass handles changes while it is under way: re-planning is considered (Clock model, Driving). It isn't decided (06, question 1).
 

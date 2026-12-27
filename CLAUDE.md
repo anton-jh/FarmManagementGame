@@ -18,6 +18,7 @@ Start with `docs/00-index.md`, then read only what the task touches.
 - Map, fields, per-pixel state: `docs/02-world-and-map.md`
 - Clocks and update frequency: `docs/03-simulation-time.md`
 - Soil: `docs/04-soil-model.md` first (guide and known issues), then the relevant sections of `docs/04a-soil-implement-effects-spec.md`
+- Vehicles, implements, jobs: `docs/07-vehicles-and-jobs.md`
 - Status and phases: `docs/05-roadmap.md`
 - Undecided design points: `docs/06-open-questions.md`
 
