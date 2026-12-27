@@ -37,7 +37,12 @@ public sealed class FarmSimulationTests
     internal static readonly VehicleId Combine = new(1), Combine2 = new(2), Cultivator = new(3), Cultivator2 = new(4), Drill = new(5);
 
     /// <summary>What the tests attach to the tractor of the same name.</summary>
-    internal static readonly ImplementId CultivatorImplement = new("cultivator1"), Cultivator2Implement = new("cultivator2"), DrillImplement = new("drill1");
+    internal static readonly ImplementId CultivatorImplement = new("cultivator1"), Cultivator2Implement = new("cultivator2"), DrillImplement = new("drill1"),
+        Harrow = new("harrow1"), FrontCultivator = new("frontCultivator1"), Header1 = new("header1"), Header2 = new("header2");
+
+    internal static readonly MountPlace Hitch = new(MountPoint.Hitch), Rear = new(MountPoint.RearThreePoint), Front = new(MountPoint.FrontThreePoint),
+        Header = new(MountPoint.Header),
+        OnHarrow = new(MountPoint.RearThreePoint, Harrow);
 
     /// <summary>
     /// A game where every kind of command is used, some while the vehicle is driving or working. The fields start
@@ -45,20 +50,26 @@ public sealed class FarmSimulationTests
     /// </summary>
     private static readonly (long AtMs, Command Command)[] Game =
     [
-        (0, new AddFieldWork(Combine, new FieldId(4), ImplementKind.Harvesting)),
-        (0, new AddFieldWork(Combine2, new FieldId(4), ImplementKind.Harvesting)),
-        (0, new AddAttachImplement(Cultivator, CultivatorImplement)),
-        (0, new AddFieldWork(Cultivator, new FieldId(4), ImplementKind.Tillage)),
-        (0, new AddFieldWork(Cultivator, new FieldId(1), ImplementKind.Tillage)),
-        (0, new AddAttachImplement(Drill, DrillImplement)),
-        (0, new AddFieldWork(Drill, new FieldId(4), ImplementKind.Seeding)),
-        (20_123, new AddFieldWork(Drill, new FieldId(1), ImplementKind.Seeding)),
+        (0, new AddFieldWork(Combine, new FieldId(4))),
+        (0, new AddFieldWork(Combine2, new FieldId(4), new JobId(1))),
+        (0, new AddAttachImplement(Cultivator, CultivatorImplement, Hitch)),
+        (0, new AddFieldWork(Cultivator, new FieldId(4))),
+        (0, new AddFieldWork(Cultivator, new FieldId(1))),
+        (0, new AddAttachImplement(Drill, DrillImplement, Rear)),
+        (0, new AddFieldWork(Drill, new FieldId(4))),
+        (20_123, new AddFieldWork(Drill, new FieldId(1))),
         (45_678, new MoveStep(Drill, new StepId(8), 0)),
         (1_000_777, new RemoveStep(Combine, new StepId(1))),
         (HourMs, new AddDriveToFarmyard(Combine)),
-        (2 * HourMs, new AddFieldWork(Combine, new FieldId(4), ImplementKind.Harvesting)),
-        (3 * HourMs, new AddDetachImplement(Drill)),
-        (3 * HourMs, new AddAttachImplement(Cultivator2, DrillImplement)),
+        (2 * HourMs, new AddFieldWork(Combine, new FieldId(3))),
+        (3 * HourMs, new AddDetachImplement(Drill, DrillImplement)),
+        (3 * HourMs, new AddAttachImplement(Cultivator2, Harrow, Rear)),
+        (3 * HourMs, new AddAttachImplement(Cultivator2, DrillImplement, OnHarrow)),
+        (3 * HourMs, new AddFieldWork(Cultivator2, new FieldId(3))),
+        (3 * HourMs, new AddFieldWork(Cultivator2, new FieldId(2))),
+        (3 * HourMs, new MoveJob(new FieldId(3), new JobId(7), 0)),
+        (3 * HourMs + 600_123, new SwitchImplement(Cultivator2, new StepId(14), DrillImplement, false)),
+        (3 * HourMs + 1_234_567, new RemoveJob(new FieldId(3), new JobId(7))),
     ];
 
     private static FarmSimulation Play(CheckedMap map, long endMs, Func<long> step)
@@ -135,7 +146,7 @@ public sealed class FarmSimulationTests
         var simulation = Play(Map(), HourMs / 2, () => 60_000);
         var before = simulation.StateHash();
         foreach (var vehicle in simulation.Vehicles) _ = vehicle.PoseAt(simulation.NowMs);
-        foreach (var field in simulation.Fields) _ = field.Job?.WorkedShareAt(simulation.NowMs);
+        foreach (var field in simulation.Fields) _ = field.Jobs.FirstOrDefault()?.WorkedShareAt(simulation.NowMs);
         Forecast.Run(simulation.Copy());
         Assert.Equal(before, simulation.StateHash());
     }
@@ -207,7 +218,7 @@ public sealed class FarmSimulationTests
         simulation.AdvanceTo(1);
         Assert.Equal(revisions, Revisions(ground));
 
-        simulation.Apply(new AddFieldWork(Combine, new FieldId(4), ImplementKind.Harvesting));
+        simulation.Apply(new AddFieldWork(Combine, new FieldId(4)));
         simulation.AdvanceTo(HourMs / 2);
         var after = Revisions(ground);
         var changed = Enumerable.Range(0, cells.Length).Where(i => cells[i] != ground.Cells[i])
@@ -222,10 +233,13 @@ public sealed class FarmSimulationTests
     [Theory]
     [InlineData("\"speedKmPerHour\": 6", "\"speedKmPerHour\": 0", "farm.json: 'header1' must have a positive 'speedKmPerHour', got 0.")]
     [InlineData("\"worksOn\": [\"ripeCrop\"]", "\"worksOn\": []", "farm.json: 'header1' has nothing in 'worksOn'.")]
-    [InlineData("\"worksOn\": [\"ripeCrop\"]", "\"worksOn\": [\"stubble\"]", "farm.json: 'header1' can't work the ground it leaves, or it would never be done.")]
-    [InlineData("\"header2\"", "\"drill1\"", "farm.json: there are two implements called 'drill1'.")]
+    [InlineData("\"worksOn\": [\"ripeCrop\"]", "\"worksOn\": [\"stubble\"]", "farm.json: 'header1' has the same ground in 'worksOn' and 'passesOver'.")]
+    [InlineData("\"implement\": \"header2\"", "\"implement\": \"header1\"", "farm.json: 'header1' is attached twice.")]
+    [InlineData("\"implement\": \"header2\"", "\"implement\": \"drill1\"", "farm.json: 'Combine 2' can't start with 'drill1' at that mounting point.")]
+    [InlineData("\"rearThreePoint\", \"hitch\"]", "\"hitch\", \"hitch\"]", "farm.json: 'Tractor 1' has the same mounting point twice in 'mountPoints'.")]
+    [InlineData("\"id\": \"header2\"", "\"id\": \"drill1\"", "farm.json: there are two implements called 'drill1'.")]
     [InlineData("\"Combine 2\"", "\"Combine 1\"", "farm.json: there are two vehicles called 'Combine 1'.")]
-    [InlineData("\"Tractor 3\", \"roadSpeedKmPerHour\": 40", "\"Tractor 3\", \"roadSpeedKmPerHour\": 10", "farm.json: 'Tractor 3' must have a 'roadSpeedKmPerHour' no lower than its field speed, got 10.")]
+    [InlineData("\"Tractor 3\", \"kind\": \"tractor\", \"roadSpeedKmPerHour\": 40", "\"Tractor 3\", \"kind\": \"tractor\", \"roadSpeedKmPerHour\": 10", "farm.json: 'Tractor 3' must have a 'roadSpeedKmPerHour' no lower than its field speed, got 10.")]
     [InlineData("\"forecastDays\": 120", "\"forecastDays\": 0", "farm.json: 'forecastDays' must be from 1 to 3650, got 0.")]
     [InlineData("\"fieldWeight\": 3", "\"fieldWeight\": 0.5", "farm.json: 'driving' must have a 'fieldWeight' of at least 1, got 0.5.")]
     [InlineData("\"hours\": 240", "\"hours\": -1", "farm.json: 'growth' has a rule with 'hours' -1; it must be positive.")]

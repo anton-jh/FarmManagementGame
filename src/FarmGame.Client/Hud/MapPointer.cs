@@ -98,7 +98,7 @@ public sealed partial class MapPointer : Control
     {
         if (_picking.Vehicle is { } picksFor)
         {
-            if (FieldUnder(at) is { } picked) _orders.Give(new AddFieldWork(picksFor.Id, picked.Field.Id, _picking.Kind));
+            if (FieldUnder(at) is { } picked) AddWork(picksFor, _simulation.Field(picked.Field.Id)!, at);
             return;
         }
         switch (_labels.At(at) ?? _vehicles.At(_camera, at))
@@ -113,6 +113,20 @@ public sealed partial class MapPointer : Control
                 _windows.Open(field);
                 break;
         }
+    }
+
+    /// <summary>On a field that has jobs, the player chooses between joining one and a new pass.</summary>
+    private void AddWork(Vehicle vehicle, FarmField field, Vector2 at)
+    {
+        void Add(JobId? join) => _orders.Give(new AddFieldWork(vehicle.Id, field.Pixels.Field.Id, join));
+        if (field.Jobs.Count == 0)
+        {
+            Add(null);
+            return;
+        }
+        var items = field.Jobs.Select(job => new HudMenuItem($"Join {HudText.JobName(job, _simulation)}", () => Add(job.Id)))
+            .Append(new HudMenuItem(field.Jobs.Count == 1 ? "New job when that is done" : "New job when those are done", () => Add(null)));
+        HudMenu.Open(this, at, items.ToList());
     }
 
     private FieldPixels? FieldUnder(Vector2 at)

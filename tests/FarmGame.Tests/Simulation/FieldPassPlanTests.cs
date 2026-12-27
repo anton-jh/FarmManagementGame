@@ -11,7 +11,7 @@ public sealed class FieldPassPlanTests
 {
     private const int MapWidth = 200;
 
-    private static readonly Implement Cultivator = new(new ImplementId("c"), "Cultivator", ImplementKind.Tillage, 6, 10, 18, ValueList.Of(GroundCover.Stubble), GroundCover.Cultivated);
+    private static readonly PassSettings Cultivator = new(6, 10, 18);
 
     public static TheoryData<string> Shapes => ["rectangle", "slanted", "with island", "one pixel"];
 
@@ -69,7 +69,7 @@ public sealed class FieldPassPlanTests
                 var along = dx * pose.DirectionX + dy * pose.DirectionY;
                 var across = dy * pose.DirectionX - dx * pose.DirectionY;
                 Assert.InRange(along, -FieldPassPlan.PieceLengthMetres - 0.01, 0.01);
-                Assert.InRange(across, -Cultivator.WorkingWidthMetres / 2 - 0.01, Cultivator.WorkingWidthMetres / 2 + 0.01);
+                Assert.InRange(across, -Cultivator.WidthMetres / 2 - 0.01, Cultivator.WidthMetres / 2 + 0.01);
             }
         }
     }

@@ -1,3 +1,4 @@
+using FarmGame.Core.Collections;
 using FarmGame.Core.Routing;
 using FarmGame.Core.FieldWork;
 using FarmGame.Core.Ground;
@@ -23,6 +24,7 @@ public sealed class FarmSimulation
     private readonly RoutePlanner _routes;
     private readonly PrototypeConfig _config;
     private int _stepsAdded;
+    private int _jobsAdded;
 
     public FarmSimulation(CheckedMap map, PrototypeConfig config)
         : this(map, config, new TravelGraph(map, config.Driving.HeadlandMetres))
@@ -48,8 +50,10 @@ public sealed class FarmSimulation
         // The vehicles are parked in a row at the first farmyard, with the implements in a row of their own.
         var yard = map.Definition.Roads().Node(map.Definition.Farmyards[0].Node).Position;
         VehiclePose Spot(int row, int place) => new(yard.X + place * SpacingMetres / World.MetresPerPixel, yard.Y + row * SpacingMetres / World.MetresPerPixel, 0, -1, false);
+        MountedImplements AtStart(VehicleConfig vehicle) => (vehicle.Attached ?? []).Aggregate(
+            new MountedImplements(vehicle.MountPoints), (mounted, a) => mounted.With(config.Implements.First(i => i.Id == a.Implement), new MountPlace(a.Point)));
         _vehicles = config.Vehicles
-            .Select((v, i) => new Vehicle(this, new VehicleId(i + 1), v.Name, v.BuiltIn, new DrivingSpeeds(v.RoadSpeedKmPerHour, v.FieldSpeedKmPerHour), Spot(0, i), graph.Yard))
+            .Select((v, i) => new Vehicle(this, new VehicleId(i + 1), v.Name, v.Kind, AtStart(v), new DrivingSpeeds(v.RoadSpeedKmPerHour, v.FieldSpeedKmPerHour), Spot(0, i), graph.Yard))
             .ToArray();
         Implements = config.Implements.Select((implement, i) => new FarmImplement(implement, Spot(1, i))).ToArray();
     }
@@ -64,6 +68,7 @@ public sealed class FarmSimulation
         _routes = new RoutePlanner(TravelGraph, _config.Driving, Ground);
         _commands = [.. other._commands];
         _stepsAdded = other._stepsAdded;
+        _jobsAdded = other._jobsAdded;
         _fields = other._fields.Select(f => new FarmField(f, this)).ToArray();
         _fieldsById = _fields.ToDictionary(f => f.Pixels.Field.Id);
         Implements = other.Implements;
@@ -82,7 +87,7 @@ public sealed class FarmSimulation
     /// <summary>In the config's order.</summary>
     public IReadOnlyList<Vehicle> Vehicles => _vehicles;
 
-    /// <summary>The implements tractors can attach, in the config's order.</summary>
+    /// <summary>All implements, attached or not, in the config's order.</summary>
     public IReadOnlyList<FarmImplement> Implements { get; }
 
     /// <summary>Every command applied so far. Starting again and applying them at their times gives the same state.</summary>
@@ -102,11 +107,15 @@ public sealed class FarmSimulation
 
     public FarmImplement? Implement(ImplementId id) => Implements.FirstOrDefault(i => i.Implement.Id == id);
 
-    /// <summary>The vehicle an implement is attached to, or null if it is in its place in the farmyard.</summary>
+    /// <summary>The vehicle an implement is attached to, or null if it is in its spot in the farmyard.</summary>
     public Vehicle? HolderOf(ImplementId id)
     {
         foreach (var vehicle in _vehicles)
-            if (vehicle.Implement is { } implement && implement.Id == id) return vehicle;
+        {
+            var items = vehicle.Mounted.Items;
+            for (var i = 0; i < items.Count; i++)
+                if (items[i].Implement.Id == id) return vehicle;
+        }
         return null;
     }
 
@@ -123,48 +132,85 @@ public sealed class FarmSimulation
     /// <summary>Applies a command now, or changes nothing and returns why it can't be.</summary>
     public string? Apply(Command command)
     {
-        if (_vehicles.FirstOrDefault(v => v.Id == command.Vehicle) is not { } vehicle) return $"There is no {command.Vehicle}.";
-        VehicleStep? StepWith(StepId id) => vehicle.Steps.FirstOrDefault(s => s.Id == id);
-        const string stepIsGone = "The vehicle has already done this.";
-        Action apply;
-        switch (command)
+        var refusal = command switch
         {
-            case AddFieldWork add:
-                if (Field(add.Field) is null) return $"There is no field {add.Field.Value}.";
-                if (!TravelGraph.HasGround(add.Field)) return "No vehicle can drive on this field.";
-                if (vehicle.BuiltIn is { } builtIn && builtIn.Kind != add.Kind) return $"{vehicle.Name} can't do this kind of work.";
-                apply = () => vehicle.Add(new WorkField(new StepId(++_stepsAdded), add.Field, add.Kind));
-                break;
-            case AddDriveToFarmyard:
-                apply = () => vehicle.Add(new DriveToFarmyard(new StepId(++_stepsAdded)));
-                break;
-            case AddAttachImplement attach:
-                if (vehicle.BuiltIn is not null) return $"{vehicle.Name} can't attach implements.";
-                if (Implement(attach.Implement) is null) return $"There is no implement '{attach.Implement}'.";
-                apply = () => vehicle.Add(new AttachImplement(new StepId(++_stepsAdded), attach.Implement));
-                break;
-            case AddDetachImplement:
-                if (vehicle.BuiltIn is not null) return $"{vehicle.Name} can't detach its implement.";
-                apply = () => vehicle.Add(new DetachImplement(new StepId(++_stepsAdded)));
-                break;
-            case RemoveStep remove:
-                if (StepWith(remove.Step) is not { } removed) return stepIsGone;
-                apply = () => vehicle.Move(removed, null);
-                break;
-            case MoveStep move:
-                if (StepWith(move.Step) is not { } moved) return stepIsGone;
-                if (move.Position < 0 || move.Position >= vehicle.Steps.Count) return $"The queue has no place {move.Position}.";
-                apply = () => vehicle.Move(moved, move.Position);
-                break;
-            default:
-                throw new ArgumentException($"Unknown command {command.GetType().Name}.", nameof(command));
-        }
-        apply();
+            VehicleCommand to => _vehicles.FirstOrDefault(v => v.Id == to.Vehicle) is { } vehicle ? Apply(to, vehicle) : $"There is no {to.Vehicle}.",
+            JobCommand about => Field(about.Field) is { } field && field.Job(about.Job) is { } job ? Apply(about, field, job) : "The job is already done.",
+            _ => throw new ArgumentException($"Unknown command {command.GetType().Name}.", nameof(command)),
+        };
+        if (refusal is not null) return refusal;
         _commands.Add(new LoggedCommand(NowMs, command));
         // Whatever the command set off right now has happened when this returns.
         AdvanceTo(NowMs);
         return null;
     }
+
+    private string? Apply(VehicleCommand command, Vehicle vehicle)
+    {
+        const string stepIsGone = "The vehicle has already done this.";
+        VehicleStep? StepWith(StepId id) => vehicle.Steps.FirstOrDefault(s => s.Id == id);
+        switch (command)
+        {
+            case AddFieldWork add:
+                if (Field(add.Field) is not { } field) return $"There is no field {add.Field.Value}.";
+                if (!TravelGraph.HasGround(add.Field)) return "No vehicle can drive on this field.";
+                if (add.Join is { } joined && field.Job(joined) is null) return "The job is already done.";
+                if (add.Join is null) field.AddJob(new JobId(++_jobsAdded));
+                vehicle.Add(new WorkField(NextStep(), add.Field, add.Join ?? new JobId(_jobsAdded), ValueList<ImplementId>.Empty));
+                return null;
+            case AddDriveToFarmyard:
+                vehicle.Add(new DriveToFarmyard(NextStep()));
+                return null;
+            case AddAttachImplement attach:
+                if (Implement(attach.Implement)?.Implement is not { } implement) return $"There is no implement '{attach.Implement}'.";
+                if (!implement.Fits.Contains(attach.Place.Point)) return $"{implement.Name} doesn't fit there.";
+                var hasPlace = attach.Place.Carrier is { } carrier
+                    ? carrier != implement.Id && Implement(carrier)?.Implement.Offers?.Contains(attach.Place.Point) == true
+                    : vehicle.MountPoints.Contains(attach.Place.Point);
+                if (!hasPlace) return $"{vehicle.Name} has nowhere to attach {implement.Name}.";
+                vehicle.Add(new AttachImplement(NextStep(), implement.Id, attach.Place));
+                return null;
+            case AddDetachImplement detach:
+                if (Implement(detach.Implement) is null) return $"There is no implement '{detach.Implement}'.";
+                vehicle.Add(new DetachImplement(NextStep(), detach.Implement));
+                return null;
+            case RemoveStep remove:
+                if (StepWith(remove.Step) is not { } removed) return stepIsGone;
+                vehicle.Remove(s => s == removed);
+                return null;
+            case MoveStep move:
+                if (StepWith(move.Step) is not { } moved) return stepIsGone;
+                if (move.Position < 0 || move.Position >= vehicle.Steps.Count) return $"The queue has no place {move.Position}.";
+                vehicle.Move(moved, move.Position);
+                return null;
+            case SwitchImplement change:
+                if (StepWith(change.Step) is not { } step) return stepIsGone;
+                if (step is not WorkField work) return "Only field work uses implements.";
+                if (Implement(change.Implement) is null) return $"There is no implement '{change.Implement}'.";
+                var others = work.SwitchedOff.Where(i => i != change.Implement);
+                vehicle.Replace(work, work with { SwitchedOff = (change.IsOn ? others : others.Append(change.Implement)).ToValueList() });
+                return null;
+            default:
+                throw new ArgumentException($"Unknown command {command.GetType().Name}.", nameof(command));
+        }
+    }
+
+    private string? Apply(JobCommand command, FarmField field, FieldJob job)
+    {
+        switch (command)
+        {
+            case MoveJob move:
+                return field.MoveJob(job, move.Position);
+            case RemoveJob:
+                field.RemoveJob(job);
+                foreach (var vehicle in _vehicles) vehicle.Remove(s => s is WorkField work && work.Job == job.Id);
+                return null;
+            default:
+                throw new ArgumentException($"Unknown command {command.GetType().Name}.", nameof(command));
+        }
+    }
+
+    private StepId NextStep() => new(++_stepsAdded);
 
     /// <summary>A copy that goes on by itself. It can run on another thread.</summary>
     public FarmSimulation Copy() => new(this);
@@ -173,7 +219,7 @@ public sealed class FarmSimulation
     public ulong StateHash()
     {
         var hash = Ground.StateHash();
-        foreach (var value in new long[] { NowMs, _stepsAdded }.Concat(_fields.SelectMany(f => f.StateToHash())).Concat(_vehicles.SelectMany(v => v.StateToHash())))
+        foreach (var value in new long[] { NowMs, _stepsAdded, _jobsAdded }.Concat(_fields.SelectMany(f => f.StateToHash())).Concat(_vehicles.SelectMany(v => v.StateToHash())))
             hash = (hash ^ (ulong)value) * 1099511628211UL;
         return hash;
     }
@@ -185,6 +231,14 @@ public sealed class FarmSimulation
         return _routes;
     }
 
+    /// <summary>Takes away jobs that nobody has started and nobody is to do any more.</summary>
+    internal void RemoveUnusedJobs()
+    {
+        foreach (var field in _fields)
+            for (var i = field.Jobs.Count - 1; i >= 0; i--)
+                if (field.Jobs[i] is { IsStarted: false } job && !_vehicles.Any(v => v.Steps.Any(s => s is WorkField work && work.Job == job.Id))) field.RemoveJob(job);
+    }
+
     /// <summary>Lets vehicles that wait look again, if this concerns their step.</summary>
     internal void WakeVehiclesWaitingFor(Func<VehicleStep, bool> concerns)
     {
@@ -194,6 +248,6 @@ public sealed class FarmSimulation
 
     private void BringGroundUpToDate(long nowMs)
     {
-        foreach (var field in _fields) field.Job?.BringUpToDate(nowMs);
+        foreach (var field in _fields) field.BringUpToDate(nowMs);
     }
 }

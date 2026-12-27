@@ -1,68 +1,51 @@
-using FarmGame.Core.FieldWork;
-using FarmGame.Core.Ground;
+using FarmGame.Core.Maps.Geometry;
 
 namespace FarmGame.Core.Simulation;
 
-/// <summary>
-/// A vehicle's claim on a field and the pass it makes over the ground its implement can work. Breaking it off leaves
-/// the rest of the ground as it was, for a later job.
-/// </summary>
+/// <summary>Jobs are numbered in the order they are added, across all fields.</summary>
+public readonly record struct JobId(int Value);
+
+/// <summary>One pass over a whole field, and how far it is (07, Queue and jobs). It outlives the vehicles that work on it.</summary>
 public sealed class FieldJob
 {
-    private readonly GroundLayer _ground;
-    private int _nextPiece;
-
-    internal FieldJob(FarmField field, VehicleId vehicle, Implement implement, FieldPassPlan plan, GroundLayer ground)
+    internal FieldJob(JobId id, FarmField field)
     {
+        Id = id;
         Field = field;
-        Vehicle = vehicle;
-        Implement = implement;
-        Plan = plan;
-        _ground = ground;
+        Left = field.Pixels.Pixels;
     }
 
-    internal FieldJob(FieldJob other, FarmField field, GroundLayer ground)
-        : this(field, other.Vehicle, other.Implement, other.Plan, ground) => (StartMs, _nextPiece) = (other.StartMs, other._nextPiece);
+    internal FieldJob(FieldJob other, FarmField field)
+        : this(other.Id, field) => Left = other.Left;
+
+    public JobId Id { get; }
 
     public FarmField Field { get; }
 
-    public VehicleId Vehicle { get; }
+    /// <summary>The ground still to be worked, not counting what the pass under way has done.</summary>
+    internal PixelSpans Left { get; private set; }
 
-    public Implement Implement { get; }
+    /// <summary>The pass under way, if any.</summary>
+    public FieldPass? Pass => Field.Pass is { } pass && pass.Job == this ? pass : null;
 
-    public FieldPassPlan Plan { get; }
+    /// <summary>Whether any of it is done or a vehicle is on its way to it.</summary>
+    public bool IsStarted => Pass is not null || Left.PixelCount < Field.Pixels.Pixels.PixelCount;
 
-    /// <summary>When the pass started, or null while the vehicle is on its way.</summary>
-    public long? StartMs { get; private set; }
+    /// <summary>How much of the field the job has covered at <paramref name="nowMs"/>, from 0 to 1.</summary>
+    public double WorkedShareAt(long nowMs) => 1 - (double)(Left.PixelCount - (Pass?.WorkedPixelsAt(nowMs) ?? 0)) / Field.Pixels.Pixels.PixelCount;
 
-    internal int PiecesDone => _nextPiece;
-
-    internal bool IsDone => _nextPiece == Plan.PieceCount;
-
-    /// <summary>How much of the field's area is worked at <paramref name="nowMs"/>, from 0 to 1. Ground that was already worked before counts too.</summary>
-    public double WorkedShareAt(long nowMs)
+    /// <summary>Takes over what a pass has done when it ends.</summary>
+    internal void Cover(FieldPass pass, int mapWidthPx)
     {
-        var left = Plan.AllCells.Length - (StartMs is { } start ? Plan.Cells(0, Plan.PiecesDoneAt(nowMs - start)).Length : 0);
-        return 1 - (double)left / Field.Pixels.Pixels.PixelCount;
+        if (pass.PiecesDone > 0) Left = pass.IsDone ? PixelSpans.Empty : Left.Without(pass.WorkedCells, mapWidthPx);
     }
 
-    internal void Start(long nowMs) => StartMs = nowMs;
-
-    /// <summary>When the swath under way is finished.</summary>
-    internal long SwathEndMs => StartMs!.Value + Plan.SwathEndMs(_nextPiece);
-
-    /// <summary>
-    /// Applies the pieces the vehicle has finished by <paramref name="nowMs"/>. The ground under work is behind until
-    /// this is called (03, Clock model).
-    /// </summary>
-    internal void BringUpToDate(long nowMs)
+    internal IEnumerable<long> StateToHash()
     {
-        if (StartMs is not { } start) return;
-        var done = Plan.PiecesDoneAt(nowMs - start);
-        if (done == _nextPiece) return;
-        _ground.Set(Plan.Cells(_nextPiece, done), Implement.Leaves);
-        _nextPiece = done;
+        yield return Id.Value;
+        yield return Left.PixelCount;
+        if (Left.PixelCount == Field.Pixels.Pixels.PixelCount) yield break;
+        for (var y = Left.Top; y < Left.Bottom; y++)
+            foreach (var x in Left.Row(y).ToArray()) yield return ((long)y << 32) | (uint)x;
     }
-
-    public override string ToString() => $"{Implement.Name} on {Field.Pixels.Field.Name}";
 }

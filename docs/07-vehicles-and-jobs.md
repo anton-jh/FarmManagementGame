@@ -2,10 +2,10 @@
 
 How the player gets field work done: vehicles, implements, jobs and the timeline. Queues, driving and the forecast are built for single vehicles. The rest follows in steps (05, Next steps). Until shared jobs are built:
 
-- Only one vehicle at a time works a field, or is on its way to start there. Others wait at the entrance.
-- A tractor has at most one implement, and implements are parked only in the farmyard.
-- Combines have a fixed header that can't be detached.
-- Work asks for a kind of implement, and is finished when no ground is left that the implement can work. Jobs as single passes aren't built yet.
+- Only one vehicle at a time works a field, or is on its way to start there. Others wait at the entrance, also those that joined the same job.
+- A new job on a field waits until the ones before it are done. It can't follow them yet.
+- Implements are parked only in the farmyard.
+- Each vehicle that works sets its own strips, over whatever ground the job has left.
 - Each implement works certain ground covers, listed in the prototype's config.
 
 ## Principles (decided, 2026-12-27)
@@ -23,17 +23,17 @@ How the player gets field work done: vehicles, implements, jobs and the timeline
 ## Implements (decided, 2026-12-27)
 
 - **The player chooses which implement a tractor attaches.** If another vehicle has it, the tractor waits beside its place until it is free.
-- **Swapping:** if the tractor has an implement already, that one goes back to its own place, as long as the tractor is in the farmyard.
+- **Swapping:** if something is on the mounting point already, it goes back to its own place, as long as the tractor is in the farmyard. So does anything attached to it.
 - **Kinds are broad,** such as tillage, seeding and harvesting. Tractors with different tillage implements can work on the same job, and the game doesn't mind.
-- **Combines** attach and detach their headers like any other implement. Some can also tow a header on a trailer.
+- **Combines** attach and detach their headers like any other implement. A header can also be moved on a trailer, towed by the combine or by a tractor.
 - **Every attached implement works** unless the player switches it off for a step, for example to harrow without seeding.
 
-Several implements on one tractor (not built yet):
+Several implements on one vehicle:
 
-- **Mounting points:** a vehicle has places to attach implements. A tractor's can be a front three-point linkage, a rear three-point linkage and a hitch; a combine has one for its header, and sometimes a hitch. An implement fits certain ones.
+- **Mounting points:** places to attach implements: a front three-point linkage, a rear three-point linkage, a hitch or a header mount. Each vehicle's config says which it has, and each implement's which it fits. The player chooses if several are possible.
 - **Stacking:** some implements have a mounting point of their own, such as a power harrow that carries a seeder. This depends on the implement.
 - **Order:** the implements' effects are applied in their physical order on the vehicle, from front to back.
-- **Different widths:** strips are as wide as the narrowest implement that is working, so no ground is missed.
+- **Different widths:** strips are as wide as the narrowest implement that is working, so no ground is missed. The slowest one sets the speed.
 
 ## Working together (decided, 2026-12-27)
 
@@ -64,7 +64,13 @@ For example, two cultivators share a job, a drill follows them, and a roller wai
 
 - **Likely mistakes,** such as cultivating a standing crop, get a warning when the work is queued and in the timeline. The vehicle still does it.
 - **Work that can't be done,** such as harvesting a crop that isn't ripe: the vehicle waits until it can, and the player is warned.
-- **Joining or a new pass:** when the field already has a job, the player chooses every time whether to join it or add a new pass after it. If the job is finished before a vehicle arrives, the vehicle goes on to its next step.
+- **Joining or a new job:** when the field already has a job, the player chooses every time:
+  - join that job
+  - add a new job that starts right away on ground the earlier one has finished, and follows it
+  - add a new job that waits until the earlier one is done
+- **Order:** jobs on a field run in the order they were queued. The player can reorder those that haven't started, and remove any of them.
+- **A job nobody has started** disappears with the last step for it.
+- **Finished early:** if the job is finished before a vehicle arrives, the vehicle goes on to its next step.
 - **Driving is worked out:** the player queues the work, and the driving it needs follows from the queue. Attaching and detaching are steps of their own that the player queues.
 - **Shared implements:** if two vehicles are to attach the same implement at overlapping times, the later one waits. The timeline shows it while planning.
 - **Quick to use:** selecting a vehicle and clicking several fields fills its queue.

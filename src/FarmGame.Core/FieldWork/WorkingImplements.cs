@@ -1,0 +1,88 @@
+using FarmGame.Core.Ground;
+
+namespace FarmGame.Core.FieldWork;
+
+/// <summary>How a vehicle goes over a field: how far apart its strips are, how fast it works and how long a turn takes.</summary>
+public readonly record struct PassSettings(double WidthMetres, double SpeedKmPerHour, double TurnSeconds);
+
+/// <summary>Something the player probably didn't mean. The vehicle does it all the same.</summary>
+public enum WorkWarning
+{
+    DestroysCrop,
+    DestroysSeed,
+    ChangesNothing,
+}
+
+/// <summary>The implements that work in one pass, from front to back. Each meets the ground as the one before left it.</summary>
+public sealed class WorkingImplements
+{
+    private static readonly int CoverCount = Enum.GetValues<GroundCover>().Length;
+
+    private readonly IReadOnlyList<Implement> _implements;
+    private readonly GroundCover[] _leaves = Enum.GetValues<GroundCover>();
+    private readonly bool[] _canMeet = new bool[CoverCount];
+    private readonly bool[] _works = new bool[CoverCount];
+    private readonly bool[] _destroysCrop = new bool[CoverCount];
+    private readonly bool[] _destroysSeed = new bool[CoverCount];
+
+    public WorkingImplements(IReadOnlyList<Implement> implements)
+    {
+        if (implements.Count == 0) throw new ArgumentException("Nothing can't work.", nameof(implements));
+        _implements = implements;
+        for (var start = 0; start < CoverCount; start++) Follow(start);
+
+        // As narrow as the narrowest, so that no ground is missed.
+        Settings = new PassSettings(implements.Min(i => i.WorkingWidthMetres), implements.Min(i => i.SpeedKmPerHour), implements.Max(i => i.TurnSeconds));
+    }
+
+    public PassSettings Settings { get; }
+
+    /// <summary>What the pass turns ground into, indexed by its cover before.</summary>
+    public ReadOnlySpan<GroundCover> Leaves => _leaves;
+
+    /// <summary>Whether all of the ground can be worked or passed over, and at least some of it worked.</summary>
+    /// <param name="counts">The number of pixels with each cover.</param>
+    public bool CanWork(ReadOnlySpan<int> counts)
+    {
+        var worksSome = false;
+        for (var cover = 0; cover < CoverCount; cover++)
+        {
+            if (counts[cover] == 0) continue;
+            if (!_canMeet[cover]) return false;
+            worksSome |= _works[cover];
+        }
+        return worksSome;
+    }
+
+    /// <summary>The worst that is wrong with working this ground, if anything.</summary>
+    public WorkWarning? WarningFor(ReadOnlySpan<int> counts)
+    {
+        bool destroysCrop = false, destroysSeed = false, changes = false;
+        for (var cover = 0; cover < CoverCount; cover++)
+        {
+            if (counts[cover] == 0) continue;
+            destroysCrop |= _destroysCrop[cover];
+            destroysSeed |= _destroysSeed[cover];
+            changes |= (int)_leaves[cover] != cover;
+        }
+        return destroysCrop ? WorkWarning.DestroysCrop : destroysSeed ? WorkWarning.DestroysSeed : changes ? null : WorkWarning.ChangesNothing;
+    }
+
+    private void Follow(int start)
+    {
+        var cover = (GroundCover)start;
+        foreach (var implement in _implements)
+        {
+            if (implement.WorksOn.Contains(cover))
+            {
+                _works[start] = true;
+                _destroysCrop[start] |= cover.IsStandingCrop() && implement.Kind != ImplementKind.Harvesting;
+                _destroysSeed[start] |= cover == GroundCover.Drilled;
+                cover = implement.Leaves;
+            }
+            else if (implement.PassesOver?.Contains(cover) != true) return;
+        }
+        _canMeet[start] = true;
+        _leaves[start] = cover;
+    }
+}

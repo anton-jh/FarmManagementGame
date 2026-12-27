@@ -130,7 +130,7 @@ public sealed partial class Timeline : Control
         Color text;
         if (entry.Kind == ForecastKind.Wait)
         {
-            text = entry.EndMs is null ? HudTheme.Alert : HudTheme.MutedText;
+            text = HudText.Problem(entry) is not null ? HudTheme.Alert : HudTheme.MutedText;
             DrawRect(bar, text, filled: false);
         }
         else
@@ -138,12 +138,13 @@ public sealed partial class Timeline : Control
             text = isRunning ? HudTheme.DarkText : HudTheme.Text;
             DrawRect(bar, isRunning ? HudTheme.JobLeft : HudTheme.JobPlanned);
             if (isRunning && now > from) DrawRect(bar with { Size = new Vector2(Math.Min(now, to) - from, bar.Size.Y) }, HudTheme.JobDone);
+            if (entry.Warning is not null) DrawRect(bar, HudTheme.Alert, filled: false);
         }
 
         // A bar that starts behind the vehicles' names keeps its text in sight. Names that don't fit are left out, as
         // a cut-off number would be another field's.
         var textFrom = Math.Max(from, NamesWidth) + HudTheme.Gap;
-        var name = entry.Step is WorkField work && entry.Reason != WaitReason.WrongImplement
+        var name = entry.Step is WorkField work && HudText.Problem(entry) is null
             ? _simulation.Field(work.Field)!.Pixels.Field.Name
             : HudText.Describe(entry, _simulation);
         if (!_nameWidths.TryGetValue(name, out var width)) _nameWidths[name] = width = font.GetStringSize(name, fontSize: FontSize).X;

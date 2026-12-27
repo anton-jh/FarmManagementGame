@@ -29,23 +29,23 @@ public sealed class FieldPassPlan
     private readonly double _turnMs;
 
     /// <param name="mapWidthPx">Turns a pixel into the index the plan hands out.</param>
-    public FieldPassPlan(PixelSpans pixels, WorkDirection direction, Implement implement, double metresPerPixel, int mapWidthPx)
+    public FieldPassPlan(PixelSpans pixels, WorkDirection direction, PassSettings settings, double metresPerPixel, int mapWidthPx)
     {
         if (pixels.IsEmpty) throw new ArgumentException("A field without pixels can't be worked.", nameof(pixels));
 
         var length = Math.Sqrt((double)direction.X * direction.X + direction.Y * direction.Y);
         _directionX = direction.X / length;
         _directionY = direction.Y / length;
-        _turnMs = implement.TurnSeconds * 1000;
-        _turnReachPx = implement.WorkingWidthMetres / metresPerPixel * 1.5;
+        _turnMs = settings.TurnSeconds * 1000;
+        _turnReachPx = settings.WidthMetres / metresPerPixel * 1.5;
 
         // Distances are kept as whole numbers of 1 / (2 × length) pixels, measured at pixel centres.
         long Along(int x, int y) => (2L * x + 1) * direction.X + (2L * y + 1) * direction.Y;
         long Across(int x, int y) => (2L * y + 1) * direction.X - (2L * x + 1) * direction.Y;
         var unitsPerPixel = 2 * length;
-        var unitsPerSwath = implement.WorkingWidthMetres / metresPerPixel * unitsPerPixel;
+        var unitsPerSwath = settings.WidthMetres / metresPerPixel * unitsPerPixel;
         var unitsPerPiece = PieceLengthMetres / metresPerPixel * unitsPerPixel;
-        var msPerMetre = 3600.0 / implement.SpeedKmPerHour;
+        var msPerMetre = 3600.0 / settings.SpeedKmPerHour;
 
         long firstAcross = long.MaxValue, lastAcross = long.MinValue;
         ForEach(pixels, (x, y) =>

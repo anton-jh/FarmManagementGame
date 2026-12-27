@@ -85,7 +85,7 @@ public sealed partial class VehicleLabels : Control
     {
         var activity = entry.Vehicle.Activity;
         var working = activity as Working;
-        var percent = working is null ? 0 : (int)(working.Job.WorkedShareAt(_simulation.NowMs) * 100);
+        var percent = working is null ? 0 : (int)(working.Pass.Job.WorkedShareAt(_simulation.NowMs) * 100);
         if (!ReferenceEquals(activity, entry.Shown) || percent != entry.ShownPercent)
         {
             (entry.Shown, entry.ShownPercent) = (activity, percent);

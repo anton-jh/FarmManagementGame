@@ -1,3 +1,5 @@
+using FarmGame.Core.FieldWork;
+
 namespace FarmGame.Core.Simulation;
 
 public enum ForecastKind
@@ -10,8 +12,9 @@ public enum ForecastKind
 /// <summary>Something a vehicle will do.</summary>
 /// <param name="Step">The step it is for, or null if its queue is empty by then.</param>
 /// <param name="Reason">What it waits for, if it waits.</param>
+/// <param name="Warning">What is probably wrong with the work, if it works.</param>
 /// <param name="EndMs">Null if it isn't over as far ahead as the forecast looks.</param>
-public sealed record ForecastEntry(ForecastKind Kind, VehicleStep? Step, WaitReason? Reason, long StartMs, long? EndMs);
+public sealed record ForecastEntry(ForecastKind Kind, VehicleStep? Step, WaitReason? Reason, WorkWarning? Warning, long StartMs, long? EndMs);
 
 /// <summary>
 /// What the vehicles will do with the queues they have now (07, Forecast). Found by running a copy of the simulation
@@ -63,7 +66,7 @@ public sealed class Forecast
                 Working => ForecastKind.Work,
                 _ => throw new InvalidOperationException($"Unknown activity {activity.GetType().Name}."),
             };
-            entries[vehicle].Add(new ForecastEntry(kind, activity.Step, (activity as Standing)?.Reason, activity.StartMs, endedMs));
+            entries[vehicle].Add(new ForecastEntry(kind, activity.Step, (activity as Standing)?.Reason, (activity as Working)?.Pass.Warning, activity.StartMs, endedMs));
         }
     }
 }

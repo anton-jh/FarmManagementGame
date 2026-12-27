@@ -53,7 +53,7 @@ public sealed partial class HudView : CanvasLayer
         var top = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         top.SetAnchorsPreset(Control.LayoutPreset.TopWide);
         top.OffsetTop = HudTheme.Gap;
-        top.AddChild(new Notice(orders, _picking));
+        top.AddChild(new Notice(simulation, orders, _picking));
         root.AddChild(top);
 
         root.AddChild(new DebugReadout(clock, tiles, camera) { Position = Vector2.One * HudTheme.Gap });

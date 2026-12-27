@@ -77,7 +77,7 @@ public sealed partial class MapMarks : Node3D
                 driving.Route.AddPathAhead(nowMs - driving.StartMs, _poses);
                 break;
             case Working working:
-                working.Job.Plan.AddPathAhead(nowMs - working.StartMs, MoreSwaths, _poses);
+                working.Pass.Plan.AddPathAhead(nowMs - working.StartMs, MoreSwaths, _poses);
                 break;
             default:
                 return;

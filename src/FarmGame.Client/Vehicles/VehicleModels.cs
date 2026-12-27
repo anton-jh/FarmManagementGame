@@ -15,12 +15,27 @@ public static class VehicleModels
     /// <summary>About how long a vehicle is, for sizing it on screen.</summary>
     public const float LengthMetres = 8;
 
-    /// <summary>A tractor stands ahead of the working line, so an implement at the same place is attached to it.</summary>
+    /// <summary>How far ahead of the working line an implement in front of a tractor is.</summary>
+    public const float FrontMetres = 9.5f;
+
+    /// <summary>How far behind each other implements are.</summary>
+    public const float ImplementSpacingMetres = 3;
+
+    /// <summary>A tractor stands ahead of the working line and a combine behind it, so an implement at the same place is attached to it.</summary>
     public static ArrayMesh Create(Vehicle vehicle)
     {
         var shape = new ShapeBuilder();
-        if (vehicle.BuiltIn is { } builtIn) Combine(shape, (float)builtIn.WorkingWidthMetres);
-        else Tractor(shape, new Vector3(0, 0, -4.4f));
+        switch (vehicle.Kind)
+        {
+            case VehicleKind.Tractor:
+                Tractor(shape, new Vector3(0, 0, -4.4f));
+                break;
+            case VehicleKind.Combine:
+                Combine(shape);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(vehicle), vehicle.Kind, null);
+        }
         return shape.ToMesh(muted: false);
     }
 
@@ -35,6 +50,9 @@ public static class VehicleModels
                 break;
             case ImplementKind.Seeding:
                 Drill(shape, width);
+                break;
+            case ImplementKind.Harvesting:
+                Header(shape, width);
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(implement), implement.Kind, null);
@@ -79,10 +97,14 @@ public static class VehicleModels
         foreach (var side in (ReadOnlySpan<int>)[-1, 1]) Wheel(shape, new Vector3(side * (width / 2 - 0.2f), 0, -0.6f), 0.6f, 0.4f, side);
     }
 
-    private static void Combine(ShapeBuilder shape, float width)
+    private static void Header(ShapeBuilder shape, float width)
     {
         shape.Box(new Vector3(0, 0.15f, 0.3f), new Vector3(width, 0.7f, 1), Palette.VehicleDark);
         shape.Cylinder(new Vector3(-width / 2, 1.1f, -0.3f), Vector3.Right * width, 0.5f, 0.5f, 6, Palette.VehicleMetal);
+    }
+
+    private static void Combine(ShapeBuilder shape)
+    {
         shape.Box(new Vector3(0, 0.6f, 1.6f), new Vector3(1.4f, 0.9f, 2.2f), Palette.VehicleDark);
         shape.Box(new Vector3(0, 1.1f, 5.2f), new Vector3(3, 2.2f, 6), Palette.VehicleBody);
         shape.Frustum(new Vector3(0, 3.3f, 5.6f), new Vector3(2.6f, 0.7f, 3.4f), new Vector2(3.1f, 3.8f), Palette.VehicleMetal);

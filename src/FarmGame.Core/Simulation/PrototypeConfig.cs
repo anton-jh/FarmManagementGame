@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using FarmGame.Core.Collections;
 using FarmGame.Core.Routing;
 using FarmGame.Core.FieldWork;
@@ -9,13 +10,25 @@ namespace FarmGame.Core.Simulation;
 /// <summary>Once a whole field has a cover, it turns into another one after a while. Stands in for the crop model.</summary>
 public sealed record GrowthRule(GroundCover From, double Hours, GroundCover Becomes);
 
-/// <param name="BuiltIn">What it works with if it can't attach implements, like a combine; null for a tractor.</param>
-public sealed record VehicleConfig(string Name, double RoadSpeedKmPerHour, double FieldSpeedKmPerHour, Implement? BuiltIn = null);
+/// <summary>What a vehicle looks like. What it can do depends on its mounting points alone.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<VehicleKind>))]
+public enum VehicleKind
+{
+    [JsonStringEnumMemberName("tractor")] Tractor,
+    [JsonStringEnumMemberName("combine")] Combine,
+}
+
+/// <param name="MountPoints">From front to back.</param>
+/// <param name="Attached">What it starts with, each at the vehicle's mounting point.</param>
+public sealed record VehicleConfig(
+    string Name, VehicleKind Kind, double RoadSpeedKmPerHour, double FieldSpeedKmPerHour, ValueList<MountPoint> MountPoints, ValueList<AttachedConfig>? Attached = null);
+
+public sealed record AttachedConfig(ImplementId Implement, MountPoint Point);
 
 /// <summary>What the prototype farm has and how its fields and vehicles behave.</summary>
 /// <param name="StartDate">The calendar date the simulation starts on, at midnight. Only shown; nothing depends on the season yet.</param>
 /// <param name="ForecastDays">How far ahead the forecast looks. It doesn't change what happens.</param>
-/// <param name="Implements">Every implement the farm has for its tractors. They start in the farmyard.</param>
+/// <param name="Implements">Every implement the farm has. Those no vehicle starts with are in the farmyard.</param>
 /// <param name="StartCovers">What the fields start with, taken in turn by field number.</param>
 public sealed record PrototypeConfig(
     DateOnly StartDate, int ForecastDays, DrivingRules Driving, ValueList<Implement> Implements, ValueList<VehicleConfig> Vehicles, ValueList<GroundCover> StartCovers, ValueList<GrowthRule> Growth)
@@ -50,17 +63,19 @@ public sealed record PrototypeConfig(
         foreach (var (name, weight) in new[] { ("fieldWeight", Driving.FieldWeight), ("awayFromHeadlandWeight", Driving.AwayFromHeadlandWeight), ("standingCropWeight", Driving.StandingCropWeight) })
             if (!(weight >= 1) || !double.IsFinite(weight)) return $"'driving' must have a '{name}' of at least 1, got {weight}.";
         if (!IsPositive(Driving.HeadlandMetres)) return $"'driving' must have a positive 'headlandMetres', got {Driving.HeadlandMetres}.";
-        var implements = Implements.Concat(Vehicles.Select(v => v.BuiltIn).OfType<Implement>()).ToList();
-        foreach (var implement in implements)
+        foreach (var implement in Implements)
         {
-            if (implements.Count(i => i.Id == implement.Id) > 1) return $"there are two implements called '{implement.Id}'.";
+            if (Implements.Count(i => i.Id == implement.Id) > 1) return $"there are two implements called '{implement.Id}'.";
             if (!IsPositive(implement.WorkingWidthMetres)) return $"'{implement.Id}' must have a positive 'workingWidthMetres', got {implement.WorkingWidthMetres}.";
             if (!IsPositive(implement.SpeedKmPerHour)) return $"'{implement.Id}' must have a positive 'speedKmPerHour', got {implement.SpeedKmPerHour}.";
             if (!IsPositive(implement.TurnSeconds)) return $"'{implement.Id}' must have a positive 'turnSeconds', got {implement.TurnSeconds}.";
             if (implement.Leaves == GroundCover.Unfarmed) return $"'{implement.Id}' can't leave a field 'unfarmed'.";
             if (implement.WorksOn.Count == 0) return $"'{implement.Id}' has nothing in 'worksOn'.";
             if (implement.WorksOn.Contains(GroundCover.Unfarmed)) return $"'{implement.Id}' can't work 'unfarmed' ground.";
-            if (implement.WorksOn.Contains(implement.Leaves)) return $"'{implement.Id}' can't work the ground it leaves, or it would never be done.";
+            if (implement.PassesOver?.Contains(GroundCover.Unfarmed) == true) return $"'{implement.Id}' can't pass over 'unfarmed' ground.";
+            if (implement.PassesOver?.Any(implement.WorksOn.Contains) == true) return $"'{implement.Id}' has the same ground in 'worksOn' and 'passesOver'.";
+            if (implement.Fits.Count == 0) return $"'{implement.Id}' has nothing in 'fits'.";
+            if (implement.Offers is { } offers && offers.Distinct().Count() < offers.Count) return $"'{implement.Id}' has the same mounting point twice in 'offers'.";
         }
         foreach (var vehicle in Vehicles)
         {
@@ -69,6 +84,14 @@ public sealed record PrototypeConfig(
             if (!IsPositive(vehicle.FieldSpeedKmPerHour)) return $"'{vehicle.Name}' must have a positive 'fieldSpeedKmPerHour', got {vehicle.FieldSpeedKmPerHour}.";
             if (!(vehicle.RoadSpeedKmPerHour >= vehicle.FieldSpeedKmPerHour) || !double.IsFinite(vehicle.RoadSpeedKmPerHour))
                 return $"'{vehicle.Name}' must have a 'roadSpeedKmPerHour' no lower than its field speed, got {vehicle.RoadSpeedKmPerHour}.";
+            if (vehicle.MountPoints.Distinct().Count() < vehicle.MountPoints.Count) return $"'{vehicle.Name}' has the same mounting point twice in 'mountPoints'.";
+            foreach (var (id, point) in vehicle.Attached ?? [])
+            {
+                if (Implements.FirstOrDefault(i => i.Id == id) is not { } implement) return $"'{vehicle.Name}' starts with an implement that doesn't exist: '{id}'.";
+                if (!vehicle.MountPoints.Contains(point) || !implement.Fits.Contains(point)) return $"'{vehicle.Name}' can't start with '{id}' at that mounting point.";
+                if (Vehicles.SelectMany(v => v.Attached ?? []).Count(a => a.Implement == id) > 1) return $"'{id}' is attached twice.";
+                if (vehicle.Attached!.Count(a => a.Point == point) > 1) return $"'{vehicle.Name}' starts with two implements at the same mounting point.";
+            }
         }
         if (StartCovers.Count == 0) return "'startCovers' is empty.";
         if (StartCovers.Contains(GroundCover.Unfarmed)) return "'startCovers' can't have a field start 'unfarmed'.";

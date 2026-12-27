@@ -4,25 +4,45 @@
   "forecastDays": 120,
   // How much more driving on a field counts than driving on a road, when a route is chosen. The weights multiply.
   "driving": { "fieldWeight": 3, "awayFromHeadlandWeight": 4, "standingCropWeight": 4, "headlandMetres": 12 },
-  // For the tractors. They start in the farmyard.
+  // "fits" says which mounting points an implement can be attached to, "offers" which ones it has itself for another
+  // implement behind it. "passesOver" is ground it has no use for but can be driven over.
   "implements": [
-    { "id": "cultivator1", "name": "Cultivator 1", "kind": "tillage", "workingWidthMetres": 6, "speedKmPerHour": 10, "turnSeconds": 18, "worksOn": ["stubble"], "leaves": "cultivated" },
-    { "id": "cultivator2", "name": "Cultivator 2", "kind": "tillage", "workingWidthMetres": 6, "speedKmPerHour": 10, "turnSeconds": 18, "worksOn": ["stubble"], "leaves": "cultivated" },
-    { "id": "drill1", "name": "Seed drill", "kind": "seeding", "workingWidthMetres": 6, "speedKmPerHour": 10, "turnSeconds": 18, "worksOn": ["cultivated"], "leaves": "drilled" }
+    {
+      "id": "cultivator1", "name": "Cultivator 1", "kind": "tillage", "fits": ["hitch"],
+      "workingWidthMetres": 6, "speedKmPerHour": 10, "turnSeconds": 18, "worksOn": ["stubble", "cultivated", "drilled", "youngCrop", "ripeCrop"], "leaves": "cultivated"
+    },
+    {
+      "id": "cultivator2", "name": "Cultivator 2", "kind": "tillage", "fits": ["hitch"],
+      "workingWidthMetres": 6, "speedKmPerHour": 10, "turnSeconds": 18, "worksOn": ["stubble", "cultivated", "drilled", "youngCrop", "ripeCrop"], "leaves": "cultivated"
+    },
+    {
+      "id": "drill1", "name": "Seed drill", "kind": "seeding", "fits": ["rearThreePoint"],
+      "workingWidthMetres": 6, "speedKmPerHour": 10, "turnSeconds": 18, "worksOn": ["stubble", "cultivated"], "leaves": "drilled"
+    },
+    {
+      "id": "harrow1", "name": "Power harrow", "kind": "tillage", "fits": ["rearThreePoint"], "offers": ["rearThreePoint"],
+      "workingWidthMetres": 6, "speedKmPerHour": 8, "turnSeconds": 18, "worksOn": ["stubble", "cultivated", "drilled", "youngCrop", "ripeCrop"], "leaves": "cultivated"
+    },
+    {
+      "id": "frontCultivator1", "name": "Front cultivator", "kind": "tillage", "fits": ["frontThreePoint"],
+      "workingWidthMetres": 6, "speedKmPerHour": 10, "turnSeconds": 18, "worksOn": ["stubble", "cultivated", "drilled", "youngCrop", "ripeCrop"], "leaves": "cultivated"
+    },
+    {
+      "id": "header1", "name": "Header 1", "kind": "harvesting", "fits": ["header"], "passesOver": ["stubble"],
+      "workingWidthMetres": 9, "speedKmPerHour": 6, "turnSeconds": 25, "worksOn": ["ripeCrop"], "leaves": "stubble"
+    },
+    {
+      "id": "header2", "name": "Header 2", "kind": "harvesting", "fits": ["header"], "passesOver": ["stubble"],
+      "workingWidthMetres": 9, "speedKmPerHour": 6, "turnSeconds": 25, "worksOn": ["ripeCrop"], "leaves": "stubble"
+    }
   ],
-  // The speeds are for driving without working. A vehicle with "builtIn" can't attach implements.
+  // The speeds are for driving without working. "mountPoints" go from front to back.
   "vehicles": [
-    {
-      "name": "Combine 1", "roadSpeedKmPerHour": 25, "fieldSpeedKmPerHour": 12,
-      "builtIn": { "id": "header1", "name": "Header", "kind": "harvesting", "workingWidthMetres": 9, "speedKmPerHour": 6, "turnSeconds": 25, "worksOn": ["ripeCrop"], "leaves": "stubble" }
-    },
-    {
-      "name": "Combine 2", "roadSpeedKmPerHour": 25, "fieldSpeedKmPerHour": 12,
-      "builtIn": { "id": "header2", "name": "Header", "kind": "harvesting", "workingWidthMetres": 9, "speedKmPerHour": 6, "turnSeconds": 25, "worksOn": ["ripeCrop"], "leaves": "stubble" }
-    },
-    { "name": "Tractor 1", "roadSpeedKmPerHour": 40, "fieldSpeedKmPerHour": 15 },
-    { "name": "Tractor 2", "roadSpeedKmPerHour": 40, "fieldSpeedKmPerHour": 15 },
-    { "name": "Tractor 3", "roadSpeedKmPerHour": 40, "fieldSpeedKmPerHour": 15 }
+    { "name": "Combine 1", "kind": "combine", "roadSpeedKmPerHour": 25, "fieldSpeedKmPerHour": 12, "mountPoints": ["header"], "attached": [{ "implement": "header1", "point": "header" }] },
+    { "name": "Combine 2", "kind": "combine", "roadSpeedKmPerHour": 25, "fieldSpeedKmPerHour": 12, "mountPoints": ["header"], "attached": [{ "implement": "header2", "point": "header" }] },
+    { "name": "Tractor 1", "kind": "tractor", "roadSpeedKmPerHour": 40, "fieldSpeedKmPerHour": 15, "mountPoints": ["frontThreePoint", "rearThreePoint", "hitch"] },
+    { "name": "Tractor 2", "kind": "tractor", "roadSpeedKmPerHour": 40, "fieldSpeedKmPerHour": 15, "mountPoints": ["rearThreePoint", "hitch"] },
+    { "name": "Tractor 3", "kind": "tractor", "roadSpeedKmPerHour": 40, "fieldSpeedKmPerHour": 15, "mountPoints": ["rearThreePoint", "hitch"] }
   ],
   // What the fields start with, in turn by field number.
   "startCovers": ["stubble", "cultivated", "drilled", "youngCrop", "ripeCrop"],

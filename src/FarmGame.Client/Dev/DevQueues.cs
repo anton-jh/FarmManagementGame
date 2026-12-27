@@ -9,32 +9,33 @@ namespace FarmGame.Client.Dev;
 public static class DevQueues
 {
     /// <summary>
-    /// Has every tractor attach an implement of its own, as far as there are enough, and queues for every vehicle the
+    /// Has every vehicle without an implement attach one, as far as there are enough, and queues for every vehicle the
     /// nearest fields it can work with that now, each field once.
     /// </summary>
     public static void Fill(FarmSimulation simulation, int fieldsEach)
     {
         if (fieldsEach == 0) return;
-        var workers = new List<(Vehicle Vehicle, Implement Implement)>();
-        var spare = new Queue<Implement>(simulation.Implements.Select(i => i.Implement));
+        var workers = new List<(Vehicle Vehicle, WorkingImplements Implements)>();
+        var spare = simulation.Implements.Select(i => i.Implement).Where(i => simulation.HolderOf(i.Id) is null).ToList();
         foreach (var vehicle in simulation.Vehicles)
         {
-            if (vehicle.BuiltIn is { } builtIn) workers.Add((vehicle, builtIn));
-            else if (spare.TryDequeue(out var implement))
+            if (vehicle.Mounted.Items.Count == 0 && spare.Find(i => vehicle.Mounted.PlacesFor(i).Any()) is { } implement)
             {
-                Give(simulation, new AddAttachImplement(vehicle.Id, implement.Id));
-                workers.Add((vehicle, implement));
+                spare.Remove(implement);
+                Give(simulation, new AddAttachImplement(vehicle.Id, implement.Id, vehicle.Mounted.PlacesFor(implement).First()));
             }
+            var items = vehicle.MountedBefore(vehicle.Steps.Count).Items;
+            if (items.Count > 0) workers.Add((vehicle, new WorkingImplements(items.Select(i => i.Implement).ToList())));
         }
 
         var free = simulation.Fields.ToList();
         for (var round = 0; round < fieldsEach; round++)
-            foreach (var (vehicle, implement) in workers)
+            foreach (var (vehicle, implements) in workers)
             {
                 var at = vehicle.PoseAt(simulation.NowMs);
-                if (free.Where(f => CanWork(simulation, implement, f)).MinBy(f => DistanceSquared(at, f.Pixels)) is not { } field) continue;
+                if (free.Where(f => CanWork(simulation, implements, f)).MinBy(f => DistanceSquared(at, f.Pixels)) is not { } field) continue;
                 free.Remove(field);
-                Give(simulation, new AddFieldWork(vehicle.Id, field.Pixels.Field.Id, implement.Kind));
+                Give(simulation, new AddFieldWork(vehicle.Id, field.Pixels.Field.Id));
             }
     }
 
@@ -43,11 +44,11 @@ public static class DevQueues
         if (simulation.Apply(command) is { } refusal) throw new InvalidOperationException($"{command} was refused: {refusal}");
     }
 
-    private static bool CanWork(FarmSimulation simulation, Implement implement, FarmField field)
+    private static bool CanWork(FarmSimulation simulation, WorkingImplements implements, FarmField field)
     {
         var counts = new int[Enum.GetValues<GroundCover>().Length];
         simulation.Ground.CountCovers(field.Pixels.Pixels, counts);
-        return implement.WorksOn.Any(cover => counts[(int)cover] > 0);
+        return implements.CanWork(counts) && implements.WarningFor(counts) is null;
     }
 
     private static double DistanceSquared(VehiclePose from, FieldPixels field)

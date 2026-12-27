@@ -1,4 +1,3 @@
-using FarmGame.Core.FieldWork;
 using FarmGame.Core.Simulation;
 
 namespace FarmGame.Client.Orders;
@@ -9,24 +8,21 @@ public sealed class FieldPicking
     /// <summary>The vehicle fields are added for, or null while it is off.</summary>
     public Vehicle? Vehicle { get; private set; }
 
-    /// <summary>The kind of work that is added while it is on.</summary>
-    public ImplementKind Kind { get; private set; }
-
     public event Action? Changed;
 
-    public void Start(Vehicle vehicle, ImplementKind kind) => Set(vehicle, kind);
+    public void Start(Vehicle vehicle) => Set(vehicle);
 
     /// <summary>Stops picking. False if it was off already.</summary>
     public bool Stop()
     {
         if (Vehicle is null) return false;
-        Set(null, Kind);
+        Set(null);
         return true;
     }
 
-    private void Set(Vehicle? vehicle, ImplementKind kind)
+    private void Set(Vehicle? vehicle)
     {
-        (Vehicle, Kind) = (vehicle, kind);
+        Vehicle = vehicle;
         Changed?.Invoke();
     }
 }

@@ -40,7 +40,7 @@ Godot starts the client that was built last, so check that the build succeeded.
 | Right- or middle-drag | Pan |
 | Mouse wheel | Zoom at the cursor; over the timeline, change how much time it shows |
 | Left click | Open the window of the vehicle, implement or field under the cursor. A row in the timeline opens its vehicle |
-| A kind of work ("Tillage") in a vehicle's window, then left click | Add that work on the clicked fields to the vehicle's queue |
+| "Fields" in a vehicle's window, then left click | Add work on the clicked fields to the vehicle's queue. If a field has jobs already, a menu asks whether to join one or add a new one |
 | Hold the left button | With an overlay on, see the real ground around the cursor |
 | Esc | Stop adding fields, or close the front window |
 | Home | Show the whole map |
@@ -57,7 +57,7 @@ Options go after `--`:
 |---|---|
 | `--map <map.json>` | Opens this map instead of the placeholder |
 | `--config <file>` | Uses this prototype farm instead of `data/prototype-farm.json` |
-| `--fill-queues <n>` | Attaches the implements to the tractors and gives every vehicle that has one up to n fields to work. Without it the farm stands still until the player fills a queue |
+| `--fill-queues <n>` | Attaches an implement to every vehicle without one and gives every vehicle that has one up to n fields to work. Without it the farm stands still until the player fills a queue |
 | `--hours <h>` | Advances the simulation this far before showing it |
 | `--speed <n>` | Starting speed in simulated seconds per second; 0 is paused |
 | `--view <metres>` | How much ground the view shows from top to bottom |

@@ -1,3 +1,4 @@
+using FarmGame.Client.Hud;
 using FarmGame.Core.Simulation;
 using Godot;
 
@@ -10,6 +11,7 @@ namespace FarmGame.Client.Orders;
 public sealed partial class PlayerOrders : Node
 {
     private readonly FarmSimulation _simulation;
+    private readonly List<(Vehicle Vehicle, StepId Step)> _unchecked = [];
     private CancellationTokenSource? _cancellation;
     private Task<Forecast>? _forecasting;
 
@@ -22,6 +24,9 @@ public sealed partial class PlayerOrders : Node
     /// <summary>Raised after a command, with the reason if it was refused.</summary>
     public event Action<string?>? Given;
 
+    /// <summary>Raised when the forecast shows that work just queued has something wrong with it.</summary>
+    public event Action<Vehicle, ForecastEntry>? Warned;
+
     /// <summary>What the vehicles will do, or null until the first forecast is ready or if it failed.</summary>
     public Forecast? Forecast { get; private set; }
 
@@ -31,7 +36,11 @@ public sealed partial class PlayerOrders : Node
     public void Give(Command command)
     {
         var refusal = _simulation.Apply(command);
-        if (refusal is null) StartForecast();
+        if (refusal is null)
+        {
+            if (command is AddFieldWork work && _simulation.Vehicles.First(v => v.Id == work.Vehicle) is { Steps: [.., var added] } vehicle) _unchecked.Add((vehicle, added.Id));
+            StartForecast();
+        }
         Given?.Invoke(refusal);
     }
 
@@ -41,6 +50,10 @@ public sealed partial class PlayerOrders : Node
         _forecasting = null;
         Forecast = done.IsCompletedSuccessfully ? done.Result : null;
         if (Forecast is null) GD.PushError($"The forecast failed: {done.Exception}");
+        else
+            foreach (var (vehicle, step) in _unchecked)
+                if (Forecast.Of(vehicle.Id).FirstOrDefault(e => e.Step?.Id == step && HudText.Problem(e) is not null) is { } entry) Warned?.Invoke(vehicle, entry);
+        _unchecked.Clear();
     }
 
     public override void _ExitTree() => _cancellation?.Cancel();

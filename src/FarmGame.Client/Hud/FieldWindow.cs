@@ -3,20 +3,24 @@ using FarmGame.Client.Style;
 using FarmGame.Core.Ground;
 using FarmGame.Core.Maps;
 using FarmGame.Core.Simulation;
+using Godot;
 
 namespace FarmGame.Client.Hud;
 
-/// <summary>What is on a field, what grows there and which vehicles are to work it.</summary>
+/// <summary>What is on a field, what grows there, and its jobs, which the player reorders or removes here.</summary>
 public sealed partial class FieldWindow(FieldPixels subject, FarmSimulation simulation, PlayerOrders orders, HeightField heights) : InfoWindow(subject.Field.Name)
 {
     private readonly FarmField _field = simulation.Field(subject.Field.Id)!;
     private readonly int[] _covers = new int[Enum.GetValues<GroundCover>().Length];
     private InfoRows _cover = null!;
-    private InfoRows _work = null!;
+    private QueueRows<JobId> _jobs = null!;
+    private Label _noJobs = null!;
 
     public override IReadOnlyList<FieldPixels> ShownFields { get; } = [subject];
 
-    public override Vehicle? ShownVehicle => _field.Job is { StartMs: not null } job ? simulation.Vehicles.First(v => v.Id == job.Vehicle) : null;
+    public override Vehicle? ShownVehicle => _field.Pass is { StartMs: not null } pass ? simulation.Vehicles.First(v => v.Id == pass.Vehicle) : null;
+
+    public override void _ExitTree() => orders.Given -= RefreshAfterCommand;
 
     protected override void Build()
     {
@@ -28,7 +32,12 @@ public sealed partial class FieldWindow(FieldPixels subject, FarmSimulation simu
         facts.Add("Height", $"{low:0} to {high:0} m");
         facts.End();
         _cover = AddSection("Ground cover");
-        _work = AddSection("Work");
+
+        AddHeading("Jobs");
+        _jobs = new QueueRows<JobId>(Move, job => orders.Give(new RemoveJob(_field.Pixels.Field.Id, job)));
+        AddContent(_jobs.Control);
+        AddContent(_noJobs = new Label { Text = "None", ThemeTypeVariation = HudTheme.Muted });
+        orders.Given += RefreshAfterCommand;
     }
 
     protected override void ShowNow()
@@ -42,16 +51,22 @@ public sealed partial class FieldWindow(FieldPixels subject, FarmSimulation simu
             _cover.Add($"Growing to {HudText.Name(next).ToLowerInvariant()}", HudText.When(simulation.DateAt(grownMs), simulation.DateAt(simulation.NowMs)));
         _cover.End();
 
-        _work.Begin();
-        var isQueued = false;
-        foreach (var vehicle in simulation.Vehicles)
-        foreach (var step in vehicle.Steps)
+        _noJobs.Visible = _field.Jobs.Count == 0;
+        _jobs.Show(_field.Jobs.Count, i =>
         {
-            if (step is not WorkField work || work.Field != subject.Field.Id) continue;
-            isQueued = true;
-            _work.Add($"{vehicle.Name}, {HudText.Name(work.Kind).ToLowerInvariant()}", HudText.StepTime(step, vehicle, orders, simulation).Text);
-        }
-        if (!isQueued) _work.Add("Nothing", "");
-        _work.End();
+            var job = _field.Jobs[i];
+            var name = HudText.JobName(job, simulation);
+            return new QueueRow<JobId>(job.Id, char.ToUpperInvariant(name[0]) + name[1..], job.IsStarted ? HudText.Percent(job.WorkedShareAt(simulation.NowMs)) : "", false,
+                !job.IsStarted && i > 0 && !_field.Jobs[i - 1].IsStarted, !job.IsStarted && i < _field.Jobs.Count - 1, []);
+        });
     }
+
+    private void Move(JobId job, int places)
+    {
+        var place = 0;
+        while (place < _field.Jobs.Count && _field.Jobs[place].Id != job) place++;
+        orders.Give(new MoveJob(_field.Pixels.Field.Id, job, Math.Clamp(place + places, 0, Math.Max(0, _field.Jobs.Count - 1))));
+    }
+
+    private void RefreshAfterCommand(string? refusal) => Refresh();
 }

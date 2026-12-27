@@ -1,45 +1,49 @@
 using FarmGame.Client.Orders;
+using FarmGame.Core.Simulation;
 using Godot;
 
 namespace FarmGame.Client.Hud;
 
-/// <summary>A line at the top of the view: what a click does while picking fields, or why the last command was refused.</summary>
+/// <summary>A line at the top of the view: what a click does while picking fields, why the last command was refused, or what is wrong with work just queued.</summary>
 public sealed partial class Notice : PanelContainer
 {
-    private const double RefusalSeconds = 4;
+    private const double AlertSeconds = 4;
 
     private readonly FieldPicking _picking;
     private readonly Label _text = new();
-    private string? _refusal;
-    private double _refusalSeconds;
+    private string? _alert;
+    private double _alertSeconds;
 
-    public Notice(PlayerOrders orders, FieldPicking picking)
+    public Notice(FarmSimulation simulation, PlayerOrders orders, FieldPicking picking)
     {
         _picking = picking;
         MouseFilter = MouseFilterEnum.Ignore;
         AddChild(_text);
         picking.Changed += ShowNow;
-        orders.Given += refusal =>
-        {
-            _refusal = refusal;
-            _refusalSeconds = RefusalSeconds;
-            ShowNow();
-        };
+        orders.Given += Alert;
+        orders.Warned += (vehicle, entry) => Alert($"{vehicle.Name}, {HudText.Name(entry.Step!, simulation)}: {HudText.Problem(entry)}");
+        ShowNow();
+    }
+
+    private void Alert(string? text)
+    {
+        _alert = text;
+        _alertSeconds = AlertSeconds;
         ShowNow();
     }
 
     public override void _Process(double delta)
     {
-        if (_refusal is null || (_refusalSeconds -= delta) > 0) return;
-        _refusal = null;
+        if (_alert is null || (_alertSeconds -= delta) > 0) return;
+        _alert = null;
         ShowNow();
     }
 
     private void ShowNow()
     {
-        var text = _refusal ?? (_picking.Vehicle is { } vehicle ? $"{vehicle.Name}: click fields to add {HudText.Name(_picking.Kind).ToLowerInvariant()}. Esc to finish." : null);
+        var text = _alert ?? (_picking.Vehicle is { } vehicle ? $"{vehicle.Name}: click fields to add. Esc to finish." : null);
         Visible = text is not null;
         _text.Text = text ?? "";
-        _text.AddThemeColorOverride("font_color", _refusal is null ? HudTheme.Text : HudTheme.Alert);
+        _text.AddThemeColorOverride("font_color", _alert is null ? HudTheme.Text : HudTheme.Alert);
     }
 }

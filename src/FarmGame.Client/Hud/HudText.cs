@@ -65,11 +65,40 @@ public static class HudText
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 
+    public static string Name(MountPoint point) => point switch
+    {
+        MountPoint.Header => "Header mount",
+        MountPoint.FrontThreePoint => "Front three-point",
+        MountPoint.RearThreePoint => "Rear three-point",
+        MountPoint.Hitch => "Hitch",
+        _ => throw new ArgumentOutOfRangeException(nameof(point), point, null),
+    };
+
+    public static string Name(MountPlace place, FarmSimulation simulation) =>
+        place.Carrier is { } carrier ? $"On {simulation.Implement(carrier)!.Implement.Name}" : Name(place.Point);
+
+    /// <summary>A job by the vehicles that are to do it.</summary>
+    public static string JobName(FieldJob job, FarmSimulation simulation)
+    {
+        var place = 1;
+        while (job.Field.Jobs[place - 1] != job) place++;
+        var vehicles = simulation.Vehicles.Where(v => v.Steps.Any(s => s is WorkField work && work.Job == job.Id)).Select(v => v.Name).ToList();
+        return $"job {place} ({(vehicles.Count == 0 ? "nobody" : string.Join(", ", vehicles))})";
+    }
+
+    /// <summary>A step in a vehicle's queue, with the implements it will be done with as the queue is now.</summary>
+    public static string Name(Vehicle vehicle, int place, FarmSimulation simulation)
+    {
+        if (vehicle.Steps[place] is not WorkField work) return Name(vehicle.Steps[place], simulation);
+        var implements = vehicle.MountedBefore(place).Items.Select(i => i.Implement).Where(i => !work.SwitchedOff.Contains(i.Id)).Select(i => i.Name).ToList();
+        return $"{FieldName(work, simulation)}: {(implements.Count == 0 ? "no implement" : string.Join(" + ", implements))}";
+    }
+
     public static string Name(VehicleStep step, FarmSimulation simulation) => step switch
     {
-        WorkField work => $"{FieldName(work, simulation)}, {Name(work.Kind).ToLowerInvariant()}",
-        AttachImplement attach => $"Attach {ImplementName(attach, simulation)}",
-        DetachImplement => "Detach implement",
+        WorkField work => FieldName(work, simulation),
+        AttachImplement attach => $"Attach {ImplementName(attach.Implement, simulation)}",
+        DetachImplement detach => $"Detach {ImplementName(detach.Implement, simulation)}",
         DriveToFarmyard => "Drive to farmyard",
         _ => throw new ArgumentException($"Unknown step {step.GetType().Name}.", nameof(step)),
     };
@@ -86,10 +115,28 @@ public static class HudText
 
     public static string Describe(ForecastEntry entry, FarmSimulation simulation) => entry switch
     {
-        { Kind: ForecastKind.Work, Step: { } step } => Name(step, simulation),
+        { Kind: ForecastKind.Work, Step: { } step } => Problem(entry) is { } problem ? $"{Name(step, simulation)}: {problem}" : Name(step, simulation),
         { Kind: ForecastKind.Wait, Step: { } step, Reason: { } reason } => WaitingFor(step, reason, simulation),
         { Kind: ForecastKind.Drive } => DrivingFor(entry.Step, simulation),
         _ => throw new ArgumentException($"Unknown entry {entry}.", nameof(entry)),
+    };
+
+    /// <summary>What the player should look at in a forecast entry, or null if nothing is wrong.</summary>
+    public static string? Problem(ForecastEntry entry) => entry switch
+    {
+        { Warning: { } warning } => warning switch
+        {
+            WorkWarning.DestroysCrop => "Destroys the crop",
+            WorkWarning.DestroysSeed => "Destroys the seed",
+            WorkWarning.ChangesNothing => "Changes nothing",
+            _ => throw new ArgumentOutOfRangeException(nameof(entry), warning, null),
+        },
+        { Reason: WaitReason.NoImplement } => "No implement",
+        { Reason: WaitReason.NoMountingPoint } => "Nowhere to attach it",
+        { Reason: WaitReason.GroundNotReady } => "Field isn't ready",
+        { Reason: WaitReason.ImplementInUse, EndMs: null } => "Implement in use",
+        { Reason: WaitReason.OtherWorkFirst, EndMs: null } => "Job before isn't done",
+        _ => null,
     };
 
     /// <summary>When an activity will be over, if that is certain by now.</summary>
@@ -107,25 +154,22 @@ public static class HudText
         var entries = orders.Forecast!.Of(vehicle.Id);
         var now = simulation.DateAt(simulation.NowMs);
         string At(long at) => When(simulation.DateAt(at), now);
+        string? problem = null;
         long? finishedMs = null;
         foreach (var entry in entries)
         {
             if (entry.Step?.Id != step.Id) continue;
-            if (entry is { Kind: ForecastKind.Wait, EndMs: null })
-                return (entry.Reason switch
-                {
-                    WaitReason.FieldNotReady => "Not ready",
-                    WaitReason.WrongImplement => "Wrong implement",
-                    WaitReason.ImplementInUse => "In use",
-                    _ => throw new InvalidOperationException($"Unknown reason {entry.Reason}."),
-                }, true);
+            problem = Problem(entry) ?? problem;
+            if (entry is { Kind: ForecastKind.Wait, EndMs: null }) return (problem ?? "Unknown", true);
             if (entry.Kind == ForecastKind.Work)
-                return (entry.StartMs > simulation.NowMs ? At(entry.StartMs) : entry.EndMs is { } doneMs ? $"done {At(doneMs)}" : "", false);
+                return With(entry.StartMs > simulation.NowMs ? At(entry.StartMs) : entry.EndMs is { } doneMs ? $"done {At(doneMs)}" : "");
             // Driving there, then perhaps waiting: the last of them says when it is done.
             finishedMs = entry.EndMs;
         }
-        if (step is not WorkField && finishedMs is { } ms) return (At(ms), false);
-        return (entries.Count > 0 && entries[^1].EndMs is null ? "Unknown" : "", false);
+        if (step is not WorkField && finishedMs is { } ms) return With(At(ms));
+        return With(entries.Count > 0 && entries[^1].EndMs is null ? "Unknown" : "");
+
+        (string, bool) With(string time) => problem is null ? (time, false) : (time.Length == 0 ? problem : $"{problem}, {time}", true);
     }
 
     private static string DrivingFor(VehicleStep? step, FarmSimulation simulation) => step switch
@@ -137,13 +181,14 @@ public static class HudText
 
     private static string WaitingFor(VehicleStep step, WaitReason reason, FarmSimulation simulation) => (step, reason) switch
     {
-        (WorkField work, WaitReason.WrongImplement) => $"Needs a {Name(work.Kind).ToLowerInvariant()} implement",
+        (WorkField work, WaitReason.NoImplement) => $"No implement for {FieldName(work, simulation)}",
         (WorkField work, _) => $"Waiting for {FieldName(work, simulation)}",
-        (AttachImplement attach, _) => $"Waiting for {ImplementName(attach, simulation)}",
+        (AttachImplement attach, WaitReason.NoMountingPoint) => $"Nowhere to attach {ImplementName(attach.Implement, simulation)}",
+        (AttachImplement attach, _) => $"Waiting for {ImplementName(attach.Implement, simulation)}",
         _ => throw new ArgumentException($"Nothing to wait for in {step.GetType().Name}.", nameof(step)),
     };
 
-    private static string ImplementName(AttachImplement attach, FarmSimulation simulation) => simulation.Implement(attach.Implement)!.Implement.Name;
+    private static string ImplementName(ImplementId implement, FarmSimulation simulation) => simulation.Implement(implement)!.Implement.Name;
 
     private static string FieldName(WorkField work, FarmSimulation simulation) => simulation.Field(work.Field)!.Pixels.Field.Name;
 }

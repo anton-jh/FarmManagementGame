@@ -38,7 +38,9 @@ public sealed partial class VehicleView : Node3D
         for (var i = 0; i < _implements.Length; i++)
         {
             var implement = _simulation.Implements[i];
-            _implements[i].Transform = Place(_simulation.HolderOf(implement.Implement.Id)?.PoseAt(_simulation.NowMs) ?? implement.Parking, scale);
+            var holder = _simulation.HolderOf(implement.Implement.Id);
+            var place = Place(holder?.PoseAt(_simulation.NowMs) ?? implement.Parking, scale);
+            _implements[i].Transform = holder is null ? place : place.TranslatedLocal(new Vector3(0, 0, BehindMetres(holder.Mounted, implement.Implement.Id)));
         }
     }
 
@@ -59,6 +61,20 @@ public sealed partial class VehicleView : Node3D
             nearestPx = distance;
             nearest = subject;
         }
+    }
+
+    /// <summary>How far behind the working line an attached implement is.</summary>
+    private static float BehindMetres(MountedImplements mounted, ImplementId implement)
+    {
+        var behind = 0f;
+        for (var i = 0; i < mounted.Items.Count; i++)
+        {
+            var (item, place) = mounted.Items[i];
+            var isInFront = place.Point == MountPoint.FrontThreePoint;
+            if (item.Id == implement) return isInFront ? -VehicleModels.FrontMetres : behind;
+            if (!isInFront) behind += VehicleModels.ImplementSpacingMetres;
+        }
+        throw new ArgumentException($"'{implement}' isn't attached.", nameof(implement));
     }
 
     /// <summary>Half the vehicle's length across the view, in screen pixels as it is drawn now.</summary>

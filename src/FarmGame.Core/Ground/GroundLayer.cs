@@ -50,15 +50,25 @@ public sealed class GroundLayer
     /// <summary>Sets pixels given as indexes into <see cref="Cells"/>.</summary>
     internal void Set(ReadOnlySpan<int> cells, GroundCover cover)
     {
-        foreach (var cell in cells)
-        {
-            _cells[cell] = cover;
-            var (y, x) = Math.DivRem(cell, WidthPx);
-            int column = x / TileSizePx, row = y / TileSizePx;
-            int left = x - column * TileSizePx, top = y - row * TileSizePx;
-            if (left is 0 or TileSizePx - 1 || top is 0 or TileSizePx - 1) TouchTilesAround(x, y);
-            else _tileRevisions[row * TileColumns + column]++;
-        }
+        foreach (var cell in cells) Set(cell, cover);
+    }
+
+    /// <summary>Turns every pixel's cover into another one.</summary>
+    /// <param name="cells">Indexes into <see cref="Cells"/>.</param>
+    /// <param name="becomes">What each cover becomes, indexed by cover.</param>
+    internal void Change(ReadOnlySpan<int> cells, ReadOnlySpan<GroundCover> becomes)
+    {
+        foreach (var cell in cells) Set(cell, becomes[(int)_cells[cell]]);
+    }
+
+    private void Set(int cell, GroundCover cover)
+    {
+        _cells[cell] = cover;
+        var (y, x) = Math.DivRem(cell, WidthPx);
+        int column = x / TileSizePx, row = y / TileSizePx;
+        int left = x - column * TileSizePx, top = y - row * TileSizePx;
+        if (left is 0 or TileSizePx - 1 || top is 0 or TileSizePx - 1) TouchTilesAround(x, y);
+        else _tileRevisions[row * TileColumns + column]++;
     }
 
     /// <summary>Counts how many of the pixels have each cover, indexed by cover.</summary>

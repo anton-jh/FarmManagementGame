@@ -7,7 +7,7 @@
 - **Maps (2026-12-24):** maps hold fields (with islands and several parts), roads, entrances, boundaries and farmyards. The game works out each field's pixels, checks the map (02, Playable maps) and only starts maps without problems.
 - **3D view (2026-12-26):** the game opens the placeholder map in 3D, with hills, roads, a river, woods, hedges and buildings. The camera pans and zooms, and overlays show ground cover and height. Fields and vehicles have windows, and a timeline shows the forecast.
 - **Field work prototype (2026-12-27):** the player fills the queues of five vehicles: work on a field, attaching or detaching an implement, or a drive to the farmyard. The farm stands still until then. Vehicles find their own way there, wait at the entrance until the field is ready, and leave it when they are done. They follow timed paths and change the ground pixel by pixel, at any speed from paused to 1 day per second. A drilled field grows by itself. Each pixel holds only a ground cover (stubble, cultivated, drilled, young crop, ripe crop). This stands in for the soil and crop models and will be replaced by them. The vehicles, implements, speeds, driving weights and growing times are placeholders in `src/FarmGame.Client/data/prototype-farm.json`.
-- **Not built yet:** steps 3 to 6 below, damage to crops that are driven through, splitting and joining fields during play (02), the main menu, choosing a map, and the map editor's user interface.
+- **Not built yet:** steps 4 to 6 below, damage to crops that are driven through, splitting and joining fields during play (02), the main menu, choosing a map, and the map editor's user interface.
 - Progress on the implementation phases is not recorded yet. Update this section as the phases move.
 
 ## Next steps: vehicles and jobs (decided, 2026-12-27)
@@ -16,7 +16,7 @@ In this order (design in 03, Clock model, and 07):
 
 1. The event-queue clock, with the prototype's field work moved onto it. Built (2026-12-27).
 2. Player-made queues for single vehicles, with driving between fields. Built (2026-12-27); not yet seen running.
-3. Implements as separate things, which the player attaches and detaches. Built for one implement per tractor (2026-12-27); not yet seen running. Next are several implements per vehicle and combine headers that come off (07, Implements), before step 4.
+3. Implements as separate things, which the player attaches and detaches. Several per vehicle, combine headers, and jobs as single passes over a field. Built (2026-12-27); not yet seen running.
 4. Shared jobs, blocking and waits.
 5. Following.
 6. Trailers and support jobs.

@@ -1,48 +1,59 @@
-using FarmGame.Core.Simulation;
+using FarmGame.Core.FieldWork;
 using Godot;
 
 namespace FarmGame.Client.Hud;
 
+/// <summary>What to show about one entry of a queue.</summary>
+/// <param name="Implements">Those that can be switched off or on for it; none hides the button.</param>
+public readonly record struct QueueRow<TId>(
+    TId Id, string Name, string Value, bool IsAlert, bool CanMoveUp, bool CanMoveDown, IReadOnlyList<ImplementSwitch> Implements) where TId : struct;
+
+public readonly record struct ImplementSwitch(ImplementId Id, string Name, bool IsOn);
+
 /// <summary>
-/// The steps in a vehicle's queue: what, when, and buttons to move them up or down or remove them. Rows are kept and
-/// reused. A button always means the step its row shows, even if the queue has changed since.
+/// The entries of a queue: what, when, and buttons to move them up or down or remove them. Rows are kept and
+/// reused. A button always means the entry its row shows, even if the queue has changed since.
 /// </summary>
-public sealed partial class QueueRows : VBoxContainer
+public sealed class QueueRows<TId> where TId : struct
 {
-    private sealed record Row(HBoxContainer Box, Label Name, Label Value, Button Up, Button Down)
+    private sealed record Row(HBoxContainer Box, Label Name, Label Value, MenuButton Implements, Button Up, Button Down)
     {
-        public StepId Step { get; set; }
+        public QueueRow<TId> Shown { get; set; }
     }
 
     private readonly List<Row> _rows = [];
-    private readonly Action<StepId, int> _moved;
-    private readonly Action<StepId> _removed;
+    private readonly VBoxContainer _box = new();
+    private readonly Action<TId, int> _moved;
+    private readonly Action<TId> _removed;
+    private readonly Action<TId, ImplementSwitch>? _switched;
 
-    /// <param name="moved">Called with a step and by how many places it is to move.</param>
-    /// <param name="removed">Called with a step.</param>
-    public QueueRows(Action<StepId, int> moved, Action<StepId> removed)
+    /// <param name="moved">Called with an entry and by how many places it is to move.</param>
+    /// <param name="removed">Called with an entry.</param>
+    /// <param name="switched">Called with an entry and an implement as it is to be.</param>
+    public QueueRows(Action<TId, int> moved, Action<TId> removed, Action<TId, ImplementSwitch>? switched = null)
     {
-        _moved = moved;
-        _removed = removed;
-        AddThemeConstantOverride("separation", HudTheme.Gap / 2);
+        (_moved, _removed, _switched) = (moved, removed, switched);
+        _box.AddThemeConstantOverride("separation", HudTheme.Gap / 2);
     }
 
-    /// <param name="describe">What to say about a step.</param>
-    public void Show(IReadOnlyList<VehicleStep> steps, Func<VehicleStep, (string Name, string Value, bool IsAlert)> describe)
+    public Control Control => _box;
+
+    /// <param name="describe">What to show in each place.</param>
+    public void Show(int count, Func<int, QueueRow<TId>> describe)
     {
-        while (_rows.Count < steps.Count) _rows.Add(NewRow());
+        while (_rows.Count < count) _rows.Add(NewRow());
         for (var i = 0; i < _rows.Count; i++)
         {
             var row = _rows[i];
-            row.Box.Visible = i < steps.Count;
-            if (i >= steps.Count) continue;
-            row.Step = steps[i].Id;
-            var (name, value, isAlert) = describe(steps[i]);
-            row.Name.Text = name;
-            row.Value.Text = value;
-            row.Value.AddThemeColorOverride("font_color", isAlert ? HudTheme.Alert : HudTheme.MutedText);
-            row.Up.Disabled = i == 0;
-            row.Down.Disabled = i == steps.Count - 1;
+            row.Box.Visible = i < count;
+            if (i >= count) continue;
+            var shown = row.Shown = describe(i);
+            row.Name.Text = shown.Name;
+            row.Value.Text = shown.Value;
+            row.Value.AddThemeColorOverride("font_color", shown.IsAlert ? HudTheme.Alert : HudTheme.MutedText);
+            row.Implements.Visible = shown.Implements.Count > 0;
+            row.Up.Disabled = !shown.CanMoveUp;
+            row.Down.Disabled = !shown.CanMoveDown;
         }
     }
 
@@ -50,18 +61,20 @@ public sealed partial class QueueRows : VBoxContainer
     {
         Row row = null!;
         row = new Row(new HBoxContainer(),
-            new Label { SizeFlagsHorizontal = SizeFlags.ExpandFill },
+            new Label { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill },
             new Label { HorizontalAlignment = HorizontalAlignment.Right },
-            NewButton("↑", "Move up", () => _moved(row.Step, -1)),
-            NewButton("↓", "Move down", () => _moved(row.Step, 1)));
-        foreach (var part in (ReadOnlySpan<Control>)[row.Name, row.Value, row.Up, row.Down, NewButton("×", "Remove", () => _removed(row.Step))]) row.Box.AddChild(part);
-        AddChild(row.Box);
+            HudMenu.Create("⋯", "Implements to use", () => row.Shown.Implements.Select(i => new HudMenuItem(i.Name, () => _switched!(row.Shown.Id, i with { IsOn = !i.IsOn }), i.IsOn))),
+            NewButton("↑", "Move up", () => _moved(row.Shown.Id, -1)),
+            NewButton("↓", "Move down", () => _moved(row.Shown.Id, 1)));
+        foreach (var part in (ReadOnlySpan<Control>)[row.Name, row.Value, row.Implements, row.Up, row.Down, NewButton("×", "Remove", () => _removed(row.Shown.Id))])
+            row.Box.AddChild(part);
+        _box.AddChild(row.Box);
         return row;
     }
 
     private static Button NewButton(string text, string tooltip, Action pressed)
     {
-        var button = new Button { Text = text, TooltipText = tooltip, FocusMode = FocusModeEnum.None };
+        var button = new Button { Text = text, TooltipText = tooltip, FocusMode = Control.FocusModeEnum.None };
         button.Pressed += pressed;
         return button;
     }
