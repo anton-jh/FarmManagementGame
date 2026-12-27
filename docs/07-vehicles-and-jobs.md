@@ -11,7 +11,6 @@ How the player gets field work done: vehicles, implements, jobs and the timeline
 - **Self-propelled machines,** such as combines, are the same kind of vehicle and are planned the same way.
 - **The timeline is a forecast,** not a guarantee. What actually happens is still deterministic.
 - **Waiting is an entry in the timeline,** like any other work.
-- **Wet ground:** each job has a setting for what its vehicles do when the ground becomes unworkable: stop or carry on. It has a default.
 - **Field-level conditions,** such as "dry enough", are met when a certain share of the field's area meets them.
 
 ## Working together (decided, 2026-12-27)
@@ -44,10 +43,24 @@ For example, two cultivators share a job, a drill follows them, and a roller wai
 
 ### Claiming ground
 
-- A vehicle claims one strip at a time and takes the next when it finishes. Vehicles can join and leave at any time, and different speeds even out.
+- **Paths are simple:** all work goes back and forth in parallel strips. Headlands aren't worked separately.
+- **A vehicle claims one strip at a time,** as wide as its own implement, next to the last one claimed. When it finishes, it claims the next. Vehicles can join and leave at any time, and different widths and speeds even out.
+- All vehicles in a job work in the same direction, which belongs to the job.
+- The last strip is worked even if less than a full width is left. Only the ground that is left is affected.
+- If a vehicle leaves in the middle of a strip, the rest of the strip goes back to the job and is claimed before new ground.
 - Claims happen at simulation events in a fixed order, so the result is deterministic.
-- A following vehicle that catches up with the earlier job pauses until more ground is finished.
-- Possible first version: only vehicles with the same working width can share a job.
+
+### Following
+
+- A following job works in the same direction as the earlier one, and from the same side.
+- A following vehicle keeps at least one pass of its own width between itself and unfinished ground.
+- It slows down rather than stopping. When it claims a strip, it sets its speed so that the ground it needs next will be finished in time. It stops only if it would have to go slower than its implement allows.
+
+### Support jobs
+
+- A support job belongs to a field and serves another job there: "tend the combines in field A, empty at bin site B when full". It claims no ground.
+- It ends when the job it serves is finished and the last grain has been collected.
+- In the field, its vehicles stay on ground the served job has finished, so they don't drive through standing crop. They cross unfinished ground only when there is no other way.
 
 ### Waiting
 
