@@ -5,6 +5,7 @@ How the player gets field work done: vehicles, implements, jobs and the timeline
 - Only one vehicle at a time works a field, or is on its way to start there. Others wait at the entrance.
 - A tractor has at most one implement, and implements are parked only in the farmyard.
 - Combines have a fixed header that can't be detached.
+- Work asks for a kind of implement, and is finished when no ground is left that the implement can work. Jobs as single passes aren't built yet.
 - Each implement works certain ground covers, listed in the prototype's config.
 
 ## Principles (decided, 2026-12-27)
@@ -25,7 +26,7 @@ How the player gets field work done: vehicles, implements, jobs and the timeline
 - **Swapping:** if the tractor has an implement already, that one goes back to its own place, as long as the tractor is in the farmyard.
 - **Kinds are broad,** such as tillage, seeding and harvesting. Tractors with different tillage implements can work on the same job, and the game doesn't mind.
 - **Combines** attach and detach their headers like any other implement. Some can also tow a header on a trailer.
-- **Whether a job asks for a kind** is open again (06, question 8). In the prototype it does, and a vehicle without an implement of that kind waits.
+- **Every attached implement works** unless the player switches it off for a step, for example to harrow without seeding.
 
 Several implements on one tractor (not built yet):
 
@@ -47,7 +48,8 @@ For example, two cultivators share a job, a drill follows them, and a roller wai
 ## Queue and jobs (decided, 2026-12-27)
 
 - **Each vehicle owns an ordered queue of steps.** The queue is its row in the timeline.
-- **A job belongs to a field.** It holds the work to do, its settings (such as working depth) and the ground that is left. A work step is one vehicle's part in a job.
+- **A job is one pass over a whole field,** done with whatever the vehicle has attached. It asks for no kind of implement. The queue shows what will be used, worked out from the steps before it.
+- **A job belongs to a field.** It holds its settings (such as working depth) and the ground that is left. A work step is one vehicle's part in a job.
 - **The job outlives its vehicles.** If a vehicle breaks down or is sent elsewhere, the remaining ground stays in the job.
 
 | Step | Ends when |
@@ -60,7 +62,9 @@ For example, two cultivators share a job, a drill follows them, and a roller wai
 | Wait | Its condition is met |
 | Drive | The vehicle arrives |
 
-- **Joining:** queueing the same work on another vehicle adds it to the existing job. If the job is finished before a vehicle arrives, the vehicle goes on to its next step.
+- **Likely mistakes,** such as cultivating a standing crop, get a warning when the work is queued and in the timeline. The vehicle still does it.
+- **Work that can't be done,** such as harvesting a crop that isn't ripe: the vehicle waits until it can, and the player is warned.
+- **Joining or a new pass:** when the field already has a job, the player chooses every time whether to join it or add a new pass after it. If the job is finished before a vehicle arrives, the vehicle goes on to its next step.
 - **Driving is worked out:** the player queues the work, and the driving it needs follows from the queue. Attaching and detaching are steps of their own that the player queues.
 - **Shared implements:** if two vehicles are to attach the same implement at overlapping times, the later one waits. The timeline shows it while planning.
 - **Quick to use:** selecting a vehicle and clicking several fields fills its queue.

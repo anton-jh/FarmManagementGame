@@ -84,7 +84,6 @@ Decided (2026-12-27): how the player plans jobs, and how vehicles queue, share, 
   - **Field first:** select a field and choose the work. The game shows the earliest free slot in the timeline, and the player confirms or drags it.
   - **Dragging:** drag a job in the timeline to move it or give it to another vehicle.
 - **Working speed:** following vehicles slow down. Does speed change what an implement does to the soil? The spec's schema has a reference speed (04a §7), but no formula uses it. This depends on which implement types are added.
-- **Does a job ask for a kind of implement?** Or is it one pass over the field, done with whatever is attached? This also decides which of several attached implements work, and how a vehicle with the wrong one is caught.
 - **Wet ground (put off, 2026-12-27):** what vehicles do when the ground becomes unworkable during a job. The idea is a setting on the job with a default.
 - **Share of the field** that has to meet a condition: which share?
 
