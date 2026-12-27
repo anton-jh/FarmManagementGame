@@ -67,12 +67,18 @@ For example, two cultivators share a job, a drill follows them, and a roller wai
 - A combine never drives to a bin site by itself.
 - **A trailer is an implement.** Leaving one on a field, and collecting it and emptying it at a bin site, are steps in a tractor's queue. One tractor can keep several trailers moving.
 - The player chooses where a trailer is left: anywhere on the field.
+- If several trailers on the field have room, the combine uses the nearest by driving distance. Ties are broken in a fixed order.
 
 ### Support jobs
 
 - A support job belongs to a field and serves another job there: "tend the combines in field A, empty at bin site B when full". It claims no ground.
 - It ends when the job it serves is finished and the last grain has been collected.
 - In the field, its vehicles stay on ground the served job has finished, so they don't drive through standing crop. They cross unfinished ground only when there is no other way.
+
+### Driving through crops
+
+- Driving through a standing crop destroys it where the wheels go.
+- Vehicles avoid it when they aren't working, for example when leaving or collecting a trailer. They cross it only when there is no other way.
 
 ### Waiting
 
