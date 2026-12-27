@@ -22,7 +22,7 @@ The prototype has passes of this kind: straight swaths across the field's narrow
 
 - The prototype farm has a few named machines, each with one implement. A job is one machine working one whole field.
 - Each field's next step starts as soon as the field is ready. Work goes to the matching machine that is free first; ties go to the machine listed first.
-- Each finished piece of a job is an event. It changes the piece's ground and schedules the next one.
+- Each finished swath of a job is an event. It brings the field's ground up to date and schedules the next one.
 - Jobs are planned ahead (`planAheadDays`). Fields are taken in the order they become ready, so how far ahead makes no difference to the result.
 - Machines don't drive between fields yet: they wait where the last job ended and are at the next one when it starts.
 - The simulation starts at midnight on the config's `startDate`. Nothing depends on the season yet.
@@ -64,7 +64,7 @@ The design must avoid "1 real second → thousands or millions of expensive obje
 |---|---|
 | Rendering | ~60 Hz |
 | Player input | Every frame |
-| Field passes | Calculated as a timed path; soil effects apply in a fixed order along it, one piece per event (Clock model) |
+| Field passes | Calculated as a timed path; soil effects apply in a fixed order along it, one strip per event (Clock model) |
 | Driving outside field passes | Timed path; events only at transitions such as arrival (Clock model) |
 | Vehicle position on screen | Every frame, read from the path (rendering only) |
 | Weather | Minutes to hours |
@@ -155,7 +155,8 @@ Movement is never stepped.
 - **`PositionAt(t)`** finds the segment by binary search on the start times and computes the position inside it. The renderer calls it every frame. Events call it when they need a position. At high speed the vehicle jumps across the map between frames, which is purely visual.
 - **Events only at meaningful transitions:** arrival; predicted crossings such as running out of fuel, which ends the trip if it comes before arrival; and boundaries where something has to happen, such as entering a field. A two-hour road trip can be just two events: depart and arrive.
 - **Pieces only where the machine writes to the world.** Road driving writes nothing, so it has no pieces. Field work writes per-pixel soil state, so it's processed in pieces. Driving across a field without working gets pieces too, because wheel traffic compacts the soil (04a §5). The pieces apply the ground effects. Position is still a function of time.
-- **In field work, each piece schedules the next one,** so timing is planned only one piece ahead. Soil-dependent speed (06, question 1) fits this: each piece reads the soil ahead and sets its own duration. A road trip planned hours ahead can't react like that and is re-planned instead.
+- **In field work, each strip schedules the next one,** so timing is planned one strip ahead. Soil-dependent speed (06, question 1) fits this: the timing of a strip's pieces is worked out from the soil ahead when the strip starts. A road trip planned hours ahead can't react like that and is re-planned instead.
+- **Pieces aren't events (decided, 2026-12-27).** The ground of a field under work is a function of time, like a vehicle's position. The field applies its finished pieces, in order, when a strip ends, at the end of every advance, and before anything else reads or changes its ground. An event per piece gave the same result but took about five times as long with 50 machines.
 - **Re-planning.** Whatever changes a plan (a player command, a breakdown, weather making the field unworkable) is itself an event. It cancels the trip's future events, takes `PositionAt(Now)` as the new start, plans a new path and schedules its events.
 - **A piece changes the ground once the machine has passed its end.** A machine that stops never changes ground it hasn't reached. The ground under an unfinished piece changes a fraction of a second late, which a machine following closer than one piece length could see. It's negligible, and still deterministic.
 
@@ -172,4 +173,4 @@ The model works only for things that can be predicted. Anything that needs const
 - **The total work in one game day is the same at every speed.** At maximum speed that work has to fit into one real second. The event queue removes per-frame overhead, not that work.
 - **The heaviest expected load** is the per-pixel soil effects of field passes. As a rough figure, one 6 m implement working 10 hours on 0.5 m pixels touches a few million pixels a day. Several machines working at once at maximum speed will saturate the CPU.
 - **Frame budget.** If the advance can't reach its target within the budget (for example 10 ms of a frame), the client stops asking and the next frame continues from `Now`. The effective speed drops; the resolution never does. The UI shows the actual speed next to the requested one. Maximum speed is a ceiling, not a promise.
-- **Nothing loops over all entities each frame.** Idle machines, idle fields and untouched soil cost nothing until an event reaches them. This fits the lazy soil catch-up (`lastUpdatedTick`, spec §1.3), which would hold the simulation time of the cell's last update. The spec declares it as an `int`. Counted in milliseconds, an `int` overflows after about 24.8 days, so adopting this model means changing it to a `long` or storing a coarser unit (an edit to 04a, logged in 04).
+- **Nothing expensive loops over all entities each frame.** An advance ends with a quick check of each worked field for finished pieces. Idle machines, idle fields and untouched soil cost nothing until an event reaches them. This fits the lazy soil catch-up (`lastUpdatedTick`, spec §1.3), which would hold the simulation time of the cell's last update. The spec declares it as an `int`. Counted in milliseconds, an `int` overflows after about 24.8 days, so adopting this model means changing it to a `long` or storing a coarser unit (an edit to 04a, logged in 04).

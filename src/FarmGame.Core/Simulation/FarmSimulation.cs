@@ -82,7 +82,11 @@ public sealed class FarmSimulation
     public DateTime DateAt(long ms) => _start.AddTicks(ms * TimeSpan.TicksPerMillisecond);
 
     /// <summary>Runs the simulation up to and including <paramref name="ms"/>.</summary>
-    public void AdvanceTo(long ms) => _events.AdvanceTo(ms);
+    public void AdvanceTo(long ms)
+    {
+        _events.AdvanceTo(ms);
+        foreach (var field in _worked) field.BringUpToDate(ms);
+    }
 
     /// <summary>A hash of the whole simulation state, for comparing runs. Work that hasn't started isn't part of it.</summary>
     public ulong StateHash()

@@ -11,7 +11,7 @@ Decided (2026-12-27): a discrete-event clock (03, Clock model). It answers sever
 - **Events in the middle of a tick:** there are no ticks. Events run one at a time in time order, and the clock stops right after an interrupting event, so nothing later has been applied. Of the two options listed earlier (rerun the tick up to the event, or process in time order and stop at it), this is the second.
 - **Movement outside field passes:** road transport and other driving use timed paths too, with events only at transitions such as arrival.
 - **Changes while a pass is under way:** the cause is an event, and the machine re-plans from its current position.
-- **Soil-dependent speed (possible later addition):** the vehicle slows down in heavy or wet soil. Under the clock model each field-work piece would set its own duration from the soil ahead. Until then, timing comes from vehicle and implement data alone.
+- **Soil-dependent speed (possible later addition):** the vehicle slows down in heavy or wet soil. Under the clock model the timing of a strip's pieces would be worked out from the soil ahead when the strip starts. Until then, timing comes from vehicle and implement data alone.
 
 What remains open:
 

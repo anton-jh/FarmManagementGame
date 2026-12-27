@@ -118,6 +118,14 @@ public sealed class FieldPassPlan
     /// <summary>When the piece is finished.</summary>
     public long PieceEndMs(int piece) => _pieceEndMs[piece];
 
+    /// <summary>When the swath the piece belongs to is finished.</summary>
+    public long SwathEndMs(int piece)
+    {
+        var swath = _swaths.Length - 1;
+        while (_swaths[swath].FirstPiece > piece) swath--;
+        return _swaths[swath].StartMs + _swaths[swath].WorkMs;
+    }
+
     /// <summary>How many pieces are finished at a time.</summary>
     public int PiecesDoneAt(long ms)
     {

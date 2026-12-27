@@ -37,15 +37,27 @@ public sealed class WorkedField : IEventHandler
         if (_steps.Count == 1) ScheduleNext(step);
     }
 
-    /// <summary>The next piece of the job under way is finished, or the growth is over.</summary>
+    /// <summary>
+    /// Applies the pieces the machine has finished by <paramref name="nowMs"/>. The ground under work is behind until
+    /// this is called, so anything that reads or changes a field's ground at a time of its own calls it first.
+    /// </summary>
+    internal void BringUpToDate(long nowMs)
+    {
+        if (!_steps.TryPeek(out var step) || step is not Job job) return;
+        var done = job.Plan.PiecesDoneAt(nowMs - job.StartMs);
+        if (done == _nextPiece) return;
+        _ground.Set(job.Plan.Cells(_nextPiece, done), job.Leaves);
+        _nextPiece = done;
+    }
+
+    /// <summary>The swath under way is finished, or the growth is over.</summary>
     void IEventHandler.Handle(long nowMs)
     {
         var step = _steps.Peek();
         switch (step)
         {
             case Job job:
-                _ground.Set(job.Plan.Cells(_nextPiece, _nextPiece + 1), job.Leaves);
-                _nextPiece++;
+                BringUpToDate(nowMs);
                 if (_nextPiece < job.Plan.PieceCount)
                 {
                     ScheduleNext(job);
@@ -66,7 +78,7 @@ public sealed class WorkedField : IEventHandler
     }
 
     private void ScheduleNext(FieldStep step) =>
-        _events.Schedule(step is Job job ? job.StartMs + job.Plan.PieceEndMs(_nextPiece) : step.EndMs, this);
+        _events.Schedule(step is Job job ? job.StartMs + job.Plan.SwathEndMs(_nextPiece) : step.EndMs, this);
 
     /// <summary>Adds the progress at <paramref name="nowMs"/> to a hash of the simulation's state. Steps that haven't started aren't part of it.</summary>
     internal ulong AddToHash(ulong hash, long nowMs)

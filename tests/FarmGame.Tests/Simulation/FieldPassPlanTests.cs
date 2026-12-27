@@ -99,6 +99,13 @@ public sealed class FieldPassPlanTests
         {
             Assert.Equal(piece + 1, plan.PiecesDoneAt(plan.PieceEndMs(piece)));
             Assert.Equal(piece, plan.PiecesDoneAt(plan.PieceEndMs(piece) - 1));
+
+            // The machine works from here to the end of the swath, and then turns or stops.
+            var swathEndMs = plan.SwathEndMs(piece);
+            Assert.True(swathEndMs >= plan.PieceEndMs(piece));
+            Assert.True(plan.PoseAt(swathEndMs - 1).IsWorking);
+            Assert.False(plan.PoseAt(swathEndMs + 1).IsWorking);
+            Assert.Equal(plan.PoseAt(plan.PieceEndMs(piece) - 1).DirectionX, plan.PoseAt(swathEndMs - 1).DirectionX);
         }
     }
 
