@@ -8,8 +8,7 @@ There is no main menu or map editor yet (docs/05).
 
 - .NET SDK 10 or newer (the projects target `net10.0`)
 - Godot 4.8, the .NET version ([download](https://godotengine.org/download)). There is nothing to install: unpack it
-  anywhere. The commands below call it `godot`; use the full path to the executable, or put it on your `PATH` under
-  that name.
+  anywhere, name the executable `godot` and put its folder on your `PATH`.
 - Tested on Windows only. Linux and macOS haven't been tried.
 
 ## Run
@@ -20,17 +19,13 @@ Make the placeholder map once:
 dotnet run --project tools/FarmGame.MapGen -c Release
 ```
 
-Build, then start the game:
+Build and start the game:
 
 ```powershell
-dotnet build FarmGame.sln
+dotnet run --project src/FarmGame.Client
 ```
 
-```powershell
-godot --path src/FarmGame.Client
-```
-
-Godot starts the client that was built last, so check that the build succeeded.
+The game doesn't start if the build fails. Only the Debug configuration can be run this way.
 
 ## Controls
 
@@ -51,7 +46,7 @@ Godot starts the client that was built last, so check that the build succeeded.
 
 ## Development options
 
-Options go after `--`:
+Options go after `--`, for example `dotnet run --project src/FarmGame.Client -- --speed 0`:
 
 | Option | Effect |
 |---|---|

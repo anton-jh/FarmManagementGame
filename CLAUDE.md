@@ -65,7 +65,7 @@ Commands (from the repository root):
 
 - Build: `dotnet build FarmGame.sln`
 - Test: `dotnet test FarmGame.sln`
-- Run: `godot --path src/FarmGame.Client` after a build; `godot` is the Godot 4.8 .NET executable (README). It opens the placeholder map. Godot starts the last built client, so a failed build runs old code
+- Run: `dotnet run --project src/FarmGame.Client`. It builds the client, then starts it with `godot`, the Godot 4.8 .NET executable, which must be on `PATH` (README). It opens the placeholder map
 - Everything in the Godot project is made in code and text files. Never require work in the Godot editor
 - Generate the development placeholder map into the user maps folder: `dotnet run --project tools/FarmGame.MapGen -c Release`
 

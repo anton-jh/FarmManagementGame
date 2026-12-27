@@ -8,6 +8,12 @@
     <RootNamespace>FarmGame.Client</RootNamespace>
   </PropertyGroup>
 
+  <!-- Godot loads the Debug build, so dotnet run works only in Debug. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+    <RunCommand>godot</RunCommand>
+    <RunArguments>--path "$(MSBuildProjectDirectory)" --</RunArguments>
+  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\FarmGame.Core\FarmGame.Core.csproj" />
   </ItemGroup>
