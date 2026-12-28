@@ -56,6 +56,7 @@ public sealed class FarmSimulation
         YardPose = new VehiclePose(yard.X, yard.Y, 0, -1, false);
         Trailers = new FieldTrailers(this);
         Support = new JobSupport(this);
+        SupportWaiting = new SupportWaiting(this);
         _stepCommands = new StepCommands(this);
         foreach (var vehicle in config.Start.Vehicles)
             AddVehicle(TypeOf(vehicle.Type)!, (vehicle.Attached ?? []).Select(a => (NewImplement(TypeOf(a.Implement)!), a.Point)));
@@ -81,6 +82,7 @@ public sealed class FarmSimulation
         _implements = [.. other._implements.Select(i => new FarmImplement(i))];
         Trailers = new FieldTrailers(this);
         Support = new JobSupport(this);
+        SupportWaiting = new SupportWaiting(this);
         _stepCommands = new StepCommands(this);
         foreach (var vehicle in other._vehicles) _vehicles.Add(new Vehicle(vehicle, this));
     }
@@ -134,6 +136,9 @@ public sealed class FarmSimulation
 
     /// <summary>Who supports whom.</summary>
     internal JobSupport Support { get; }
+
+    /// <summary>Where support vehicles wait.</summary>
+    internal SupportWaiting SupportWaiting { get; }
 
     /// <summary>Whether a vehicle has or is just attaching an implement.</summary>
     internal bool IsInUse(ImplementId id, Vehicle except) =>

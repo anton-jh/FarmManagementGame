@@ -17,14 +17,17 @@ internal sealed class JobOutlook
     private readonly StripLedger _unclaimed;
     private readonly List<Worker> _workers = [];
     private readonly List<Claimed> _claimed = [];
+    private readonly long _gapBehind;
     private readonly JobOutlook? _before;
     private readonly long _nowMs;
 
     /// <param name="passes">The work under way on the job.</param>
+    /// <param name="gapBehind">How far the job that follows it stays back.</param>
     /// <param name="before">The job it follows, if any.</param>
-    public JobOutlook(StripLedger unclaimed, IEnumerable<FieldPass> passes, JobOutlook? before, long nowMs)
+    public JobOutlook(StripLedger unclaimed, IEnumerable<FieldPass> passes, long gapBehind, JobOutlook? before, long nowMs)
     {
         _unclaimed = new StripLedger(unclaimed);
+        _gapBehind = gapBehind;
         _before = before;
         _nowMs = nowMs;
         foreach (var pass in passes)
@@ -34,8 +37,11 @@ internal sealed class JobOutlook
         }
     }
 
+    /// <summary>When the job that follows it may claim ground up to this far across, or null if that never comes.</summary>
+    public long? ReadyMs(long acrossTo) => FinishedMs(Math.Min(acrossTo + _gapBehind, _unclaimed.AcrossTo));
+
     /// <summary>When all ground up to this far across will be finished, or null if nobody will.</summary>
-    public long? FinishedMs(long acrossTo)
+    private long? FinishedMs(long acrossTo)
     {
         while (_unclaimed.FirstAcross < acrossTo && _workers.Count > 0) HandOut();
         if (_unclaimed.FirstAcross < acrossTo) return null;
@@ -58,7 +64,7 @@ internal sealed class JobOutlook
 
         var (pass, at, freeMs) = _workers[next];
         var strip = _unclaimed.Claim(pass.Implements.Settings, at);
-        var readyMs = strip is null || _before is null ? freeMs : _before.FinishedMs(strip.Area.AcrossTo);
+        var readyMs = strip is null || _before is null ? freeMs : _before.ReadyMs(strip.Area.AcrossTo);
         if (strip is not null && readyMs is { } ready)
         {
             var endMs = Math.Max(freeMs, ready) + pass.TurnTo(strip, at).DurationMs + strip.DurationMs;

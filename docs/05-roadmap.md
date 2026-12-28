@@ -43,12 +43,13 @@ Measured on 2026-12-28 on the development PC with `tools/FarmGame.Bench`, on the
 
 | Farm | 12 in-game hours | Longest frame at 1 day per second | Forecast |
 |---|---|---|---|
-| 5 vehicles, a job each | 0.15 s | 54 ms | 0.5 s |
+| 5 vehicles, a job each | 0.15 s | 36 ms | 0.4 s |
 | 50 vehicles, a job each | 0.9 s | 190 ms | 0.9 s |
-| 50 vehicles, 5 on each job | 1.7 s | 320 ms | 1.8 s |
-| 50 vehicles, 2 on each job, up to 3 jobs following each other | 1.7 s | 330 ms | 2.1 s |
-| 5 vehicles, 2 combines on each job and 2 tractors supporting | 0.7 s | 60 ms | 1.5 s |
-| 50 vehicles, 5 on each job and 20 tractors supporting | 2.6 s | 390 ms | 2.7 s |
+| 50 vehicles, 5 on each job | 2.0 s | 350 ms | 2.1 s |
+| 50 vehicles, 2 on each job, up to 3 jobs following each other | 1.5 s | 260 ms | 2.0 s |
+| 5 vehicles, 2 combines on each job and 2 tractors supporting | 0.5 s | 49 ms | 0.8 s |
+| 50 vehicles, 5 on each job and 20 tractors supporting | 2.7 s | 410 ms | 2.9 s |
+| The same, with others right behind the harvests | 2.8 s | 400 ms | 2.8 s |
 
 - Without support, the combines stop once their tanks are full, so 20 of the 50 vehicles stand still most of the time.
 - 50 vehicles sharing jobs miss the goal, with or without following, and most of all with support. Most of the time goes to finding routes. This is accepted until there is a soil model to measure with.

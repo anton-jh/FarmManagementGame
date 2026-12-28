@@ -55,9 +55,10 @@
   "startCovers": ["stubble", "cultivated", "drilled", "youngCrop", "ripeCrop"],
   // How long something may stand in a vehicle's way before the player is alerted.
   "blockedAlertMinutes": 5,
-  // How far a combine and a trailer stand from each other, beside each other or behind each other. A trailer counts as
-  // full once it holds this share of its capacity, so nobody comes for the last few kilograms.
-  "support": { "besideMetres": 6, "behindMetres": 16, "fullShare": 0.95 },
+  // How far a combine and a trailer stand from each other, beside each other or behind each other. The job behind a
+  // supported harvest stays "gapPasses" of the combine's passes back, so that trailers can wait on the stubble. A trailer
+  // counts as full once it holds this share of its capacity, so nobody comes for the last few kilograms.
+  "support": { "besideMetres": 6, "behindMetres": 16, "gapPasses": 4, "fullShare": 0.95 },
   "growth": [
     { "from": "drilled", "hours": 240, "becomes": "youngCrop" },
     { "from": "youngCrop", "hours": 960, "becomes": "ripeCrop" }

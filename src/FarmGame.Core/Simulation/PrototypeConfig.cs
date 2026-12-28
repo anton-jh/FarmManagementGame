@@ -104,6 +104,7 @@ public sealed record PrototypeConfig(
         if (ProblemWith(Start) is { } startProblem) return startProblem;
         if (!IsPositive(Support.BesideMetres) || Support.BesideMetres <= WidestCutMetres / 2) return $"'support' must have 'besideMetres' of more than half the widest header, got {Support.BesideMetres.ToString(Inv)}.";
         if (!IsPositive(Support.BehindMetres)) return $"'support' must have a positive 'behindMetres', got {Support.BehindMetres.ToString(Inv)}.";
+        if (Support.GapPasses < 1) return $"'support' must have 'gapPasses' of at least 1, got {Support.GapPasses.ToString(Inv)}.";
         if (!(Support.FullShare > 0.5) || Support.FullShare > 1) return $"'support' must have a 'fullShare' above 0.5 and up to 1, got {Support.FullShare.ToString(Inv)}.";
         if (!(BlockedAlertMinutes >= 0) || !double.IsFinite(BlockedAlertMinutes)) return $"'blockedAlertMinutes' can't be negative, got {BlockedAlertMinutes.ToString(Inv)}.";
         if (StartCovers.Count == 0) return "'startCovers' is empty.";

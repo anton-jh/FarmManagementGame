@@ -139,14 +139,18 @@ Anything standing still on a field blocks work. Anything driving through doesn't
 
 ### Where vehicles stand
 
-- A vehicle that is waiting or has nothing left to do drives off the field and stands at the entrance. It doesn't drive home unless the player tells it to.
+- A vehicle that is waiting or has nothing left to do drives off the field and stands at the entrance. It doesn't drive home unless the player tells it to. Support vehicles wait elsewhere (Support jobs).
 - Where the player has sent it to a spot on a field, it stays, also while it waits or has nothing left to do. It drives off with its next step that takes it elsewhere.
-- Otherwise it stands on the field only when its work is paused or blocked, it is emptying, or it is following and has to wait for ground.
+- Otherwise it stands on the field only when its work is paused or blocked, it is emptying, it is following and has to wait for ground, or it supports a job.
 
 ### Following
 
 - A following job works in the same direction as the earlier one, and from the same side.
-- **A vehicle claims a strip as soon as the job before has finished all ground up to the strip's far side.** It keeps no further distance. Another vehicle's strip counts as finished when that vehicle is at its end.
+- **A vehicle claims a strip as soon as the job before has finished all ground up to the strip's far side.** It keeps no further distance, except behind a supported harvest. Another vehicle's strip counts as finished when that vehicle is at its end.
+- **Behind a supported harvest** (decided, 2026-12-28), it stays 4 of the combines' passes back (set in the config), so that support vehicles can wait on ground it hasn't worked.
+  - The widest combine with the job in its queue sets the width of a pass.
+  - The gap is there while a tractor with a trailer is on its support step, and closes when the harvest is done.
+  - Only the job right behind the harvest leaves it. If support starts later, that job waits until the gap has opened.
 - Only the job right before counts. It has claimed nothing that the ones before it haven't finished.
 - Ground is claimed in the usual order. If nobody finishes ground in the earlier job, the following one waits for it.
 - Before its first strip, a vehicle waits at the entrance. Between strips, it waits on the field, at the end of its last strip.
@@ -174,7 +178,16 @@ Anything standing still on a field blocks work. Anything driving through doesn't
 
 - **Support is a step** that serves one job: "tend the combines in field A, empty at the bin site when full". It claims no ground and is for tractors with a trailer. Several tractors can support the same job.
 - It ends when no combine is to work on the job any more and the last grain has been collected and is at the bin site.
-- **Waiting:** the tractor waits off the field and sets off so that it arrives when the combine is full.
+- **Setting off:** the tractor sets off so that it arrives when the combine is full. That is known once the combine claims the strip where it will be, so the tractor can still come a little late.
+- **Waiting after emptying** (decided, 2026-12-28): the tractor stays where it emptied the combine, so it doesn't drive back and forth.
+  - It leaves only when a vehicle has claimed the ground it stands on and still has to work it, or when the job behind has worked it already.
+  - Then it moves to the combines' newest finished pass, as near as possible and apart from others. It never waits on ground that the job behind has worked.
+- **Waiting before the first call and after the farmyard** (decided, 2026-12-28): it takes the first of these that is possible, on the way in from the farmyard:
+  1. At the entrance, if the way in comes straight from a road.
+  2. In the field before, at the edge where the way crosses over, if that field has no jobs.
+  3. On harvested ground that nobody has claimed.
+  4. Where the way in leaves the road.
+- A tractor that has to move and finds no harvested ground goes to one of these places too.
 - **Order:** the combine that is full first is served first, by the free tractor that gets there soonest. Ties go by vehicle number.
 - **Where it stands:** beside the combine on finished ground, facing the same way. If there is none, it comes once the combine has stopped and stands behind it in its strip.
 - **Emptying** ends when the trailer is full or the tank is empty. The combine then goes on if it has room.

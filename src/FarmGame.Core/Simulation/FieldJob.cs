@@ -87,8 +87,12 @@ public sealed class FieldJob
     }
 
     /// <summary>When its ground will be finished if everything goes on as it does now.</summary>
+    /// <param name="gapBehind">How far the job that follows it stays back.</param>
     /// <param name="before">The same for the job it follows, if any.</param>
-    internal JobOutlook Outlook(JobOutlook? before, long nowMs) => new(_unclaimed, Field.Passes.Where(p => p.Job == this), before, nowMs);
+    internal JobOutlook Outlook(long gapBehind, JobOutlook? before, long nowMs) => new(_unclaimed, Field.Passes.Where(p => p.Job == this), gapBehind, before, nowMs);
+
+    /// <summary>Whether a point is on ground that nobody has claimed for the job.</summary>
+    internal bool IsUnclaimed(double along, double across) => _unclaimed.Has(along, across);
 
     /// <summary>Takes over what a vehicle has done of a strip. The rest can be claimed again.</summary>
     internal void Close(Strip strip, int piecesDone)

@@ -105,10 +105,13 @@ public sealed class Vehicle : IEventHandler
     /// <summary>Whether it stands on a field because the player sent it there.</summary>
     internal bool IsAtChosenSpot => _isAtChosenSpot && StandsAt is not null;
 
+    /// <summary>Whether the player sent it to where it is. It stays there while it waits.</summary>
+    internal bool StaysWhereSent => _isAtChosenSpot;
+
     internal double FieldSpeedKmPerHour => _speeds.FieldKmPerHour;
 
     /// <summary>On a support job, it keeps off crops that others harvest.</summary>
-    private DrivingSpeeds Speeds => Steps is [SupportJob, ..] ? _speeds with { StandingCropWeight = _farm.SupportStandingCropWeight } : _speeds;
+    internal DrivingSpeeds Speeds => Steps is [SupportJob, ..] ? _speeds with { StandingCropWeight = _farm.SupportStandingCropWeight } : _speeds;
 
     /// <summary>What it is to do, in order. The first is under way.</summary>
     public IReadOnlyList<VehicleStep> Steps => _queue.Steps;
@@ -336,10 +339,13 @@ public sealed class Vehicle : IEventHandler
     internal Route RouteTo(FieldSpot spot, long nowMs) =>
         _farm.Routes(nowMs).ToField(_pose, _place, Speeds, spot.Field, spot.Pose.XPx, spot.Pose.YPx);
 
+    /// <summary>To where a way into a field leaves the road.</summary>
+    internal Route RouteToRoadOf(WayIn way, long nowMs) => _farm.Routes(nowMs).ToRoadOf(way, _pose, _place, Speeds);
+
     /// <summary>Whether it stands at a spot, apart from rounding.</summary>
     internal bool IsAt(VehiclePose pose) => Math.Abs(pose.XPx - _pose.XPx) + Math.Abs(pose.YPx - _pose.YPx) < 0.01;
 
-    private void DriveOrArrive(VehicleStep? step, Route route, long nowMs)
+    internal void DriveOrArrive(VehicleStep? step, Route route, long nowMs)
     {
         if (route.DurationMs > 0) Drive(step, route, null, nowMs);
         else Arrive(step, nowMs);
@@ -449,6 +455,7 @@ public sealed class Vehicle : IEventHandler
         _farm.WakeVehiclesWaitingFor((_, step) => step is AttachImplement attach && removed.Any(i => i.Implement.Id == attach.Implement));
         foreach (var trailer in removed.Where(i => i.Load is not null)) _farm.Trailers.PlanFilling(trailer, nowMs);
         if (here is not null) _farm.Field(here.Field)!.ReplanStops(nowMs);
+        WakeThoseWaitingForGrain();
     }
 
     /// <summary>The trailers it has attached.</summary>
@@ -485,16 +492,22 @@ public sealed class Vehicle : IEventHandler
     /// <summary>The queue of a combine has changed: there may be no more grain to come on a field.</summary>
     private void WakeThoseWaitingForGrain()
     {
-        if (Tank is not null) _farm.WakeVehiclesWaitingFor((_, step) => step is WaitForTrailer or SupportJob);
+        if (Tank is null) return;
+        _farm.WakeVehiclesWaitingFor((_, step) => step is WaitForTrailer or SupportJob);
+        // The job behind may have less of a gap to leave.
+        foreach (var field in _farm.Fields) field.WakeWaiting();
     }
 
     private bool StandsOnField => _place is GroundPlace;
+
+    /// <summary>The field it is on now that it has stopped, or null if it is on a road.</summary>
+    internal FieldId? FieldItIsOn => _place is GroundPlace ground ? _farm.TravelGraph.FieldAt(ground) : null;
 
     /// <summary>Whether an implement can stay where the vehicle is now: on a field, or in the farmyard that has the implements.</summary>
     internal bool CanDetachWhereItIs =>
         PlaceAt(_farm.NowMs) is GroundPlace || PoseAt(_farm.NowMs) is var pose && _farm.FarmyardAt(pose.XPx, pose.YPx) == _farm.Farmyards[0];
 
-    internal bool IsOn(FieldId field) => _place is GroundPlace ground && _farm.TravelGraph.FieldAt(ground) == field;
+    internal bool IsOn(FieldId field) => FieldItIsOn == field;
 
     internal void Drive(VehicleStep? step, Route route, FieldPass? pass, long nowMs, ImplementId? toTrailer = null)
     {
@@ -570,10 +583,13 @@ public sealed class Vehicle : IEventHandler
 
         // Combines with grain find out whether there is anybody to come for it.
         var (supported, supports) = ((before.Step as SupportJob)?.Job, (activity.Step as SupportJob)?.Job);
-        if (supported != supports)
-            _farm.WakeVehiclesWaitingFor((other, step) => other.Activity is Standing { Reason: WaitReason.TankFull or WaitReason.TrailerComing }
-                && step is WorkField work && (work.Job == supported || work.Job == supports)
-                || step is SupportJob support && support.Job == supported);
+        if (supported == supports) return;
+        _farm.WakeVehiclesWaitingFor((other, step) => other.Activity is Standing { Reason: WaitReason.TankFull or WaitReason.TrailerComing }
+            && step is WorkField work && (work.Job == supported || work.Job == supports)
+            || step is SupportJob support && support.Job == supported);
+        // The job behind the harvest has a gap to leave now, or none any more.
+        foreach (var step in new[] { before.Step, activity.Step })
+            if (step is SupportJob { Field: var field }) _farm.Field(field)!.WakeWaiting();
 
         static ImplementId? TrailerFor(Activity activity) => (activity as Emptying)?.Into ?? (activity as Driving)?.ToTrailer;
     }

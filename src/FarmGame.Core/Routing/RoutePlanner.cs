@@ -64,6 +64,20 @@ internal sealed class RoutePlanner
         return Build(from, at, vertices, new GroundPlace(cell.X, cell.Y), null, speeds);
     }
 
+    /// <summary>The way into a field from the first farmyard.</summary>
+    public WayIn WayInto(FieldId field, DrivingSpeeds speeds)
+    {
+        var vertices = _search.Find(_graph.Yard, speeds, _search.On(field));
+        var road = vertices.FindLastIndex(v => _graph.AccessOf(v) >= 0);
+        // The way ends on the field's first cell. What comes before that is a road or another field.
+        var before = _graph.CellOf(vertices[^2]);
+        return new WayIn(_graph.AccessOf(vertices[road]), before < 0 ? null : new GroundPlace(_graph.Cells[before].X, _graph.Cells[before].Y));
+    }
+
+    /// <summary>To where a way into a field leaves the road.</summary>
+    public Route ToRoadOf(WayIn way, VehiclePose from, Place at, DrivingSpeeds speeds) =>
+        ToAccess(from, at, _search.Find(at, speeds, _search.At(_graph.AccessVertex(way.Access))), speeds);
+
     /// <summary>To the road, by the cheapest way.</summary>
     public Route ToRoad(VehiclePose from, Place at, DrivingSpeeds speeds) =>
         at is RoadPlace ? new Route([], from, at, speeds, _graph.MetresPerPixel) : ToAccess(from, at, _search.Find(at, speeds, _search.AnyRoad), speeds);

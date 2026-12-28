@@ -1,8 +1,8 @@
 namespace FarmGame.Core.Simulation;
 
 /// <summary>
-/// How a vehicle does its step of supporting a job (07, Support jobs): it waits by the road, comes to a combine when its
-/// tank is full, and brings the grain to the farmyard when its trailer is full or nobody harvests any more.
+/// How a vehicle does its step of supporting a job (07, Support jobs): it waits out of the way, comes to a combine when
+/// its tank is full, and brings the grain to the farmyard when its trailer is full or nobody harvests any more.
 /// </summary>
 internal sealed class SupportWorker(Vehicle vehicle, FarmSimulation farm)
 {
@@ -32,7 +32,7 @@ internal sealed class SupportWorker(Vehicle vehicle, FarmSimulation farm)
     {
         StartMs = nowMs;
         if (vehicle.IsOn(step.Field) || !IsNeeded(step)) Arrive(step, nowMs);
-        else vehicle.DriveToEntrance(step, step.Field, nowMs);
+        else DriveToWait(step, nowMs);
     }
 
     /// <summary>It is where it was going, or something has changed on its job: decides what to do now.</summary>
@@ -43,7 +43,7 @@ internal sealed class SupportWorker(Vehicle vehicle, FarmSimulation farm)
         {
             if (vehicle.TryEmptyNext(step, nowMs)) return;
             IsHauling = false;
-            if (isNeeded) vehicle.DriveToEntrance(step, step.Field, nowMs);
+            if (isNeeded) DriveToWait(step, nowMs);
             else vehicle.FinishStep(nowMs);
             return;
         }
@@ -54,10 +54,10 @@ internal sealed class SupportWorker(Vehicle vehicle, FarmSimulation farm)
         }
         if (Meets is not null && TryCollect(step, nowMs)) return;
         Meets = null;
-        if (!vehicle.Trailers().Any() && isNeeded) vehicle.StandOffField(step, WaitReason.NoImplement, nowMs);
+        if (!vehicle.Trailers().Any() && isNeeded) StandBy(step, WaitReason.NoImplement, nowMs);
         else if (!isNeeded || Trailer is null) Haul(step, nowMs);
         else if (farm.Support.NextFor(vehicle, step) is { } next) Meet(step, next, nowMs);
-        else StandBy(step, nowMs);
+        else StandBy(step, WaitReason.NothingToCollect, nowMs);
     }
 
     /// <summary>The combine it stands at has emptied its tank or gives up on it.</summary>
@@ -78,7 +78,7 @@ internal sealed class SupportWorker(Vehicle vehicle, FarmSimulation farm)
         return true;
     }
 
-    /// <summary>Sets off so that it gets to the combine when that stops, or at once if it is late. Until then it waits off the field.</summary>
+    /// <summary>Sets off so that it gets to the combine when that stops, or at once if it is late. Until then it waits.</summary>
     private void Meet(SupportJob step, SupportCall call, long nowMs)
     {
         var leaveMs = call.Need.AtMs - call.Route.DurationMs;
@@ -90,16 +90,28 @@ internal sealed class SupportWorker(Vehicle vehicle, FarmSimulation farm)
             farm.Support.Wake(step.Job);
             return;
         }
-        StandBy(step, nowMs);
+        StandBy(step, WaitReason.NothingToCollect, nowMs);
         if (vehicle.Activity is Standing) farm.Events.Schedule(leaveMs, vehicle);
     }
 
-    /// <summary>Waits off the field for a combine to need it. The others on the job share out the combines again when it starts to.</summary>
-    private void StandBy(SupportJob step, long nowMs)
+    /// <summary>To where it waits, or decides what to do at once if it is there.</summary>
+    private void DriveToWait(SupportJob step, long nowMs) => vehicle.DriveOrArrive(step, farm.SupportWaiting.RouteFor(vehicle, step, nowMs), nowMs);
+
+    /// <summary>
+    /// Waits where it is, for a combine to need it. If it can't stay there, it drives elsewhere first. The others
+    /// on the job share out the combines again when it starts to wait.
+    /// </summary>
+    private void StandBy(SupportJob step, WaitReason reason, long nowMs)
     {
         var before = vehicle.Activity;
-        vehicle.StandOffField(step, WaitReason.NothingToCollect, nowMs);
-        if (vehicle.Activity is Standing && vehicle.Activity != before) farm.Support.Wake(step.Job);
+        if (farm.SupportWaiting.HasToMove(vehicle, step, nowMs) && farm.SupportWaiting.RouteFor(vehicle, step, nowMs) is { DurationMs: > 0 } route)
+        {
+            vehicle.Stop(nowMs);
+            vehicle.Drive(step, route, null, nowMs);
+            return;
+        }
+        vehicle.Stand(step, reason, nowMs);
+        if (vehicle.Activity != before) farm.Support.Wake(step.Job);
     }
 
     private bool IsNeeded(SupportJob step) => farm.IsHarvestQueued(w => w.Job == step.Job);

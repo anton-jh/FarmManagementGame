@@ -167,6 +167,9 @@ public sealed class FieldPass
     /// <summary>Whether something at this pose is what it has to stop for.</summary>
     internal bool IsStoppedBy(VehiclePose obstacle) => StopsFor == StopCause.Obstacle && _strip.PieceAt(obstacle.XPx, obstacle.YPx) == _stopPiece;
 
+    /// <summary>Whether something at this pose stands on what is still to be worked of the strip.</summary>
+    internal bool IsAhead(VehiclePose pose) => _strip.PieceAt(pose.XPx, pose.YPx) >= _nextPiece;
+
     /// <summary>Goes on where it stopped, from a time when it is there.</summary>
     internal void GoOnFrom(long ms) => _stripStartMs = ms - StartOfPieceMs(_nextPiece);
 

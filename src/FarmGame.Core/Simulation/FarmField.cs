@@ -64,6 +64,8 @@ public sealed class FarmField : IEventHandler
 
     internal double MetresPerPixel => _lines.MetresPerPixel;
 
+    internal FieldLines Lines => _lines;
+
     /// <summary>What the field is growing into, if it is.</summary>
     public GroundCover? GrowsInto => _growth?.Becomes;
 
@@ -83,6 +85,9 @@ public sealed class FarmField : IEventHandler
 
     /// <summary>The job that has to finish ground before this one can work it, or null if it is the first.</summary>
     public FieldJob? JobBefore(FieldJob job) => _jobs.IndexOf(job) is > 0 and var place ? _jobs[place - 1] : null;
+
+    /// <summary>The job that comes after this one, or null if it is the last.</summary>
+    internal FieldJob? JobAfter(FieldJob job) => _jobs.IndexOf(job) + 1 is var place && place < _jobs.Count ? _jobs[place] : null;
 
     /// <summary>Moves a job that hasn't started, or returns why it can't be.</summary>
     internal string? MoveJob(FieldJob job, int position)
@@ -198,6 +203,7 @@ public sealed class FarmField : IEventHandler
         var plannedMs = pass.StopsFor == StopCause.TankFull ? pass.StopMs : (long?)null;
         pass.PlanStop(vehicle.Tank, _farm.Trailers.ObstaclesOn(Pixels.Field.Id, vehicle), nowMs);
         if (pass.StopsFor == StopCause.TankFull && pass.StopMs != plannedMs) _farm.Support.Wake(pass.Job.Id);
+        _farm.WakeVehiclesWaitingFor((other, step) => step is SupportJob && other.StandsAt is { } spot && spot.Field == Pixels.Field.Id && pass.IsAhead(spot.Pose));
     }
 
     /// <summary>
@@ -226,23 +232,53 @@ public sealed class FarmField : IEventHandler
         }
     }
 
-    /// <summary>When a vehicle that waits on the field for ground will probably get it, or null if nobody knows.</summary>
-    internal long? ReadyMs(FieldPass pass) => JobBefore(pass.Job) is { } before && pass.Job.NextReachOf(pass) is { } reach ? OutlookOf(before).FinishedMs(reach) : null;
+    /// <summary>Whether something at this pose stands on ground that a vehicle has claimed and still has to work.</summary>
+    internal bool IsInTheWay(VehiclePose pose, long nowMs)
+    {
+        BringUpToDate(nowMs);
+        return _passes.Exists(p => p.IsAhead(pose));
+    }
 
-    /// <summary>How far across the field a job's ground may be claimed: what the job before has finished, if this one follows it.</summary>
-    private long ReadyTo(FieldJob job) => JobBefore(job) is not { } before ? StripLedger.Everywhere : job.Start == JobStart.Following ? before.FinishedTo : long.MinValue;
+    /// <summary>When a vehicle that waits on the field for ground will probably get it, or null if nobody knows.</summary>
+    internal long? ReadyMs(FieldPass pass) => JobBefore(pass.Job) is { } before && pass.Job.NextReachOf(pass) is { } reach ? OutlookOf(before).ReadyMs(reach) : null;
+
+    /// <summary>
+    /// How far across the field a job's ground may be claimed: what the job before has finished, if this one follows it,
+    /// apart from the gap it has to leave.
+    /// </summary>
+    internal long ReadyTo(FieldJob job)
+    {
+        if (JobBefore(job) is not { } before) return StripLedger.Everywhere;
+        if (job.Start != JobStart.Following) return long.MinValue;
+        var finishedTo = before.FinishedTo;
+        return finishedTo == StripLedger.Everywhere ? finishedTo : finishedTo - GapBehind(before);
+    }
+
+    /// <summary>How far the job that follows this one stays back, so that support vehicles have room to wait (07, Following).</summary>
+    private long GapBehind(FieldJob job) =>
+        _farm.Support.IsSupported(job.Id) ? (long)(_farm.SupportRules.GapPasses * WidestPassMetres(job) * _lines.UnitsPerMetre) : 0;
+
+    /// <summary>The widest that any vehicle would work that has the job in its queue. 0 if there is none.</summary>
+    internal double WidestPassMetres(FieldJob job)
+    {
+        double widest = 0;
+        foreach (var vehicle in _farm.Vehicles)
+            foreach (var step in vehicle.Steps)
+                if (step is WorkField work && work.Job == job.Id && vehicle.FieldWork.WorkingWidthMetres(work) is { } width) widest = Math.Max(widest, width);
+        return widest;
+    }
 
     /// <summary>Slows a vehicle down on its strip if the ground it needs next wouldn't be finished when it gets to the end (07, Following).</summary>
     private void SlowDownIfNeeded(FieldPass pass)
     {
-        if (JobBefore(pass.Job) is not { } before || pass.Job.NextReachOf(pass) is not { } reach || reach <= before.FinishedTo) return;
-        pass.EndAfter(OutlookOf(before).FinishedMs(reach));
+        if (JobBefore(pass.Job) is not { } before || pass.Job.NextReachOf(pass) is not { } reach || reach <= ReadyTo(pass.Job)) return;
+        pass.EndAfter(OutlookOf(before).ReadyMs(reach));
     }
 
-    private JobOutlook OutlookOf(FieldJob job) => job.Outlook(JobBefore(job) is { } before ? OutlookOf(before) : null, _farm.NowMs);
+    private JobOutlook OutlookOf(FieldJob job) => job.Outlook(GapBehind(job), JobBefore(job) is { } before ? OutlookOf(before) : null, _farm.NowMs);
 
     /// <summary>Lets vehicles look again that wait for work here they can do now or that is gone, or for a job that is gone.</summary>
-    private void WakeWaiting() => _farm.WakeVehiclesWaitingFor((vehicle, step) => step switch
+    internal void WakeWaiting() => _farm.WakeVehiclesWaitingFor((vehicle, step) => step switch
     {
         WorkField work when work.Field == Pixels.Field.Id =>
             Job(work.Job) is not { HasGroundToClaim: true } job || vehicle.FieldWork.WorkingWidthMetres(work) is { } width && job.CanClaim(width, ReadyTo(job)),

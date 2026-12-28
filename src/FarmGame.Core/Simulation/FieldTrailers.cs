@@ -43,6 +43,8 @@ internal sealed class FieldTrailers(FarmSimulation farm)
                 Emptying emptying => emptying.Transfer.EndMs,
                 ChangingImplement { Step: AttachImplement } change => change.EndMs,
                 Standing { Step: WaitUntil wait } => wait.UntilMs,
+                // It drives off as soon as it knows.
+                Standing { Step: SupportJob } when vehicle.Meets is null && !vehicle.StaysWhereSent => farm.NowMs,
                 Standing { Reason: WaitReason.Collecting } => farm.Support.LeavesMs(vehicle),
                 Standing { Reason: WaitReason.OtherWorkFirst, Pass: { } waiting } => waiting.Job.Field.ReadyMs(waiting),
                 _ => null,

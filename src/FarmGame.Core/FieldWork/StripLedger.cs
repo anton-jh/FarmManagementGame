@@ -40,6 +40,20 @@ internal sealed class StripLedger
 
     private StripArea New => _lines.Whole with { AcrossFrom = _newFrom };
 
+    /// <summary>How far across the field reaches.</summary>
+    public long AcrossTo => _lines.Whole.AcrossTo;
+
+    /// <summary>Whether a point is on ground that is still to claim.</summary>
+    public bool Has(double along, double across)
+    {
+        if (IsIn(New)) return true;
+        foreach (var area in _givenBack)
+            if (IsIn(area)) return true;
+        return false;
+
+        bool IsIn(StripArea area) => across >= area.AcrossFrom && across < area.AcrossTo && along >= area.AlongFrom && along < area.AlongTo;
+    }
+
     /// <summary>How far across the strip reaches that a vehicle would get now, or null if nothing is left.</summary>
     public long? ReachOfNext(double widthMetres) => Next(widthMetres)?.AcrossTo;
 
