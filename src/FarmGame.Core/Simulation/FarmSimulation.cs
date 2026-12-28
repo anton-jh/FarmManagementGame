@@ -224,7 +224,7 @@ public sealed class FarmSimulation
                 vehicle.Remove(s => s == removed);
                 return null;
             case ClearPlan:
-                if (vehicle.Steps.Count == vehicle.DirectCount) return $"{vehicle.Name} has no plan.";
+                if (!vehicle.HasPlan) return $"{vehicle.Name} has no plan.";
                 vehicle.ClearPlan();
                 return null;
             case ContinuePlan:

@@ -115,6 +115,89 @@ public sealed class DirectOrderTests
         Assert.Single(_farm.AbandonedJobs());
     }
 
+    private void DoAll(IEnumerable<Command> commands)
+    {
+        foreach (var command in commands) Do(command);
+    }
+
+    private void AssertFree(Vehicle vehicle)
+    {
+        Assert.NotNull(vehicle.ParkedIn);
+        Assert.Empty(vehicle.Steps);
+        Assert.Empty(vehicle.Mounted.Items);
+        Assert.True(vehicle.Tank is null or { Grams: 0 });
+        Assert.All(_farm.Implements, i => Assert.True(i.Load is null or { Grams: 0 }));
+    }
+
+    [Fact]
+    public void Detaching_all_leaves_everything_in_the_farmyard_and_keeps_the_plan()
+    {
+        Attach(Cultivator, Harrow, Rear);
+        Attach(Cultivator, DrillImplement, OnHarrow);
+        Do(new AddJob(Cultivator, Ripe));
+        AdvanceUntil(() => Tractor1.Activity is Working);
+        // The drill comes off with the harrow.
+        Assert.Equal(Harrow, Assert.IsType<AddDetachImplement>(Assert.Single(DirectOrders.DetachAll(Tractor1, QueuePlace.Now))).Implement);
+        DoAll(DirectOrders.DetachAll(Tractor1, QueuePlace.Now));
+        AdvanceUntil(() => Tractor1.Mounted.Items.Count == 0);
+        Assert.NotNull(Tractor1.ParkedIn);
+        Assert.IsType<WorkField>(Assert.Single(Tractor1.Steps));
+    }
+
+    [Fact]
+    public void Detaching_all_after_other_direct_orders_counts_what_they_change()
+    {
+        Attach(Cultivator, Harrow, Rear);
+        Do(new AddAttachImplement(Cultivator, FrontCultivator, new MountPlace(MountPoint.FrontThreePoint)) { At = QueuePlace.Now });
+        DoAll(DirectOrders.DetachAll(Tractor1, QueuePlace.AfterDirect));
+        Assert.Equal([FrontCultivator, Harrow], Tractor1.Steps.OfType<DetachImplement>().Select(s => s.Implement));
+        Assert.Equal((3, 3), (Tractor1.DirectCount, Tractor1.Steps.Count));
+        AdvanceUntil(() => Tractor1.Steps.Count == 0);
+        Assert.Empty(Tractor1.Mounted.Items);
+    }
+
+    [Fact]
+    public void Freeing_up_a_tractor_clears_its_queue_and_brings_it_home_bare()
+    {
+        StartPlan();
+        Do(SpotOn(Ripe, 550, QueuePlace.Now));
+        DoAll(DirectOrders.FreeUp(Tractor1));
+        Assert.False(Tractor1.HasPlan);
+        AdvanceUntil(() => Tractor1.Steps.Count == 0);
+        AssertFree(Tractor1);
+        // It is free already, so there is nothing to do.
+        DoAll(DirectOrders.FreeUp(Tractor1));
+        AssertFree(Tractor1);
+    }
+
+    [Fact]
+    public void Freeing_up_a_parked_tractor_works_though_its_plan_would_be_done_at_once()
+    {
+        Attach(Cultivator, CultivatorImplement, Hitch);
+        Do(new AddWaitUntil(Cultivator, _farm.NowMs + HourMs) { At = QueuePlace.Now });
+        Do(new AddDriveToFarmyard(Cultivator));
+        DoAll(DirectOrders.FreeUp(Tractor1));
+        AdvanceUntil(() => Tractor1.Steps.Count == 0);
+        AssertFree(Tractor1);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(4)]
+    [InlineData(20)]
+    public void Freeing_up_a_combine_brings_its_grain_home_whenever_it_is_stopped(int minutes)
+    {
+        var combine = _farm.Vehicles[0];
+        Do(new AddJob(Combine, Ripe));
+        AdvanceUntil(() => combine.Activity is Working);
+        _farm.AdvanceTo(_farm.NowMs + minutes * MinuteMs);
+        DoAll(DirectOrders.FreeUp(combine));
+        AdvanceUntil(() => combine.Steps.Count == 0);
+        AssertFree(combine);
+        Assert.NotEqual(0, _farm.FarmyardGrain.Grams);
+        AssertNothingIsLost(_farm);
+    }
+
     [Fact]
     public void Planned_work_doesnt_start_with_other_implements_until_the_player_says_so()
     {

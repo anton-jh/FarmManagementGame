@@ -103,6 +103,13 @@ public static class HudText
         return place;
     }
 
+    /// <summary>How far a job is.</summary>
+    public static string JobProgress(FieldJob job, bool isAbandoned, FarmSimulation simulation)
+    {
+        var share = Percent(job.WorkedShareAt(simulation.NowMs));
+        return isAbandoned ? $"Nobody on it, {share}" : share;
+    }
+
     /// <summary>A step in a vehicle's queue, with the implements it will be done with as the queue is now.</summary>
     public static string Name(Vehicle vehicle, int place, FarmSimulation simulation)
     {
@@ -144,7 +151,7 @@ public static class HudText
         Standing { Step: WorkField, Reason: WaitReason.TrailerComing } => "Waiting for a trailer",
         Standing { Step: WorkField work, Pass: not null } => $"Waiting for ground on {FieldName(work, simulation)}",
         Standing { Step: { } step, Reason: { } reason } => WaitingFor(step, reason, simulation),
-        Standing => "Nothing to do",
+        Standing => "Idle",
         var other => throw new ArgumentException($"Unknown activity {other.GetType().Name}.", nameof(vehicle)),
     };
 

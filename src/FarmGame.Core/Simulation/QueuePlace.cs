@@ -4,10 +4,10 @@ namespace FarmGame.Core.Simulation;
 public abstract record QueuePlace
 {
     /// <summary>At once, instead of all direct orders there are. The plan stays.</summary>
-    public static QueuePlace Now { get; } = new Direct(AfterOthers: false);
+    public static Direct Now { get; } = new Direct(AfterOthers: false);
 
     /// <summary>After the other direct orders, before the plan.</summary>
-    public static QueuePlace AfterDirect { get; } = new Direct(AfterOthers: true);
+    public static Direct AfterDirect { get; } = new Direct(AfterOthers: true);
 
     public static QueuePlace EndOfPlan { get; } = new InPlan(null);
 

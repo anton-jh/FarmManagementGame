@@ -46,6 +46,9 @@ public sealed partial class MapCamera : Camera3D
     /// <summary>How much the view shows from top to bottom at the point it looks at, seen straight on.</summary>
     public float ViewHeightMetres => Distance * ViewHeightPerDistance;
 
+    /// <summary>Whether it is about as close as it gets.</summary>
+    public bool IsClosest => ViewHeightMetres < 1.4f * MinViewHeightMetres;
+
     public void JumpTo(Vector3 focus, float distance)
     {
         GlideTo(focus, distance);

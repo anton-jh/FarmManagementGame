@@ -37,6 +37,7 @@ It opens in windowed full screen: a window without borders that fills the screen
 | Right- or middle-drag | Pan |
 | Mouse wheel | Zoom at the cursor; over the timeline, change how much time it shows |
 | Left click | Open the window of the vehicle, implement, farmyard or field under the cursor, which is outlined. A row in the timeline opens its vehicle |
+| Right click | Open the menu of the vehicle under the cursor, also on its label, its card in a farmyard or its row in the timeline. Holding Shift while choosing adds the order after the other direct ones |
 | "Fields" in a vehicle's window, then left click | Add work on the clicked fields to the vehicle's queue. If a field has jobs already, a menu asks whether to join one or add a new one |
 | Hold the left button | With an overlay on, see the real ground around the cursor |
 | Drag a window's title | Move the window, which pins it. A pinned window stays open when another opens |

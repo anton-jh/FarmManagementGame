@@ -7,6 +7,9 @@ public static class HudTheme
 {
     public const int Gap = 8;
 
+    /// <summary>How far the mouse moves with a button down before that is a drag, not a shaky click.</summary>
+    public const float DragStartPx = 4;
+
     /// <summary>Label styles, set as a control's theme type variation.</summary>
     public static readonly StringName Title = "Title", Muted = "Muted", Heading = "Heading";
 
@@ -90,6 +93,8 @@ public static class HudTheme
         theme.SetStylebox("hover", "PopupMenu", Box(Hover, 0, border: false));
         theme.SetColor("font_color", "PopupMenu", Text);
         theme.SetColor("font_hover_color", "PopupMenu", Text);
+
+        theme.SetStylebox("panel", "AcceptDialog", Box(Surface, 2 * Gap, border: true));
 
         theme.SetStylebox("panel", "TooltipPanel", Box(Surface, 8, border: true));
         theme.SetColor("font_color", "TooltipLabel", Text);

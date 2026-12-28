@@ -2,6 +2,7 @@ using FarmGame.Client.Dev;
 using FarmGame.Client.Hud;
 using FarmGame.Client.Terrain;
 using FarmGame.Core.Maps;
+using FarmGame.Core.Maps.Content;
 using FarmGame.Core.Simulation;
 using Godot;
 
@@ -12,7 +13,7 @@ public sealed partial class Main : Node3D
 {
     private const string ConfigPath = "res://data/prototype-farm.json";
 
-    private sealed record Loaded(CheckedMap Map, HeightField Heights, byte[] FieldEdges, FarmSimulation Simulation);
+    private sealed record Loaded(CheckedMap Map, HeightField Heights, byte[] FieldEdges, IReadOnlyList<PixelPoint> FieldMiddles, FarmSimulation Simulation);
 
     private readonly Label _message = new() { Theme = HudTheme.Create(), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     private DevOptions _options = null!;
@@ -57,9 +58,9 @@ public sealed partial class Main : Node3D
             return;
         }
         _message.Visible = false;
-        var (map, heights, fieldEdges, simulation) = _loaded!;
+        var (map, heights, fieldEdges, fieldMiddles, simulation) = _loaded!;
         var start = Godot.Time.GetTicksMsec();
-        AddChild(new FarmView(map, heights, fieldEdges, simulation, _options));
+        AddChild(new FarmView(map, heights, fieldEdges, fieldMiddles, simulation, _options));
         GD.Print($"Map loaded after {start} ms; view built in {Godot.Time.GetTicksMsec() - start} ms");
     }
 
@@ -73,7 +74,8 @@ public sealed partial class Main : Node3D
         var simulation = new FarmSimulation(map, PrototypeConfig.Parse(config, configPath));
         DevQueues.Fill(simulation, options.FillQueues);
         simulation.AdvanceTo((long)(options.Hours * 3_600_000));
-        return new Loaded(map, MapLoader.LoadHeights(header), FieldEdges.Distances(map.Fields), simulation);
+        var edges = FieldEdges.Distances(map.Fields);
+        return new Loaded(map, MapLoader.LoadHeights(header), edges, FieldEdges.Middles(map.Fields, edges), simulation);
     }
 
     private void Fail(string message)

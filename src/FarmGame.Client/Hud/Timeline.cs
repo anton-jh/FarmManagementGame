@@ -28,6 +28,7 @@ public sealed partial class Timeline : Control
     private readonly FarmSimulation _simulation;
     private readonly PlayerOrders _orders;
     private readonly InfoWindows _windows;
+    private readonly VehicleMenu _menu;
     private readonly double _maxSpanMs;
     private readonly Dictionary<long, string> _tickText = [];
     private readonly Dictionary<string, float> _nameWidths = [];
@@ -36,11 +37,12 @@ public sealed partial class Timeline : Control
     private Vehicle? _drawnFront;
     private Forecast? _drawnForecast;
 
-    public Timeline(FarmSimulation simulation, PlayerOrders orders, InfoWindows windows)
+    public Timeline(FarmSimulation simulation, PlayerOrders orders, InfoWindows windows, VehicleMenu menu)
     {
         _simulation = simulation;
         _orders = orders;
         _windows = windows;
+        _menu = menu;
         _maxSpanMs = Math.Max(MinSpanMs, simulation.ForecastMs);
         ClipContents = true;
         CustomMinimumSize = new Vector2(0, RowHeight * (simulation.Vehicles.Count + 1) + BarInset);
@@ -169,6 +171,9 @@ public sealed partial class Timeline : Control
                 break;
             case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click when VehicleAt(click.Position) is { } vehicle:
                 _windows.Open(vehicle);
+                break;
+            case InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Right } click when VehicleAt(click.Position) is { } vehicle:
+                _menu.Open(vehicle, click.GlobalPosition);
                 break;
             default:
                 return;

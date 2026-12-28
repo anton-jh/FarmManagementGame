@@ -10,9 +10,6 @@ namespace FarmGame.Client.Hud;
 /// </summary>
 public abstract partial class InfoWindow : PanelContainer
 {
-    /// <summary>A shaky click on the title isn't a drag.</summary>
-    private const float DragStartPx = 4;
-
     private readonly VBoxContainer _content = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
 
     /// <summary>Always keeps room for its bar. Otherwise the bar's coming and going would change how the contents wrap, and so their height, which can go on forever.</summary>
@@ -121,7 +118,7 @@ public abstract partial class InfoWindow : PanelContainer
         {
             by += motion.Relative;
             _drag = (from, by);
-            if (Position == from && by.Length() < DragStartPx) return;
+            if (Position == from && by.Length() < HudTheme.DragStartPx) return;
             IsPinned = true;
             Position = Inside(from + by);
         }

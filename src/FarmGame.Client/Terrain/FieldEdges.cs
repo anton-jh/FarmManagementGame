@@ -1,4 +1,5 @@
 using FarmGame.Core.Maps;
+using FarmGame.Core.Maps.Content;
 
 namespace FarmGame.Client.Terrain;
 
@@ -9,6 +10,36 @@ public static class FieldEdges
     public const int PerPixel = 4;
 
     private const int PerDiagonal = 6;
+
+    /// <summary>A place well inside each field, in map pixels and the layer's order.</summary>
+    /// <param name="distances">From <see cref="Distances"/>.</param>
+    public static IReadOnlyList<PixelPoint> Middles(FieldLayer fields, byte[] distances) => fields.Fields.Select(f => MiddleOf(f, fields, distances)).ToList();
+
+    private static PixelPoint MiddleOf(FieldPixels field, FieldLayer fields, byte[] distances)
+    {
+        // The pixels that are furthest from the edge.
+        var furthest = new List<(int X, int Y)>();
+        var most = -1;
+        var pixels = field.Pixels;
+        for (var y = pixels.Top; y < pixels.Bottom; y++)
+        {
+            var row = pixels.Row(y);
+            for (var r = 0; r < row.Length; r += 2)
+            for (var x = row[r]; x < row[r + 1]; x++)
+            {
+                var distance = distances[y * fields.WidthPx + x];
+                if (distance < most) continue;
+                if (distance > most) furthest.Clear();
+                most = distance;
+                furthest.Add((x, y));
+            }
+        }
+
+        // There can be several places as wide, with their average between them.
+        double middleX = furthest.Average(p => p.X), middleY = furthest.Average(p => p.Y);
+        var (nearestX, nearestY) = furthest.MinBy(p => (p.X - middleX) * (p.X - middleX) + (p.Y - middleY) * (p.Y - middleY));
+        return new PixelPoint(nearestX, nearestY);
+    }
 
     /// <summary>The distance of every map pixel from its field's edge, <see cref="PerPixel"/> to a pixel, at most 255. 0 outside fields.</summary>
     public static byte[] Distances(FieldLayer fields)

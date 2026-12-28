@@ -5,8 +5,8 @@ using Godot;
 
 namespace FarmGame.Client.Hud;
 
-/// <summary>The vehicles parked in a farmyard and the implements kept there. Clicking one opens its window.</summary>
-public sealed partial class FarmyardWindow(FarmyardArea farmyard, FarmSimulation simulation, MachineModels models, InfoWindows windows) : InfoWindow(farmyard.Farmyard.Name, WidthPx)
+/// <summary>The vehicles parked in a farmyard and the implements kept there. Clicking one opens its window, and right-clicking a vehicle its menu.</summary>
+public sealed partial class FarmyardWindow(FarmyardArea farmyard, FarmSimulation simulation, MachineModels models, InfoWindows windows, VehicleMenu menu) : InfoWindow(farmyard.Farmyard.Name, WidthPx)
 {
     private const float WidthPx = 548;
     private const int Columns = 3;
@@ -21,7 +21,12 @@ public sealed partial class FarmyardWindow(FarmyardArea farmyard, FarmSimulation
     protected override void Build()
     {
         var vehicles = AddGrid("Vehicles", out _noVehicles);
-        foreach (var vehicle in simulation.Vehicles) _vehicles.Add(vehicle, AddCard(vehicles, vehicle.Name, spot => windows.Open(vehicle, spot)));
+        foreach (var vehicle in simulation.Vehicles)
+        {
+            var card = AddCard(vehicles, vehicle.Name, spot => windows.Open(vehicle, spot));
+            card.RightClicked += at => menu.Open(vehicle, at);
+            _vehicles.Add(vehicle, card);
+        }
         var implements = AddGrid("Implements", out _noImplements);
         foreach (var implement in simulation.Implements)
         {

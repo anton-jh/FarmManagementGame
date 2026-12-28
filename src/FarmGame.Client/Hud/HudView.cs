@@ -5,6 +5,7 @@ using FarmGame.Client.Overlays;
 using FarmGame.Client.Terrain;
 using FarmGame.Client.Time;
 using FarmGame.Core.Maps;
+using FarmGame.Core.Maps.Content;
 using FarmGame.Core.Simulation;
 using Godot;
 
@@ -20,7 +21,7 @@ public sealed partial class HudView : CanvasLayer
     private readonly FieldPicking _picking = new();
 
     public HudView(
-        FarmSimulation simulation, PlayerOrders orders, GameClock clock, OverlayChoice overlay, HeightScale heightScale, GroundTiles tiles, MapCamera camera, VehicleView vehicles, MapSurface surface, FieldLayer fields, Vector2? pinnedLens, Vector2? pinnedHover)
+        FarmSimulation simulation, PlayerOrders orders, GameClock clock, OverlayChoice overlay, HeightScale heightScale, GroundTiles tiles, MapCamera camera, VehicleView vehicles, MapSurface surface, FieldLayer fields, IReadOnlyList<PixelPoint> fieldMiddles, Vector2? pinnedLens, Vector2? pinnedHover)
     {
         _clock = clock;
         _overlay = overlay;
@@ -32,9 +33,10 @@ public sealed partial class HudView : CanvasLayer
 
         var legend = new OverlayWindow(overlay, heightScale) { SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd, SizeFlagsVertical = Control.SizeFlags.ShrinkEnd };
         var readout = new DebugReadout(clock, tiles, camera) { Position = Vector2.One * HudTheme.Gap };
-        Windows = new InfoWindows(simulation, orders, _picking, surface.Heights, vehicles.Models, [legend, readout]);
-        Labels = new MapLabels(simulation, vehicles, Windows, orders);
-        Pointer = new MapPointer(simulation, fields, overlay, surface, camera, vehicles, Labels, Windows, orders, _picking) { PinnedLens = pinnedLens, PinnedHover = pinnedHover };
+        var menu = new VehicleMenu(simulation, orders) { MouseFilter = Control.MouseFilterEnum.Ignore };
+        Windows = new InfoWindows(simulation, orders, _picking, menu, surface.Heights, vehicles.Models, [legend, readout]);
+        Labels = new MapLabels(simulation, vehicles, Windows, orders, surface, fields, fieldMiddles);
+        Pointer = new MapPointer(simulation, fields, overlay, surface, camera, vehicles, Labels, Windows, orders, _picking, menu) { PinnedLens = pinnedLens, PinnedHover = pinnedHover };
         AddLayer(root, Pointer);
         AddLayer(root, Labels);
 
@@ -49,7 +51,7 @@ public sealed partial class HudView : CanvasLayer
         foreach (var side in new[] { "right", "bottom" }) legendMargin.AddThemeConstantOverride($"margin_{side}", HudTheme.Gap);
         legendMargin.AddChild(legend);
         AddLayer(aboveBottom, legendMargin);
-        _bottom = new BottomPanel(simulation, clock, overlay, new Timeline(simulation, orders, Windows));
+        _bottom = new BottomPanel(simulation, clock, overlay, new Timeline(simulation, orders, Windows, menu));
         stack.AddChild(_bottom);
 
         var top = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -59,6 +61,7 @@ public sealed partial class HudView : CanvasLayer
         root.AddChild(top);
 
         root.AddChild(readout);
+        root.AddChild(menu);
     }
 
     public InfoWindows Windows { get; }

@@ -10,9 +10,10 @@ using Godot;
 namespace FarmGame.Client.Hud;
 
 /// <summary>
-/// The left mouse button on the map. A click opens the window of the vehicle, implement, farmyard or field under it, or
+/// The mouse buttons on the map. A click opens the window of the vehicle, implement, farmyard or field under it, or
 /// uses the field for a vehicle's queue while fields are being picked. What a click would select is marked. Holding the button
-/// while an overlay is on opens a round window onto the real ground.
+/// while an overlay is on opens a round window onto the real ground. A right click on a vehicle opens its menu; dragging with that
+/// button moves the map.
 /// </summary>
 public sealed partial class MapPointer : Control
 {
@@ -30,12 +31,17 @@ public sealed partial class MapPointer : Control
     private readonly InfoWindows _windows;
     private readonly PlayerOrders _orders;
     private readonly FieldPicking _picking;
+    private readonly VehicleMenu _menu;
     private double? _heldSeconds;
+
+    /// <summary>Where the right button was pressed, until that becomes a drag.</summary>
+    private Vector2? _rightPressedAt;
+
     private Vector3 _drawnLens;
 
     public MapPointer(
         FarmSimulation simulation, FieldLayer fields, OverlayChoice overlay, MapSurface surface, MapCamera camera, VehicleView vehicles, MapLabels labels, InfoWindows windows, PlayerOrders orders,
-        FieldPicking picking)
+        FieldPicking picking, VehicleMenu menu)
     {
         _simulation = simulation;
         _fields = fields;
@@ -47,6 +53,7 @@ public sealed partial class MapPointer : Control
         _windows = windows;
         _orders = orders;
         _picking = picking;
+        _menu = menu;
         MouseFilter = MouseFilterEnum.Ignore;
     }
 
@@ -75,6 +82,17 @@ public sealed partial class MapPointer : Control
 
     public override void _UnhandledInput(InputEvent @event)
     {
+        switch (@event)
+        {
+            case InputEventMouseButton { ButtonIndex: MouseButton.Right } right:
+                if (right.Pressed) _rightPressedAt = right.Position;
+                else if (_rightPressedAt is not null && TargetAt(right.Position) is Vehicle vehicle) _menu.Open(vehicle, right.Position);
+                if (!right.Pressed) _rightPressedAt = null;
+                return;
+            case InputEventMouseMotion motion when _rightPressedAt is { } from && from.DistanceTo(motion.Position) >= HudTheme.DragStartPx:
+                _rightPressedAt = null;
+                return;
+        }
         if (@event is not InputEventMouseButton { ButtonIndex: MouseButton.Left } button) return;
         if (button.Pressed)
         {
@@ -205,10 +223,5 @@ public sealed partial class MapPointer : Control
 
     private FarmyardArea? FarmyardUnder(Vector2 at) => MapPixelAt(at) is var (x, y) ? _simulation.FarmyardAt(x, y) : null;
 
-    private FieldPixels? FieldUnder(Vector2 at)
-    {
-        if (MapPixelAt(at) is not var (xPx, yPx)) return null;
-        int x = (int)Math.Floor(xPx), y = (int)Math.Floor(yPx);
-        return _simulation.World.Contains(x, y) ? _fields.FieldAt(x, y) : null;
-    }
+    private FieldPixels? FieldUnder(Vector2 at) => _surface.PixelAt(_camera.MapPointAt(at)) is var (x, y) ? _fields.FieldAt(x, y) : null;
 }

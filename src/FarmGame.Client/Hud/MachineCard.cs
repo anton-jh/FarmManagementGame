@@ -34,10 +34,20 @@ public sealed partial class MachineCard : Button
         AddChild(lines);
     }
 
+    /// <summary>Raised with where on the screen.</summary>
+    public event Action<Vector2>? RightClicked;
+
     public MachinePreview Picture { get; }
 
     public string About
     {
         set => _about.Text = value;
+    }
+
+    public override void _GuiInput(InputEvent @event)
+    {
+        if (@event is not InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: false } click) return;
+        RightClicked?.Invoke(click.GlobalPosition);
+        AcceptEvent();
     }
 }

@@ -22,7 +22,7 @@ public sealed partial class PlayerOrders : Node
         StartForecast();
     }
 
-    /// <summary>Raised after a command, with the reason if it was refused.</summary>
+    /// <summary>Raised after a command or several that belong together, with the reason if it was refused.</summary>
     public event Action<string?>? Given;
 
     /// <summary>Raised when a command has left a job with ground to work and nobody to work it.</summary>
@@ -37,16 +37,23 @@ public sealed partial class PlayerOrders : Node
     /// <summary>Whether the forecast belongs to the queues as they are now.</summary>
     public bool IsForecastCurrent => _forecasting is null && Forecast is not null;
 
-    public void Give(Command command)
+    public void Give(Command command) => Give([command]);
+
+    /// <summary>Gives commands that belong together. If one is refused, those after it aren't given.</summary>
+    public void Give(IReadOnlyList<Command> commands)
     {
         var abandonedBefore = _simulation.AbandonedJobs().ToList();
-        var refusal = _simulation.Apply(command);
-        if (refusal is null)
+        string? refusal = null;
+        var isAnyApplied = false;
+        foreach (var command in commands)
         {
+            refusal = _simulation.Apply(command);
+            if (refusal is not null) break;
+            isAnyApplied = true;
             if (command is VehicleCommand to and (AddJob or JoinJob or AddWaitForJob or AddWaitForTrailer or AddSupportJob) && _simulation.Vehicles.First(v => v.Id == to.Vehicle) is { Steps.Count: > 0 } vehicle) _unchecked.Add((vehicle, vehicle.Steps.MaxBy(s => s.Id.Value)!.Id));
             _hasNewObstacle |= command is AddDriveToSpot or AddLeaveImplement or AddDetachInPlace;
-            StartForecast();
         }
+        if (isAnyApplied) StartForecast();
         Given?.Invoke(refusal);
         foreach (var job in _simulation.AbandonedJobs().Except(abandonedBefore)) JobAbandoned?.Invoke(job);
     }

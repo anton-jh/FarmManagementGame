@@ -18,6 +18,7 @@ public sealed partial class InfoWindows : Control
     private readonly FarmSimulation _simulation;
     private readonly PlayerOrders _orders;
     private readonly FieldPicking _picking;
+    private readonly VehicleMenu _menu;
     private readonly HeightField _heights;
     private readonly MachineModels _models;
     private readonly IReadOnlyList<Control> _keepClearOf;
@@ -30,11 +31,12 @@ public sealed partial class InfoWindows : Control
     private ulong _escapedAtMs;
 
     /// <param name="keepClearOf">What else is shown over the map where windows can be.</param>
-    public InfoWindows(FarmSimulation simulation, PlayerOrders orders, FieldPicking picking, HeightField heights, MachineModels models, IReadOnlyList<Control> keepClearOf)
+    public InfoWindows(FarmSimulation simulation, PlayerOrders orders, FieldPicking picking, VehicleMenu menu, HeightField heights, MachineModels models, IReadOnlyList<Control> keepClearOf)
     {
         _simulation = simulation;
         _orders = orders;
         _picking = picking;
+        _menu = menu;
         _heights = heights;
         _models = models;
         _keepClearOf = keepClearOf;
@@ -60,7 +62,7 @@ public sealed partial class InfoWindows : Control
     public InfoWindow Open(FieldPixels field, Vector2? spot = null) => Open(field, spot, () => new FieldWindow(field, _simulation, _orders, _heights));
 
     /// <inheritdoc cref="Open(Vehicle, Vector2?)"/>
-    public InfoWindow Open(FarmyardArea farmyard, Vector2? spot = null) => Open(farmyard, spot, () => new FarmyardWindow(farmyard, _simulation, _models, this));
+    public InfoWindow Open(FarmyardArea farmyard, Vector2? spot = null) => Open(farmyard, spot, () => new FarmyardWindow(farmyard, _simulation, _models, this, _menu));
 
     /// <summary>Closes the windows that aren't pinned, and the pinned ones too the second time in quick succession. False if there were none to close.</summary>
     public bool Escape()

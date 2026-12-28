@@ -116,6 +116,11 @@ public sealed class Vehicle : IEventHandler
     /// <summary>How many of the steps are direct orders. They come before the plan.</summary>
     public int DirectCount => _queue.DirectCount;
 
+    public bool HasPlan => _queue.PlanCount > 0;
+
+    /// <summary>Whether it has a tank or a trailer now.</summary>
+    public bool CanCarryGrain => Tank is not null || Mounted.Items.Any(i => i.Implement.Tank is not null);
+
     public Activity Activity { get; private set; }
 
     EventOrder IEventHandler.Order => new(EventPhase.Vehicles, Id.Value);

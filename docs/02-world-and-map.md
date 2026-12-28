@@ -193,11 +193,24 @@ An overlay is information the player turns on: ground cover or height. More foll
   - An attached implement counts as part of its vehicle, and a label as what it is about.
   - While fields are being picked, only fields are outlined.
   - The outline is equally wide on screen at any zoom, and never too small to see.
-- Vehicles have a label with their progress and when they are done. Implements left on fields have a small one with their name. A farmyard has one with its name and how many vehicles are parked there; what is parked has none.
+- **Labels:**
+  - Vehicles have one with what they are doing and, while they work, when they are done.
+  - Implements left on fields have a small one with their name.
+  - A farmyard has one with its name and how many vehicles are parked there. What is parked has none.
+  - A field has one in its middle with its name and how far each job in progress is (decided, 2026-12-28).
+    - Zoomed out, only its number is shown, and in the end only fields with jobs in progress have a label.
+    - At the closest zoom, only jobs with nobody on them are shown.
+    - The label of the field in the middle of the view stays in view.
+    - Labels of fields without jobs in progress give way to all others.
+- **Vehicle menu** (decided, 2026-12-28): right-clicking a vehicle on the map, its label, its card in a farmyard or its row in the timeline opens a menu of direct orders. Holding Shift while choosing adds the order after the other direct ones.
+  - Go to farmyard, empty there, detach everything there, or wait: some hours, or for a full trailer.
+  - **Free up** clears the queue, empties the vehicle, detaches everything in the farmyard and leaves the vehicle parked there.
+  - Clear the plan, or continue it anyway when direct orders have changed the implements.
+  - What takes away a plan asks first and lists what will be lost.
 - Frame and simulation timing is always shown during development.
 - Things without a simulation behind them (soil, weather) are left out rather than shown empty.
 
-### Giving orders (decided, 2026-12-28; not built)
+### Giving orders (decided, 2026-12-28; only the vehicle menu is built)
 
 - **The world and the windows are about now.** They show the current state, and orders given there are direct orders (07, Queue and jobs).
   - Vehicles are dragged from the map or a window to a field or farmyard, where a menu offers what they can do there. Shift adds the order after the other direct ones.
@@ -208,7 +221,6 @@ An overlay is information the player turns on: ground cover or height. More foll
   - Attaching and detaching are short entries in the work lane.
   - The player can enter a mode to change a vehicle's implements from the end of its queue on.
   - Work is dragged to reorder it or to give it to another vehicle.
-- **Fields** show their name and the jobs in progress on the map, except at the closest zoom.
 
 ## Camera and level of detail
 

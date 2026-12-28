@@ -11,6 +11,7 @@ using FarmGame.Client.Style;
 using FarmGame.Client.Terrain;
 using FarmGame.Client.Time;
 using FarmGame.Core.Maps;
+using FarmGame.Core.Maps.Content;
 using FarmGame.Core.Simulation;
 using Godot;
 
@@ -39,7 +40,7 @@ public sealed partial class FarmView : Node3D
     private readonly int _vehicleCount;
     private int _vehicle;
 
-    public FarmView(CheckedMap map, HeightField heights, byte[] fieldEdges, FarmSimulation simulation, DevOptions options)
+    public FarmView(CheckedMap map, HeightField heights, byte[] fieldEdges, IReadOnlyList<PixelPoint> fieldMiddles, FarmSimulation simulation, DevOptions options)
     {
         var surface = new MapSurface(simulation.World, heights);
         var heightScale = new HeightScale(heights);
@@ -54,7 +55,7 @@ public sealed partial class FarmView : Node3D
         _hoverMark = new HoverMark(surface, _vehicles);
         _camera = new MapCamera(surface);
         var orders = new PlayerOrders(simulation);
-        _hud = new HudView(simulation, orders, _clock, _overlay, heightScale, _tiles, _camera, _vehicles, surface, map.Fields, options.Lens, options.Hover);
+        _hud = new HudView(simulation, orders, _clock, _overlay, heightScale, _tiles, _camera, _vehicles, surface, map.Fields, fieldMiddles, options.Lens, options.Hover);
         _sun = Sun();
         _vehicleCount = simulation.Vehicles.Count;
         _vehicle = options.Vehicle;
