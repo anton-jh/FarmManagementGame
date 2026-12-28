@@ -139,7 +139,9 @@ public sealed class TravelGraph
 
     internal int FieldIndex(FieldId field) => _fieldIndex[field];
 
-    internal FieldId FieldAt(GroundPlace place) => _fieldIds[Cells[CellAt(place.X, place.Y)].Field];
+    internal FieldId FieldIdOf(int index) => _fieldIds[index];
+
+    internal FieldId FieldAt(GroundPlace place) => FieldIdOf(Cells[CellAt(place.X, place.Y)].Field);
 
     /// <summary>The field's ground as a vehicle can drive on it.</summary>
     internal PixelSpans GroundOf(FieldId field) => _ground[_fieldIndex[field]];
