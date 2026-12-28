@@ -106,7 +106,10 @@ public sealed partial class MapPointer : Control
                     AddWork(picksFor, field, at);
                     break;
                 case PickPurpose.Wait:
-                    AddWait(picksFor, field, at);
+                    AddForJob(field, at, "wait for", job => new AddWaitForJob(picksFor.Id, picked.Field.Id, job));
+                    break;
+                case PickPurpose.Support:
+                    AddForJob(field, at, "support", job => new AddSupportJob(picksFor.Id, picked.Field.Id, job));
                     break;
                 case PickPurpose.Drive when MapPixelAt(at) is var (x, y):
                     _picking.Stop();
@@ -151,24 +154,24 @@ public sealed partial class MapPointer : Control
         ]);
     }
 
-    /// <summary>One wait is enough, so this ends the picking.</summary>
-    private void AddWait(Vehicle vehicle, FarmField field, Vector2 at)
+    /// <summary>One job is enough, so this ends the picking.</summary>
+    private void AddForJob(FarmField field, Vector2 at, string verb, Func<JobId, Command> commandFor)
     {
         void Add(JobId job)
         {
             _picking.Stop();
-            _orders.Give(new AddWaitForJob(vehicle.Id, field.Pixels.Field.Id, job));
+            _orders.Give(commandFor(job));
         }
         switch (field.Jobs)
         {
             case []:
-                _picking.Refuse($"{field.Pixels.Field.Name} has no job to wait for.");
+                _picking.Refuse($"{field.Pixels.Field.Name} has no job to {verb}.");
                 break;
             case [var only]:
                 Add(only.Id);
                 break;
             default:
-                HudMenu.Open(this, at, field.Jobs.Select(job => new HudMenuItem($"Wait for {HudText.JobName(job, _simulation)}", () => Add(job.Id))).ToList());
+                HudMenu.Open(this, at, field.Jobs.Select(job => new HudMenuItem($"{char.ToUpperInvariant(verb[0])}{verb[1..]} {HudText.JobName(job, _simulation)}", () => Add(job.Id))).ToList());
                 break;
         }
     }

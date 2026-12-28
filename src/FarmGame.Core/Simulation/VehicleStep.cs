@@ -39,3 +39,6 @@ public sealed record DriveToSpot(StepId Id, FieldId Field, double XPx, double YP
 
 /// <summary>Stand until all attached trailers are full, or until no combine is to work on the field any more.</summary>
 public sealed record WaitForTrailer(StepId Id, FieldId Field) : VehicleStep(Id);
+
+/// <summary>Tend the combines on a job with a trailer: take their grain when they are full, and bring it to the farmyard.</summary>
+public sealed record SupportJob(StepId Id, FieldId Field, JobId Job) : VehicleStep(Id);

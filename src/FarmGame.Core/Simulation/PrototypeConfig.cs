@@ -33,10 +33,10 @@ public sealed record AttachedConfig(ImplementId Implement, MountPoint Point);
 /// <param name="ForecastDays">How far ahead the forecast looks. It doesn't change what happens.</param>
 /// <param name="Implements">Every implement the farm has. Those no vehicle starts with are in the farmyard.</param>
 /// <param name="BlockedAlertMinutes">How long something may stand in a vehicle's way before the player is alerted.</param>
-/// <param name="UnloadDistanceMetres">How far beside a trailer a combine stands to empty into it.</param>
+/// <param name="Support">How combines and trailers meet.</param>
 /// <param name="StartCovers">What the fields start with, taken in turn by field number.</param>
 public sealed record PrototypeConfig(
-    DateOnly StartDate, int ForecastDays, DrivingRules Driving, GrainConfig Grain, ValueList<Implement> Implements, ValueList<VehicleConfig> Vehicles, ValueList<GroundCover> StartCovers, ValueList<GrowthRule> Growth, double BlockedAlertMinutes, double UnloadDistanceMetres)
+    DateOnly StartDate, int ForecastDays, DrivingRules Driving, GrainConfig Grain, ValueList<Implement> Implements, ValueList<VehicleConfig> Vehicles, ValueList<GroundCover> StartCovers, ValueList<GrowthRule> Growth, double BlockedAlertMinutes, SupportConfig Support)
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
@@ -72,7 +72,7 @@ public sealed record PrototypeConfig(
     private string? Validate()
     {
         if (ForecastDays is < 1 or > 3650) return $"'forecastDays' must be from 1 to 3650, got {ForecastDays.ToString(Inv)}.";
-        foreach (var (name, weight) in new[] { ("fieldWeight", Driving.FieldWeight), ("awayFromHeadlandWeight", Driving.AwayFromHeadlandWeight), ("standingCropWeight", Driving.StandingCropWeight) })
+        foreach (var (name, weight) in new[] { ("fieldWeight", Driving.FieldWeight), ("awayFromHeadlandWeight", Driving.AwayFromHeadlandWeight), ("standingCropWeight", Driving.StandingCropWeight), ("supportStandingCropWeight", Driving.SupportStandingCropWeight) })
             if (!(weight >= 1) || !double.IsFinite(weight)) return $"'driving' must have a '{name}' of at least 1, got {weight.ToString(Inv)}.";
         if (!IsPositive(Driving.HeadlandMetres)) return $"'driving' must have a positive 'headlandMetres', got {Driving.HeadlandMetres.ToString(Inv)}.";
         if (!IsPositive(Grain.YieldKgPerHa)) return $"'grain' must have a positive 'yieldKgPerHa', got {Grain.YieldKgPerHa.ToString(Inv)}.";
@@ -119,7 +119,9 @@ public sealed record PrototypeConfig(
                 if (vehicle.Attached!.Count(a => a.Point == point) > 1) return $"'{vehicle.Name}' starts with two implements at the same mounting point.";
             }
         }
-        if (!IsPositive(UnloadDistanceMetres)) return $"'unloadDistanceMetres' must be positive, got {UnloadDistanceMetres.ToString(Inv)}.";
+        if (!IsPositive(Support.BesideMetres) || Support.BesideMetres <= WidestCutMetres / 2) return $"'support' must have 'besideMetres' of more than half the widest header, got {Support.BesideMetres.ToString(Inv)}.";
+        if (!IsPositive(Support.BehindMetres)) return $"'support' must have a positive 'behindMetres', got {Support.BehindMetres.ToString(Inv)}.";
+        if (!(Support.FullShare > 0.5) || Support.FullShare > 1) return $"'support' must have a 'fullShare' above 0.5 and up to 1, got {Support.FullShare.ToString(Inv)}.";
         if (!(BlockedAlertMinutes >= 0) || !double.IsFinite(BlockedAlertMinutes)) return $"'blockedAlertMinutes' can't be negative, got {BlockedAlertMinutes.ToString(Inv)}.";
         if (StartCovers.Count == 0) return "'startCovers' is empty.";
         if (StartCovers.Contains(GroundCover.Unfarmed)) return "'startCovers' can't have a field start 'unfarmed'.";

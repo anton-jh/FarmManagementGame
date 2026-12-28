@@ -102,6 +102,9 @@ public sealed class FieldPass
     /// <summary>Whether it can work any more of the strip before it has to stop.</summary>
     internal bool CanGoOn => _stopPiece > _nextPiece;
 
+    /// <summary>Where it will be when it stops.</summary>
+    internal VehiclePose StopPose => PoseBefore(_stopPiece);
+
     /// <summary>Where it has to be to go on with the strip.</summary>
     internal VehiclePose StripPose => PoseBefore(_nextPiece);
 
@@ -109,7 +112,7 @@ public sealed class FieldPass
     public VehiclePose PoseAt(long nowMs)
     {
         var ms = nowMs - _stripStartMs;
-        return ms < 0 ? _turn!.PoseAt(ms + _turn.DurationMs) : nowMs < StopMs ? _strip.PoseAt(ms) : PoseBefore(_stopPiece);
+        return ms < 0 ? _turn!.PoseAt(ms + _turn.DurationMs) : nowMs < StopMs ? _strip.PoseAt(ms) : StopPose;
     }
 
     /// <summary>Adds the way ahead to the end of the strip as points in map pixels, starting where the vehicle is.</summary>

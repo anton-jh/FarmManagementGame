@@ -13,7 +13,7 @@ public sealed class RouteSearchTests
 {
     private const int Width = 700, Height = 700, FieldPx = 200, FieldsDown = 3;
 
-    private static readonly DrivingRules Rules = new(3, 4, 4, 12);
+    private static readonly DrivingRules Rules = new(3, 4, 4, 5, 12);
 
     /// <summary>Three columns of fields with slanted edges, each with a road beside it. Some fields are reached only across others.</summary>
     private static CheckedMap Map(Random random)

@@ -1,6 +1,7 @@
 using FarmGame.Client.Orders;
 using FarmGame.Core.FieldWork;
 using FarmGame.Core.Maps;
+using FarmGame.Core.Maps.Content;
 using FarmGame.Core.Simulation;
 using Godot;
 
@@ -18,6 +19,7 @@ public sealed partial class VehicleWindow(Vehicle vehicle, FarmSimulation simula
     private Label _empty = null!;
     private Button _addFields = null!;
     private Button _addEmpty = null!;
+    private Button _addSupport = null!;
     private MenuButton _addLeave = null!;
     private TimeChooser _waitUntil = null!;
 
@@ -52,6 +54,7 @@ public sealed partial class VehicleWindow(Vehicle vehicle, FarmSimulation simula
         AddButton(buttons, new Button(), "Drive to spot", () => picking.Start(vehicle, new PickPurpose.Drive()));
         buttons.AddChild(_addLeave = HudMenu.Create("Leave", "", ToLeave));
         _addEmpty = AddButton(buttons, new Button(), "Empty at farmyard", () => orders.Give(new AddEmptyAtFarmyard(vehicle.Id)));
+        _addSupport = AddButton(buttons, new Button(), "Support harvest", () => picking.Start(vehicle, new PickPurpose.Support()));
         buttons.AddChild(HudMenu.Create("Wait", "", ToWaitFor));
         AddContent(buttons);
         AddContent(_waitUntil = new TimeChooser(simulation, untilMs => orders.Give(new AddWaitUntil(vehicle.Id, untilMs))));
@@ -82,14 +85,22 @@ public sealed partial class VehicleWindow(Vehicle vehicle, FarmSimulation simula
             if (simulation.Implement(implement.Id)!.Load is { } load) HudText.AddGrain(_grain, implement.Name, load, simulation);
         _grain.End();
         _grainHeading.Visible = vehicle.Tank is not null || TrailersOf(vehicle.Mounted).Any();
-        _addLeave.Visible = TrailersAfterQueue().Any();
+        _addLeave.Visible = _addSupport.Visible = TrailersAfterQueue().Any();
         _addEmpty.Visible = vehicle.Tank is not null || TrailersAfterQueue().Any();
 
         _waitUntil.Refresh();
 
         _fields.Clear();
         foreach (var step in vehicle.Steps)
-            if (step is WorkField work && simulation.Field(work.Field)!.Pixels is var field && !_fields.Contains(field)) _fields.Add(field);
+        {
+            FieldId? id = step switch
+            {
+                WorkField work => work.Field,
+                SupportJob support => support.Field,
+                _ => null,
+            };
+            if (id is { } shown && simulation.Field(shown)!.Pixels is var field && !_fields.Contains(field)) _fields.Add(field);
+        }
 
         _empty.Visible = vehicle.Steps.Count == 0;
         _queue.Show(vehicle.Steps.Count, i =>

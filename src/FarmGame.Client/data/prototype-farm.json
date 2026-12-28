@@ -3,7 +3,7 @@
   "startDate": "2026-08-20",
   "forecastDays": 120,
   // How much more driving on a field counts than driving on a road, when a route is chosen. The weights multiply.
-  "driving": { "fieldWeight": 3, "awayFromHeadlandWeight": 4, "standingCropWeight": 4, "headlandMetres": 12 },
+  "driving": { "fieldWeight": 3, "awayFromHeadlandWeight": 4, "standingCropWeight": 4, "supportStandingCropWeight": 5, "headlandMetres": 12 },
   // What ripe crop gives, and its density. Grain is counted by mass.
   "grain": { "yieldKgPerHa": 8000, "kgPerCubicMetre": 750 },
   // "fits" says which mounting points an implement can be attached to, "offers" which ones it has itself for another
@@ -61,8 +61,9 @@
   "startCovers": ["stubble", "cultivated", "drilled", "youngCrop", "ripeCrop"],
   // How long something may stand in a vehicle's way before the player is alerted.
   "blockedAlertMinutes": 5,
-  // How far beside a trailer a combine stands to empty into it.
-  "unloadDistanceMetres": 6,
+  // How far a combine and a trailer stand from each other, beside each other or behind each other. A trailer counts as
+  // full once it holds this share of its capacity, so nobody comes for the last few kilograms.
+  "support": { "besideMetres": 6, "behindMetres": 16, "fullShare": 0.95 },
   "growth": [
     { "from": "drilled", "hours": 240, "becomes": "youngCrop" },
     { "from": "youngCrop", "hours": 960, "becomes": "ripeCrop" }

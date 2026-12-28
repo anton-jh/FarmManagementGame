@@ -8,6 +8,7 @@ public enum ForecastKind
     Wait,
     Work,
     Empty,
+    Support,
 }
 
 /// <summary>Something a vehicle will do. Emptying into trailers on the field is part of the work, and so are stops between two strips of a job that follows another, unless the forecast doesn't see them end.</summary>
@@ -42,6 +43,7 @@ public sealed class Forecast
     {
         var entries = copy.Vehicles.ToDictionary(v => v.Id, _ => new List<ForecastEntry>());
         var current = copy.Vehicles.ToDictionary(v => v.Id, v => v.Activity);
+        var supportedSince = copy.Vehicles.Where(v => v.Activity.Step is SupportJob).ToDictionary(v => (v.Id, v.Activity.Step), v => v.Support.StartMs);
         copy.ActivityBegan = vehicle =>
         {
             Finish(vehicle.Id, copy.NowMs);
@@ -63,6 +65,9 @@ public sealed class Forecast
             if (activity is Standing { Step: null } || activity.StartMs == endedMs) return;
             var kind = activity switch
             {
+                // All of a support job is one entry, unless nothing comes of it.
+                Standing { Step: SupportJob, Reason: var waitsFor } when endedMs is null || waitsFor == WaitReason.NoImplement => ForecastKind.Wait,
+                { Step: SupportJob } => ForecastKind.Support,
                 // On the way back to a strip that it had to leave, the work has already started.
                 Driving { ToTrailer: not null } or Emptying { Into: not null } => ForecastKind.Work,
                 Driving { Pass: { } pass } when pass.StartMs < activity.StartMs => ForecastKind.Work,
@@ -84,7 +89,10 @@ public sealed class Forecast
                 return;
             }
             var reason = kind == ForecastKind.Wait ? ((Standing)activity).Reason : null;
-            entries[vehicle].Add(new ForecastEntry(kind, activity.Step, reason, work?.Warning, work?.WorkingSinceMs ?? activity.StartMs, endedMs, grainGrams));
+            var startMs = work?.WorkingSinceMs ?? activity.StartMs;
+            // What it has done on a support job before the forecast belongs to the same entry.
+            if (kind == ForecastKind.Support && supportedSince.Remove((vehicle, activity.Step), out var sinceMs)) startMs = sinceMs;
+            entries[vehicle].Add(new ForecastEntry(kind, activity.Step, reason, work?.Warning, startMs, endedMs, grainGrams));
         }
     }
 }

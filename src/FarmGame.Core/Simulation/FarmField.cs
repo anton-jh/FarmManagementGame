@@ -195,7 +195,9 @@ public sealed class FarmField : IEventHandler
     internal void PlanStop(FieldPass pass, long nowMs)
     {
         var vehicle = _farm.Vehicle(pass.Vehicle);
+        var plannedMs = pass.StopsFor == StopCause.TankFull ? pass.StopMs : (long?)null;
         pass.PlanStop(vehicle.Tank, _farm.Trailers.ObstaclesOn(Pixels.Field.Id, vehicle), nowMs);
+        if (pass.StopsFor == StopCause.TankFull && pass.StopMs != plannedMs) _farm.Support.Wake(pass.Job.Id);
     }
 
     /// <summary>
@@ -246,6 +248,7 @@ public sealed class FarmField : IEventHandler
             Job(work.Job) is not { HasGroundToClaim: true } job || vehicle.FieldWork.WorkingWidthMetres(work) is { } width && job.CanClaim(width, ReadyTo(job)),
         WaitForJob wait when wait.Field == Pixels.Field.Id => Job(wait.Job) is null,
         WaitForTrailer wait => wait.Field == Pixels.Field.Id,
+        SupportJob support when support.Field == Pixels.Field.Id => Job(support.Job) is null,
         _ => false,
     });
 

@@ -16,7 +16,7 @@ public sealed class RoutePlannerTests
     /// <summary>The near field touches the road by the farmyard. The far field lies behind it.</summary>
     private static readonly FieldId Near = new(1), Far = new(2);
 
-    private static readonly DrivingRules Rules = new(3, 4, 4, HeadlandMetres);
+    private static readonly DrivingRules Rules = new(3, 4, 4, 5, HeadlandMetres);
     private static readonly DrivingSpeeds Speeds = new(30, 12);
     private static readonly VehiclePose AtYard = new(10, 10, 0, -1, false);
 

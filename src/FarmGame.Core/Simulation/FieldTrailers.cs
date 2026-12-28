@@ -37,6 +37,7 @@ internal sealed class FieldTrailers(FarmSimulation farm)
             {
                 Emptying emptying => emptying.Transfer.EndMs,
                 Standing { Step: WaitUntil wait } => wait.UntilMs,
+                Standing { Reason: WaitReason.Collecting } => farm.Support.LeavesMs(vehicle),
                 Standing { Reason: WaitReason.OtherWorkFirst, Pass: { } waiting } => waiting.Job.Field.ReadyMs(waiting),
                 _ => null,
             };
@@ -46,8 +47,14 @@ internal sealed class FieldTrailers(FarmSimulation farm)
         return clearMs;
     }
 
-    /// <summary>Where a trailer stands on a field for combines to empty into, or null if it doesn't: left there, or with a tractor that was sent there.</summary>
-    public FieldSpot? SpotOf(FarmImplement trailer) => trailer.LeftAt ?? (farm.HolderOf(trailer.Implement.Id) is { IsAtChosenSpot: true } holder ? holder.StandsAt : null);
+    /// <summary>Where a trailer stands on a field for any combine to come to, or null if it doesn't: left there, or with a tractor that was sent there.</summary>
+    private FieldSpot? OpenSpotOf(FarmImplement trailer) => trailer.LeftAt ?? (farm.HolderOf(trailer.Implement.Id) is { IsAtChosenSpot: true } holder ? holder.StandsAt : null);
+
+    /// <summary>Where a trailer stands on a field and can be filled, also by a combine that its tractor has come to.</summary>
+    private FieldSpot? SpotOf(FarmImplement trailer) => OpenSpotOf(trailer) ?? (farm.HolderOf(trailer.Implement.Id) is { Support.Meets: not null } holder ? holder.StandsAt : null);
+
+    /// <summary>Whether a trailer has no room worth coming for.</summary>
+    public bool IsFull(FarmImplement trailer) => LoadOf(trailer) is { CapacityGrams: { } capacity } load && load.Grams >= capacity * farm.SupportRules.FullShare;
 
     /// <summary>What is on a trailer now, or null if it isn't one.</summary>
     public GrainContainer? LoadOf(FarmImplement trailer)
@@ -59,15 +66,15 @@ internal sealed class FieldTrailers(FarmSimulation farm)
     /// <summary>Whether a vehicle has got to a trailer, which may have moved meanwhile.</summary>
     public bool IsBeside(FarmImplement trailer, Vehicle vehicle)
     {
-        if (SpotOf(trailer) is not { } spot) return false;
+        if (OpenSpotOf(trailer) is not { } spot) return false;
         var pose = vehicle.PoseAt(farm.NowMs);
-        double dx = pose.XPx - spot.Pose.XPx, dy = pose.YPx - spot.Pose.YPx, reachPx = (farm.UnloadDistanceMetres + ToleranceMetres) / farm.World.MetresPerPixel;
+        double dx = pose.XPx - spot.Pose.XPx, dy = pose.YPx - spot.Pose.YPx, reachPx = (farm.SupportRules.BesideMetres + ToleranceMetres) / farm.World.MetresPerPixel;
         return dx * dx + dy * dy <= reachPx * reachPx;
     }
 
     /// <summary>Whether a vehicle can empty into a trailer now for its job. A trailer serves one job at a time.</summary>
     public bool CanServe(FarmImplement trailer, Vehicle vehicle, WorkField work) =>
-        LoadOf(trailer) is { RoomGrams: > 0 } && SpotOf(trailer)?.Field == work.Field && UsersOf(trailer).All(u => u == vehicle || (u.Activity.Step as WorkField)?.Job == work.Job);
+        OpenSpotOf(trailer)?.Field == work.Field && !IsFull(trailer) && UsersOf(trailer).All(u => u == vehicle || (u.Activity.Step as WorkField)?.Job == work.Job);
 
     /// <summary>The trailer with room that is nearest by driving distance, and the way there. The first in the config's order if several are as near.</summary>
     public (ImplementId Trailer, Route Route)? NearestFor(Vehicle vehicle, WorkField work, long nowMs)
@@ -96,12 +103,12 @@ internal sealed class FieldTrailers(FarmSimulation farm)
         if (SpotOf(trailer) is { } spot)
         {
             GrainTransfer.PlanInto(trailer.Load!, transfers, nowMs);
-            farm.WakeVehiclesWaitingFor((vehicle, step) => vehicle.Activity is Standing { Reason: WaitReason.TankFull } && step is WorkField work && work.Field == spot.Field);
+            farm.WakeVehiclesWaitingFor((vehicle, step) => vehicle.Activity is Standing { Reason: WaitReason.TankFull or WaitReason.TrailerComing } && step is WorkField work && work.Field == spot.Field);
         }
         else transfers.ForEach(t => t.Restart(nowMs));
         for (var i = 0; i < fillers.Count; i++) farm.Events.Schedule(transfers[i].EndMs, fillers[i]);
         farm.WakeVehiclesWaitingFor((vehicle, step) =>
-            step is AttachImplement attach && attach.Implement == trailer.Implement.Id || step is WaitForTrailer && vehicle.Mounted.Has(trailer.Implement.Id));
+            step is AttachImplement attach && attach.Implement == trailer.Implement.Id || step is WaitForTrailer or SupportJob && vehicle.Mounted.Has(trailer.Implement.Id));
     }
 
     /// <summary>In the vehicles' order.</summary>
@@ -114,9 +121,9 @@ internal sealed class FieldTrailers(FarmSimulation farm)
     /// <summary>Beside the trailer, on the side where fewer vehicles are or go to, if that is still on the field.</summary>
     private VehiclePose BesideOf(FarmImplement trailer, Vehicle vehicle)
     {
-        var spot = SpotOf(trailer)!;
+        var spot = OpenSpotOf(trailer)!;
         var side = UsersOf(trailer).Count(u => u != vehicle) % 2 == 0 ? 1 : -1;
-        var distancePx = farm.UnloadDistanceMetres / farm.World.MetresPerPixel;
+        var distancePx = farm.SupportRules.BesideMetres / farm.World.MetresPerPixel;
         foreach (var way in (ReadOnlySpan<int>)[side, -side])
         {
             var pose = spot.Pose with { XPx = spot.Pose.XPx - way * spot.Pose.DirectionY * distancePx, YPx = spot.Pose.YPx + way * spot.Pose.DirectionX * distancePx };

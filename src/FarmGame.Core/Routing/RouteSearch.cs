@@ -78,6 +78,7 @@ internal sealed class RouteSearch
         var roadCost = 1 / speeds.RoadKmPerHour;
         var fieldCost = _rules.FieldWeight / speeds.FieldKmPerHour;
         var leastCost = Math.Min(roadCost, fieldCost);
+        var cropWeight = _rules.StandingCropWeight * speeds.StandingCropWeight;
 
         switch (from)
         {
@@ -126,9 +127,9 @@ internal sealed class RouteSearch
             {
                 var cell = _graph.CellOf(vertex);
                 foreach (var b in _graph.AccessesOf(cell)) Reach(_graph.AccessVertex(b), vertex, _cost[vertex] + _graph.LengthOf(_graph.Accesses[b]) * fieldCost);
-                var weight = Weight(cell);
+                var weight = Weight(cell, cropWeight);
                 foreach (var (next, lengthPx) in _graph.Neighbours(cell))
-                    if (!IsDone(_graph.CellVertex(next))) Reach(_graph.CellVertex(next), vertex, _cost[vertex] + lengthPx * fieldCost * (weight + Weight(next)) / 2);
+                    if (!IsDone(_graph.CellVertex(next))) Reach(_graph.CellVertex(next), vertex, _cost[vertex] + lengthPx * fieldCost * (weight + Weight(next, cropWeight)) / 2);
             }
 
             void Along(int segment, int stop, int step)
@@ -164,10 +165,10 @@ internal sealed class RouteSearch
 
     private bool IsDone(int vertex) => _search[vertex] == _searches && _done[vertex];
 
-    private double Weight(int cell)
+    private double Weight(int cell, double cropWeight)
     {
         var (x, y, isHeadland) = (_graph.Cells[cell].X, _graph.Cells[cell].Y, _graph.Cells[cell].IsHeadland);
-        return _rules.WeightOf(isHeadland) * (_ground[x, y].IsStandingCrop() ? _rules.StandingCropWeight : 1);
+        return _rules.WeightOf(isHeadland) * (_ground[x, y].IsStandingCrop() ? cropWeight : 1);
     }
 
     private List<int> PathTo(int vertex)

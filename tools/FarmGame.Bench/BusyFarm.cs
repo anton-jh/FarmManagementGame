@@ -12,7 +12,8 @@ namespace FarmGame.Bench;
 /// <param name="Copies">How many of each vehicle and implement there are.</param>
 /// <param name="VehiclesPerJob">How many vehicles of the same kind share each job.</param>
 /// <param name="JobsPerField">How many jobs follow each other on a field, if the vehicles can work the ground again.</param>
-internal sealed record BusyFarm(int Copies, int VehiclesPerJob, int JobsPerField = 1)
+/// <param name="HasSupport">Whether tractors take the trailers and support the combines.</param>
+internal sealed record BusyFarm(int Copies, int VehiclesPerJob, int JobsPerField = 1, bool HasSupport = false)
 {
     private const int JobsEach = 12;
     private const double Hours = 12;
@@ -43,7 +44,7 @@ internal sealed record BusyFarm(int Copies, int VehiclesPerJob, int JobsPerField
             working += farm.Vehicles.Count(v => v.Activity is Working);
         }
         return string.Create(CultureInfo.InvariantCulture,
-            $"{farm.Vehicles.Count,3} vehicles, {VehiclesPerJob} on each job, up to {JobsPerField} jobs in a row on a field: {Hours} in-game hours {totalMs:0} ms, longest frame {longestMs:0} ms, forecast {forecast.Elapsed.TotalMilliseconds:0} ms ({working / frames:0.0} vehicles working on average)");
+            $"{farm.Vehicles.Count,3} vehicles, {VehiclesPerJob} on each job, up to {JobsPerField} jobs in a row on a field{(HasSupport ? ", with support" : "")}: {Hours} in-game hours {totalMs:0} ms, longest frame {longestMs:0} ms, forecast {forecast.Elapsed.TotalMilliseconds:0} ms ({working / frames:0.0} vehicles working on average)");
     }
 
     private PrototypeConfig Multiply(PrototypeConfig config)
@@ -67,7 +68,7 @@ internal sealed record BusyFarm(int Copies, int VehiclesPerJob, int JobsPerField
     /// </summary>
     private void FillQueues(FarmSimulation farm)
     {
-        var spare = farm.Implements.Select(i => i.Implement).Where(i => i.Work is not null && farm.HolderOf(i.Id) is null).ToList();
+        var spare = farm.Implements.Select(i => i.Implement).Where(i => (i.Work is not null || HasSupport) && farm.HolderOf(i.Id) is null).OrderBy(i => i.Work is not null).ToList();
         foreach (var vehicle in farm.Vehicles.Where(v => v.Mounted.Items.Count == 0))
         {
             var implement = spare.First(i => vehicle.Mounted.PlacesFor(i).Any());
@@ -76,7 +77,7 @@ internal sealed record BusyFarm(int Copies, int VehiclesPerJob, int JobsPerField
         }
 
         // The first implements that fit go to the first vehicles, so vehicles are grouped by the kind they got.
-        var groups = farm.Vehicles.GroupBy(v => ImplementsOf(v).Name).SelectMany(g => g.Chunk(VehiclesPerJob * JobsPerField)).ToList();
+        var groups = farm.Vehicles.Where(v => !HasTrailer(v)).GroupBy(v => ImplementsOf(v).Name).SelectMany(g => g.Chunk(VehiclesPerJob * JobsPerField)).ToList();
         var free = farm.Fields.OrderByDescending(f => f.Pixels.Pixels.PixelCount).ToList();
         var counts = new int[Enum.GetValues<GroundCover>().Length];
         for (var job = 0; job < JobsEach; job++)
@@ -101,6 +102,14 @@ internal sealed record BusyFarm(int Copies, int VehiclesPerJob, int JobsPerField
                         : new JoinJob(group[i].Id, field.Pixels.Field.Id, field.Jobs[^1].Id));
                 }
             }
+
+        // The combines' groups share out the tractors with trailers.
+        var harvests = groups.Where(g => g[0].Tank is not null).ToList();
+        foreach (var (i, tractor) in farm.Vehicles.Where(HasTrailer).Index())
+            foreach (var work in harvests[i % harvests.Count][0].Steps.OfType<WorkField>().ToList())
+                Give(farm, new AddSupportJob(tractor.Id, work.Field, work.Job));
+
+        static bool HasTrailer(Vehicle vehicle) => vehicle.MountedBefore(vehicle.Steps.Count).Items.Any(i => i.Implement.Tank is not null);
     }
 
     private static (string Name, WorkingImplements Working) ImplementsOf(Vehicle vehicle)

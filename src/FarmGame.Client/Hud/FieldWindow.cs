@@ -68,9 +68,15 @@ public sealed partial class FieldWindow(FieldPixels subject, FarmSimulation simu
         foreach (var vehicle in simulation.Vehicles)
         foreach (var step in vehicle.Steps)
         {
-            if (step is not WorkField work || _field.Job(work.Job) is not { } job) continue;
+            var (id, verb) = step switch
+            {
+                WorkField work => (work.Job, "Job"),
+                SupportJob support => (support.Job, "Supports job"),
+                _ => ((JobId?)null, ""),
+            };
+            if (id is not { } jobId || _field.Job(jobId) is not { } job) continue;
             hasVehicles = true;
-            _vehicles.Add(vehicle.Name, $"Job {HudText.JobNumber(job)}, {HudText.Progress(step, vehicle)}");
+            _vehicles.Add(vehicle.Name, $"{verb} {HudText.JobNumber(job)}, {HudText.Progress(step, vehicle)}");
         }
         if (!hasVehicles) _vehicles.Add("None", "");
         _vehicles.End();

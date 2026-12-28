@@ -11,11 +11,11 @@ namespace FarmGame.Tests.Simulation;
 /// <summary>Trailers on the field and what stands in the way of work (07, Emptying combines and Blocking).</summary>
 public sealed class TrailerTests
 {
-    private static readonly VehicleId Tractor = Cultivator, Tractor2 = Cultivator2;
-    private static readonly ImplementId Trailer1 = new("trailer1"), Trailer2 = new("trailer2");
+    internal static readonly VehicleId Tractor = Cultivator, Tractor2 = Cultivator2;
+    internal static readonly ImplementId Trailer1 = new("trailer1"), Trailer2 = new("trailer2");
 
     /// <summary>A spot on ground that is cut, away from its edges.</summary>
-    private static (double X, double Y) CutSpot(FarmSimulation farm)
+    internal static (double X, double Y) CutSpot(FarmSimulation farm)
     {
         bool IsCut(int x, int y) => farm.Field(Ripe)!.Has(x, y) && farm.Ground.Cells[y * farm.World.WidthPx + x] == GroundCover.Stubble;
         var pixels = farm.Field(Ripe)!.Pixels.Pixels;
@@ -26,7 +26,7 @@ public sealed class TrailerTests
     }
 
     /// <summary>Two combines share the ripe field, and have cut some of it.</summary>
-    private static FarmSimulation TwoCombinesUnderWay()
+    internal static FarmSimulation TwoCombinesUnderWay()
     {
         var farm = new FarmSimulation(Map(), ShippedConfig);
         Do(farm, new AddJob(Combine, Ripe));

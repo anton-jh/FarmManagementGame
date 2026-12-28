@@ -1,10 +1,9 @@
 # Vehicles and Jobs
 
-How the player gets field work done: vehicles, implements, jobs and the timeline. Queues, driving, shared jobs, following, waits and the forecast are built. The rest follows in steps (05, Next steps). Until then:
+How the player gets field work done: vehicles, implements, jobs and the timeline. Queues, driving, shared jobs, following, waits, trailers, support jobs, blocking and the forecast are built. For now:
 
 - Only trailers can be left on a field. Other implements are parked in the farmyard.
-- Waits are for a time or for a job, without a time limit.
-- There are no support jobs. Trailers have to be placed and fetched step by step.
+- Waits are for a time, a job or a full trailer, without a time limit.
 - Headers can't be moved on trailers.
 - Every pixel of ripe crop gives the same amount of grain, set in the prototype's config.
 - Each implement works certain ground covers, listed in the prototype's config.
@@ -61,6 +60,7 @@ For example, two cultivators share a job, a drill follows them, and a roller wai
 | Leave trailer | The trailer is parked at the chosen spot |
 | Drive to spot | The vehicle has reached the chosen spot on a field |
 | Wait | Its condition is met |
+| Support | The harvest it serves is done and all grain it has collected is at the bin site |
 | Empty at farmyard | All grain on the vehicle and its trailers is at the bin site. Done at once if there is none |
 | Drive to farmyard | The vehicle arrives |
 
@@ -144,9 +144,17 @@ Anything standing still on a field blocks work. Anything driving through doesn't
 
 ### Support jobs
 
-- A support job belongs to a field and serves another job there: "tend the combines in field A, empty at bin site B when full". It claims no ground.
-- It ends when the job it serves is finished and the last grain has been collected.
-- In the field, its vehicles stay on ground the served job has finished, so they don't drive through standing crop. They cross unfinished ground only when there is no other way.
+- **Support is a step** that serves one job: "tend the combines in field A, empty at the bin site when full". It claims no ground and is for tractors with a trailer. Several tractors can support the same job.
+- It ends when no combine is to work on the job any more and the last grain has been collected and is at the bin site.
+- **Waiting:** the tractor waits off the field and sets off so that it arrives when the combine is full.
+- **Order:** the combine that is full first is served first, by the free tractor that gets there soonest. Ties go by vehicle number.
+- **Where it stands:** beside the combine on finished ground, facing the same way. If there is none, it comes once the combine has stopped and stands behind it in its strip.
+- **Emptying** ends when the trailer is full or the tank is empty. The combine then goes on if it has room.
+- **A trailer counts as full** a little before its limit (set in the config), so no combine stops for the last few kilograms.
+- A tractor with a full trailer empties it at the bin site and comes back while the job goes on.
+- What is left in a combine's tank at the end of its work isn't foreseen. The tractor sets off when the combine has finished.
+- **A combine on a supported job waits for a tractor** and the player isn't alerted. If a trailer with room stands on the field, it uses that instead, unless a tractor is on its way already.
+- In the field, support vehicles avoid standing crop much more strongly than others do. They cross it only when there is hardly any other way.
 
 ### Driving (decided, 2026-12-27)
 
@@ -172,6 +180,7 @@ Anything standing still on a field blocks work. Anything driving through doesn't
 - The queues and the work under way are simulation state. Future start and finish times are worked out from them and never stored as truth.
 - The forecast uses only what the player could know: the weather forecast, not the coming weather, and no breakdowns the simulation has already rolled.
 - Making the forecast never changes simulation state. A copy of the simulation is run ahead, so the forecast follows exactly the same rules. It is made again after every change to a queue.
+- A support step is one entry in the timeline, from its start to its end.
 - Driving to a trailer on the field, emptying into it and driving back are part of a combine's work in the timeline. Waiting for a trailer or being blocked is an entry of its own.
 - Stops of a following vehicle between two strips are part of its work in the timeline. A stop that the forecast never sees ending is an entry of its own, with a warning.
 

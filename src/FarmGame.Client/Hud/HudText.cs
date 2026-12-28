@@ -121,8 +121,9 @@ public static class HudText
         LeaveTrailer leave => $"Leave {ImplementName(leave.Trailer, simulation)} on {FieldName(leave.Field, simulation)}",
         DriveToSpot drive => $"Drive to a spot on {FieldName(drive.Field, simulation)}",
         WaitForTrailer wait => $"Wait for a full trailer on {FieldName(wait.Field, simulation)}",
+        SupportJob support => $"Support {JobPlace(support.Field, support.Job, simulation)}",
         WaitUntil wait => $"Wait until {Until(wait, simulation)}",
-        WaitForJob wait => $"Wait for {JobPlace(wait, simulation)}",
+        WaitForJob wait => $"Wait for {JobPlace(wait.Field, wait.Job, simulation)}",
         _ => throw new ArgumentException($"Unknown step {step.GetType().Name}.", nameof(step)),
     };
 
@@ -131,11 +132,14 @@ public static class HudText
     {
         Working { Step: WorkField work } => $"Working {FieldName(work, simulation)}",
         Driving { ToTrailer: { } trailer } => $"Driving to {ImplementName(trailer, simulation)}",
+        Driving { Step: SupportJob } when vehicle.Meets is { } combine => $"Driving to {simulation.Vehicles.First(v => v.Id == combine).Name}",
+        Driving { Step: SupportJob support } when !vehicle.IsHauling => $"Driving to {FieldName(support.Field, simulation)}",
         Driving { Step: var step } => DrivingFor(step, simulation),
         Emptying { Into: { } trailer } => $"Emptying into {ImplementName(trailer, simulation)}",
         Emptying => "Emptying at the farmyard",
         Standing { Step: WorkField, Reason: WaitReason.TankFull } => "Stopped, tank full",
         Standing { Step: WorkField, Reason: WaitReason.Blocked } => "Stopped, something in the way",
+        Standing { Step: WorkField, Reason: WaitReason.TrailerComing } => "Waiting for a trailer",
         Standing { Step: WorkField work, Pass: not null } => $"Waiting for ground on {FieldName(work, simulation)}",
         Standing { Step: { } step, Reason: { } reason } => WaitingFor(step, reason, simulation),
         Standing => "Nothing to do",
@@ -150,6 +154,7 @@ public static class HudText
         Driving => "on its way",
         Standing { Reason: WaitReason.TankFull } => "tank full",
         Standing { Reason: WaitReason.Blocked } => "blocked",
+        Standing { Reason: WaitReason.Collecting } => "collecting",
         Standing => "waiting",
         var other => throw new ArgumentException($"Unknown activity {other.GetType().Name}.", nameof(vehicle)),
     };
@@ -159,6 +164,7 @@ public static class HudText
         { Kind: ForecastKind.Work, Step: { } step } => Problem(entry) is { } problem ? $"{Name(step, simulation)}: {problem}" : Name(step, simulation),
         { Kind: ForecastKind.Wait, Step: { } step, Reason: { } reason } => WaitingFor(step, reason, simulation),
         { Kind: ForecastKind.Empty } => "Emptying at the farmyard",
+        { Kind: ForecastKind.Support, Step: SupportJob support } => $"Supporting {FieldName(support.Field, simulation)}",
         { Kind: ForecastKind.Drive } => DrivingFor(entry.Step, simulation),
         _ => throw new ArgumentException($"Unknown entry {entry}.", nameof(entry)),
     };
@@ -173,6 +179,7 @@ public static class HudText
             WorkWarning.ChangesNothing => "Changes nothing",
             _ => throw new ArgumentOutOfRangeException(nameof(entry), warning, null),
         },
+        { Step: SupportJob, Reason: WaitReason.NoImplement } => "No trailer",
         { Reason: WaitReason.NoImplement } => "No implement",
         { Reason: WaitReason.NoMountingPoint } => "Nowhere to attach it",
         { Reason: WaitReason.MountingPointTaken } => "Mounting point taken",
@@ -181,7 +188,8 @@ public static class HudText
         { Reason: WaitReason.GroundNotReady } => "Field isn't ready",
         { Reason: WaitReason.ImplementInUse, EndMs: null } => "Implement in use",
         { Reason: WaitReason.OtherWorkFirst, EndMs: null } => "Job before isn't done",
-        { Reason: WaitReason.JobNotDone or WaitReason.TrailerNotFull, EndMs: null } => "Never ends",
+        { Reason: WaitReason.TrailerComing, EndMs: null } => "No trailer comes",
+        { Reason: WaitReason.JobNotDone or WaitReason.TrailerNotFull or WaitReason.NothingToCollect or WaitReason.Collecting, EndMs: null } => "Never ends",
         _ => null,
     };
 
@@ -258,6 +266,7 @@ public static class HudText
     {
         (WorkField work, WaitReason.TankFull) => $"Tank full on {FieldName(work, simulation)}",
         (WorkField work, WaitReason.Blocked) => $"Something in the way on {FieldName(work, simulation)}",
+        (WorkField work, WaitReason.TrailerComing) => $"Waiting for a trailer on {FieldName(work, simulation)}",
         (WorkField work, WaitReason.NoImplement) => $"No implement for {FieldName(work, simulation)}",
         (WorkField work, _) => $"Waiting for {FieldName(work, simulation)}",
         (AttachImplement attach, WaitReason.NoMountingPoint) => $"Nowhere to attach {ImplementName(attach.Implement, simulation)}",
@@ -265,7 +274,10 @@ public static class HudText
         (AttachImplement attach, _) => $"Waiting for {ImplementName(attach.Implement, simulation)}",
         (WaitUntil wait, _) => $"Waiting until {Until(wait, simulation)}",
         (WaitForTrailer wait, _) => $"Waiting for a full trailer on {FieldName(wait.Field, simulation)}",
-        (WaitForJob wait, _) => $"Waiting for {JobPlace(wait, simulation)}",
+        (WaitForJob wait, _) => $"Waiting for {JobPlace(wait.Field, wait.Job, simulation)}",
+        (SupportJob support, WaitReason.NoImplement) => $"No trailer for {FieldName(support.Field, simulation)}",
+        (SupportJob support, WaitReason.Collecting) => $"Collecting grain on {FieldName(support.Field, simulation)}",
+        (SupportJob support, _) => $"Waiting for grain on {FieldName(support.Field, simulation)}",
         _ => throw new ArgumentException($"Nothing to wait for in {step.GetType().Name}.", nameof(step)),
     };
 
@@ -277,7 +289,7 @@ public static class HudText
 
     private static string Until(WaitUntil wait, FarmSimulation simulation) => When(simulation.DateAt(wait.UntilMs), simulation.DateAt(simulation.NowMs));
 
-    /// <summary>The job a vehicle waits for, by its field and place there. An old forecast can still have one that is done.</summary>
-    private static string JobPlace(WaitForJob wait, FarmSimulation simulation) =>
-        simulation.Field(wait.Field)!.Job(wait.Job) is { } job ? $"job {JobNumber(job)}, {FieldName(wait.Field, simulation)}" : FieldName(wait.Field, simulation);
+    /// <summary>A job that a step is about, by its field and place there. It can be done already.</summary>
+    private static string JobPlace(FieldId field, JobId id, FarmSimulation simulation) =>
+        simulation.Field(field)!.Job(id) is { } job ? $"job {JobNumber(job)}, {FieldName(field, simulation)}" : FieldName(field, simulation);
 }

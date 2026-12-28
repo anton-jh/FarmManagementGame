@@ -12,6 +12,9 @@ public abstract record PickPurpose
     /// <summary>Wait until a job on the field is done.</summary>
     public sealed record Wait : PickPurpose;
 
+    /// <summary>Support a job on the field.</summary>
+    public sealed record Support : PickPurpose;
+
     /// <summary>Drive to the spot clicked.</summary>
     public sealed record Drive : PickPurpose;
 

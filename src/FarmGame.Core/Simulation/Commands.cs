@@ -48,6 +48,9 @@ public sealed record AddLeaveTrailer(VehicleId Vehicle, ImplementId Trailer, Fie
 /// <param name="XPx">In map pixels, like <paramref name="YPx"/>.</param>
 public sealed record AddDriveToSpot(VehicleId Vehicle, FieldId Field, double XPx, double YPx) : VehicleCommand(Vehicle);
 
+/// <summary>Adds supporting the combines on a job to the end of a vehicle's queue.</summary>
+public sealed record AddSupportJob(VehicleId Vehicle, FieldId Field, JobId Job) : VehicleCommand(Vehicle);
+
 /// <summary>Adds a wait until its trailer is full to the end of a vehicle's queue. It has to stand on a field by then.</summary>
 public sealed record AddWaitForTrailer(VehicleId Vehicle) : VehicleCommand(Vehicle);
 

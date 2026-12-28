@@ -39,7 +39,7 @@ internal sealed class FieldWorker(Vehicle vehicle, FarmSimulation farm)
         if (vehicle.Activity is not Working) pass.GoOnFrom(nowMs);
         field.PlanStop(pass, nowMs);
         if (pass.CanGoOn || pass.StopsFor == StopCause.Obstacle) TakeUpStrip(work, pass, nowMs);
-        else if (!TryGoToTrailer(work, pass, nowMs)) Hold(work, pass, WaitReason.TankFull, nowMs);
+        else if (!TryEmpty(work, pass, nowMs)) Hold(work, pass, WaitReason.TankFull, nowMs);
     }
 
     /// <summary>It is at the trailer it has driven to: empties into it, or looks for another if it is gone or can't be used any more.</summary>
@@ -50,10 +50,9 @@ internal sealed class FieldWorker(Vehicle vehicle, FarmSimulation farm)
         else GoOnAfterEmptying(work, pass, nowMs);
     }
 
-    /// <summary>Its tank is empty or the trailer is full or gone: looks for another trailer for the rest, or goes on with its work.</summary>
+    /// <summary>Its tank is empty or the trailer is full or gone: goes on with its work if it can, otherwise looks for another.</summary>
     public void GoOnAfterEmptying(WorkField work, FieldPass? pass, long nowMs)
     {
-        if (TryGoToTrailer(work, pass, nowMs)) return;
         if (pass is not null) GoOn(work, pass, nowMs);
         else Arrive(work, nowMs);
     }
@@ -128,6 +127,29 @@ internal sealed class FieldWorker(Vehicle vehicle, FarmSimulation farm)
         if (vehicle.Activity is Standing) pass.WorkingSinceMs = nowMs;
     }
 
+    /// <summary>
+    /// Empties its tank if it can: into a trailer that a support vehicle has brought to it, into one that stands on the
+    /// field, or by waiting for a support vehicle. False if there is nobody for its grain, or no grain.
+    /// </summary>
+    private bool TryEmpty(WorkField work, FieldPass? pass, long nowMs)
+    {
+        if (vehicle.Tank is not { Grams: > 0 }) return false;
+        if (farm.Support.TrailerAt(vehicle) is { } trailer)
+        {
+            vehicle.Stop(nowMs);
+            if (pass is not null) EndWait(pass, nowMs);
+            vehicle.EmptyInto(trailer, work, pass, nowMs);
+            return true;
+        }
+        if (!farm.Support.IsMet(vehicle) && TryGoToTrailer(work, pass, nowMs)) return true;
+        if (!farm.Support.IsSupported(work.Job)) return false;
+        if (vehicle.Activity is Standing { Reason: WaitReason.TrailerComing }) return true;
+        vehicle.Stop(nowMs);
+        vehicle.Stand(work, WaitReason.TrailerComing, nowMs, pass);
+        farm.Support.Wake(work.Job);
+        return true;
+    }
+
     /// <summary>Drives to the nearest trailer on the field with room, if it has any grain and there is one.</summary>
     private bool TryGoToTrailer(WorkField work, FieldPass? pass, long nowMs)
     {
@@ -145,7 +167,7 @@ internal sealed class FieldWorker(Vehicle vehicle, FarmSimulation farm)
         // If the step isn't under way yet, the job was done before it came.
         if (vehicle.Activity.Step == work)
         {
-            if (TryGoToTrailer(work, null, nowMs)) return;
+            if (TryEmpty(work, null, nowMs)) return;
             if (vehicle.Tank is { Grams: > 0 } && vehicle.Steps is not [_, EmptyAtFarmyard, ..]) farm.Raise(AlertKind.LeftWithGrain, vehicle, work.Field);
         }
         vehicle.FinishStep(nowMs);

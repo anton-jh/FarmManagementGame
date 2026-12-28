@@ -64,6 +64,7 @@ public sealed class FarmSimulation
             .ToArray();
         BinSite = Spot(2, 0);
         Trailers = new FieldTrailers(this);
+        Support = new JobSupport(this);
     }
 
     private FarmSimulation(FarmSimulation other)
@@ -83,6 +84,7 @@ public sealed class FarmSimulation
         _fieldsById = _fields.ToDictionary(f => f.Pixels.Field.Id);
         Implements = other.Implements.Select(i => new FarmImplement(i)).ToArray();
         Trailers = new FieldTrailers(this);
+        Support = new JobSupport(this);
         _vehicles = other._vehicles.Select(v => new Vehicle(v, this)).ToArray();
     }
 
@@ -119,8 +121,13 @@ public sealed class FarmSimulation
     /// <summary>What stands on the fields.</summary>
     internal FieldTrailers Trailers { get; }
 
-    /// <summary>How far beside a trailer a combine stands to empty into it.</summary>
-    internal double UnloadDistanceMetres => _config.UnloadDistanceMetres;
+    /// <summary>How combines and trailers meet.</summary>
+    internal SupportConfig SupportRules => _config.Support;
+
+    internal double SupportStandingCropWeight => _config.Driving.SupportStandingCropWeight;
+
+    /// <summary>Who supports whom.</summary>
+    internal JobSupport Support { get; }
 
     /// <summary>How long a vehicle may be blocked without an alert for the player.</summary>
     internal long BlockedAlertMs => (long)(_config.BlockedAlertMinutes * 60_000);
@@ -228,6 +235,12 @@ public sealed class FarmSimulation
                 if (ProblemWithSpot(drive.Field, drive.XPx, drive.YPx) is { } driveProblem) return driveProblem;
                 vehicle.Add(new DriveToSpot(NextStep(), drive.Field, drive.XPx, drive.YPx));
                 return null;
+            case AddSupportJob support:
+                if (Field(support.Field)?.Job(support.Job) is null) return "The job is already done.";
+                if (!IsHarvestQueued(w => w.Job == support.Job)) return "No combine is to work on this job.";
+                if (vehicle.MountedBefore(vehicle.Steps.Count).Items.All(i => i.Implement.Tank is null)) return $"{vehicle.Name} won't have a trailer then.";
+                vehicle.Add(new SupportJob(NextStep(), support.Field, support.Job));
+                return null;
             case AddWaitForTrailer:
                 if (vehicle.MountedBefore(vehicle.Steps.Count).Items.All(i => i.Implement.Tank is null)) return $"{vehicle.Name} won't have a trailer then.";
                 if (vehicle.WaitingFieldAfterSteps() is not { } waitingField) return $"{vehicle.Name} has to drive to a spot on a field first.";
@@ -320,9 +333,9 @@ public sealed class FarmSimulation
 
     private bool IsQueued(FieldJob job) => _vehicles.Any(v => v.Steps.Any(s => s is WorkField work && work.Job == job.Id));
 
-    /// <summary>Whether a combine is still to work on a field, or is just leaving it.</summary>
-    internal bool IsHarvestQueued(FieldId id) => _vehicles.Any(v => v.Tank is not null
-        && v.Steps.Any(s => s is WorkField work && work.Field == id && (s == v.Steps[0] || Field(id)!.Job(work.Job) is not null)));
+    /// <summary>Whether a combine is still to do such work, or is just finishing it.</summary>
+    internal bool IsHarvestQueued(Func<WorkField, bool> isSuch) => _vehicles.Any(v => v.Tank is not null
+        && v.Steps.Any(s => s is WorkField work && isSuch(work) && (s == v.Steps[0] || Field(work.Field)!.Job(work.Job) is not null)));
 
     /// <summary>Lets vehicles that wait look again, if this concerns them and their step.</summary>
     internal void WakeVehiclesWaitingFor(Func<Vehicle, VehicleStep, bool> concerns)

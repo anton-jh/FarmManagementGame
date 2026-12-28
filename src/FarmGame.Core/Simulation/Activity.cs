@@ -39,6 +39,15 @@ public enum WaitReason
     /// <summary>It is to wait until its trailer is full, and more grain is to come.</summary>
     TrailerNotFull,
 
+    /// <summary>It has grain for a support vehicle, and there is one on its job. It keeps its strip if it has one.</summary>
+    TrailerComing,
+
+    /// <summary>It supports a job where nobody needs it yet.</summary>
+    NothingToCollect,
+
+    /// <summary>It supports a job and stands where a combine empties, or soon will.</summary>
+    Collecting,
+
     /// <summary>Something stands in its strip. It keeps the strip.</summary>
     Blocked,
 
