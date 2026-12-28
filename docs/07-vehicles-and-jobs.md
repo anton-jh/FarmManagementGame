@@ -1,8 +1,7 @@
 # Vehicles and Jobs
 
-How the player gets field work done: vehicles, implements, jobs and the timeline. Queues, driving, shared jobs, waits and the forecast are built. The rest follows in steps (05, Next steps). Until then:
+How the player gets field work done: vehicles, implements, jobs and the timeline. Queues, driving, shared jobs, following, waits and the forecast are built. The rest follows in steps (05, Next steps). Until then:
 
-- A new job on a field waits until the ones before it are done. It can't follow them yet.
 - Implements are parked only in the farmyard, and nothing blocks work.
 - Waits are for a time or for a job, without a time limit.
 - Each implement works certain ground covers, listed in the prototype's config.
@@ -16,7 +15,7 @@ How the player gets field work done: vehicles, implements, jobs and the timeline
 - **Attaching and detaching** are instant. Driving to the implement takes time.
 - **Self-propelled machines,** such as combines, are the same kind of vehicle and are planned the same way.
 - **The timeline is a forecast,** not a guarantee. What actually happens is still deterministic.
-- **Waiting is an entry in the timeline,** like any other work.
+- **Waiting is an entry in the timeline,** like any other work. Only the short stops of a following vehicle between two strips count as part of its work (Forecast).
 - **Field-level conditions,** such as "dry enough", are met when a certain share of the field's area meets them.
 
 ## Implements (decided, 2026-12-27)
@@ -32,7 +31,7 @@ Several implements on one vehicle:
 - **Mounting points:** places to attach implements: a front three-point linkage, a rear three-point linkage, a hitch or a header mount. Each vehicle's config says which it has, and each implement's which it fits. The player chooses if several are possible. For now all of a vehicle's mounting points can be used at once, also the rear three-point linkage and the hitch.
 - **Stacking:** some implements have a mounting point of their own, such as a power harrow that carries a seeder. This depends on the implement.
 - **Order:** the implements' effects are applied in their physical order on the vehicle, from front to back.
-- **Different widths:** strips are as wide as the narrowest implement that is working, so no ground is missed. The slowest one sets the speed.
+- **Different widths:** strips are as wide as the narrowest implement that is working, so no ground is missed. The slowest one sets the speed. Each also has a slowest speed it can work at, and the highest of those counts, but never more than the working speed.
 
 ## Working together (decided, 2026-12-27)
 
@@ -62,12 +61,12 @@ For example, two cultivators share a job, a drill follows them, and a roller wai
 | Drive | The vehicle arrives |
 
 - **Likely mistakes,** such as cultivating a standing crop, get a warning when the work is queued and in the timeline. The vehicle still does it.
-- **Work that can't be done,** such as harvesting a crop that isn't ripe: the vehicle waits until it can, and the player is warned.
+- **Work that can't be done,** such as harvesting a crop that isn't ripe: the vehicle waits until it can, and the player is warned. It checks all the ground it may claim before it starts, and each strip after that. If it can't work a strip, it leaves the field and waits.
 - **Joining or a new job:** when the field already has a job, the player chooses every time:
   - join that job
   - add a new job that starts right away on ground the earlier one has finished, and follows it
   - add a new job that waits until the earlier one is done
-- **Order:** jobs on a field run in the order they were queued. The player can reorder those that haven't started, and remove any of them.
+- **Order:** jobs on a field run in the order they were queued. The player can reorder those that haven't started, and remove any of them. Whether a job follows or waits stays as chosen, and counts for whichever job is before it then.
 - **A job nobody has started** disappears with the last step for it.
 - **Finished early:** if all of the ground is done or claimed before a vehicle arrives, the vehicle goes on to its next step.
 - **Nobody left:** if ground is given back and no vehicle has the job in its queue any more, the player is alerted. The ground stays in the job.
@@ -110,8 +109,13 @@ Anything standing still on a field blocks work. Anything driving through doesn't
 ### Following
 
 - A following job works in the same direction as the earlier one, and from the same side.
-- A following vehicle keeps at least one pass of its own width between itself and unfinished ground.
-- It slows down rather than stopping. When it claims a strip, it sets its speed so that the ground it needs next will be finished in time. It stops only if it would have to go slower than its implement allows.
+- **A vehicle claims a strip as soon as the job before has finished all ground up to the strip's far side.** It keeps no further distance. Another vehicle's strip counts as finished when that vehicle is at its end.
+- Only the job right before counts. It has claimed nothing that the ones before it haven't finished.
+- Ground is claimed in the usual order. If nobody finishes ground in the earlier job, the following one waits for it.
+- Before its first strip, a vehicle waits at the entrance. Between strips, it waits on the field, at the end of its last strip.
+- It slows down rather than stopping. When it claims a strip, it sets its speed so that the ground it needs next will be finished in time.
+- It stops only if it would have to go slower than its implement allows. Then it works at that slowest speed and stops at the end of the strip.
+- When the ground will be finished is an estimate: the vehicles in the job before go on as they do now. It only sets the speed. If it is wrong, for example because a vehicle leaves, the following one stops and waits.
 
 ### Emptying combines
 
@@ -152,6 +156,7 @@ Anything standing still on a field blocks work. Anything driving through doesn't
 - The queues and the work under way are simulation state. Future start and finish times are worked out from them and never stored as truth.
 - The forecast uses only what the player could know: the weather forecast, not the coming weather, and no breakdowns the simulation has already rolled.
 - Making the forecast never changes simulation state. A copy of the simulation is run ahead, so the forecast follows exactly the same rules. It is made again after every change to a queue.
+- Stops of a following vehicle between two strips are part of its work in the timeline. A stop that the forecast never sees ending is an entry of its own, with a warning.
 
 ## Autonomous vehicles (considered, 2026-12-27)
 

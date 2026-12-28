@@ -5,6 +5,21 @@ using FarmGame.Core.Maps;
 
 namespace FarmGame.Core.Simulation;
 
+/// <summary>What a vehicle finds when it wants its next strip.</summary>
+internal enum NextStrip
+{
+    Claimed,
+
+    /// <summary>The job before hasn't finished the ground yet.</summary>
+    NotReady,
+
+    /// <summary>Its implements can't work the ground, such as a crop that isn't ripe.</summary>
+    CantBeWorked,
+
+    /// <summary>No ground is left to claim.</summary>
+    NoneLeft,
+}
+
 /// <summary>A field during a game: its jobs, and what grows on it. Its ground belongs to the pixels.</summary>
 public sealed class FarmField : IEventHandler
 {
@@ -39,10 +54,10 @@ public sealed class FarmField : IEventHandler
 
     public FieldPixels Pixels { get; }
 
-    /// <summary>What is to be done on the field, one after the other. Only the first is worked on.</summary>
+    /// <summary>What is to be done on the field, in order. Only the first and those that follow the one before are worked on.</summary>
     public IReadOnlyList<FieldJob> Jobs => _jobs;
 
-    /// <summary>The work under way, one for each vehicle, in the order they started. All of it is on the first job.</summary>
+    /// <summary>The work under way, one for each vehicle, in the order they started.</summary>
     public IReadOnlyList<FieldPass> Passes => _passes;
 
     internal int PixelCount => _lines.Cells.Length;
@@ -61,7 +76,10 @@ public sealed class FarmField : IEventHandler
 
     public FieldJob? Job(JobId id) => _jobs.Find(j => j.Id == id);
 
-    internal void AddJob(JobId id) => _jobs.Add(new FieldJob(id, this, _lines));
+    internal void AddJob(JobId id, JobStart start) => _jobs.Add(new FieldJob(id, start, this, _lines));
+
+    /// <summary>The job that has to finish ground before this one can work it, or null if it is the first.</summary>
+    public FieldJob? JobBefore(FieldJob job) => _jobs.IndexOf(job) is > 0 and var place ? _jobs[place - 1] : null;
 
     /// <summary>Moves a job that hasn't started, or returns why it can't be.</summary>
     internal string? MoveJob(FieldJob job, int position)
@@ -83,21 +101,54 @@ public sealed class FarmField : IEventHandler
     }
 
     /// <summary>
-    /// Claims a vehicle's first strip of a job, if the job is next and its implements can work all the ground there is to
-    /// claim. Otherwise returns null and what the vehicle has to wait for.
+    /// Claims a vehicle's first strip of a job, if there is one and its implements can work all the ground that is ready.
+    /// Otherwise returns null and what the vehicle has to wait for. Has to be followed by <see cref="Start"/>.
     /// </summary>
-    internal FieldPass? TryStart(FieldJob job, Vehicle vehicle, WorkingImplements implements, VehiclePose from, out WaitReason reason)
+    internal Strip? ClaimFirst(FieldJob job, WorkingImplements implements, VehiclePose from, out WaitReason reason)
     {
         reason = WaitReason.OtherWorkFirst;
-        if (_jobs[0] != job) return null;
+        var readyTo = ReadyTo(job);
+        if (!job.CanClaim(implements.Settings.WidthMetres, readyTo)) return null;
 
-        reason = WaitReason.GroundNotReady;
         Span<int> counts = stackalloc int[byte.MaxValue + 1];
-        job.CountCovers(_farm.Ground, counts);
-        if (!implements.CanWork(counts) || job.Claim(implements.Settings, from) is not { } strip) return null;
-        var pass = new FieldPass(job, vehicle.Id, implements, implements.WarningFor(counts), strip, vehicle.FieldSpeedKmPerHour, _farm.Ground);
+        job.CountCovers(_farm.Ground, counts, readyTo);
+        if (implements.CanWork(counts)) return job.Claim(implements.Settings, from, readyTo);
+        reason = WaitReason.GroundNotReady;
+        return null;
+    }
+
+    /// <summary>Starts a vehicle's work with the strip it has just claimed.</summary>
+    /// <param name="arrivalMs">When it gets to the strip.</param>
+    internal FieldPass Start(FieldJob job, Vehicle vehicle, WorkingImplements implements, Strip strip, long arrivalMs)
+    {
+        var pass = new FieldPass(job, vehicle.Id, implements, strip, arrivalMs, vehicle.FieldSpeedKmPerHour, _farm.Ground);
         _passes.Add(pass);
+        SlowDownIfNeeded(pass);
+        WakeWaiting();
         return pass;
+    }
+
+    /// <summary>Claims the next strip for a vehicle that has finished its last one, and sends it there.</summary>
+    internal NextStrip GoOn(FieldPass pass, long nowMs)
+    {
+        BringUpToDate(nowMs);
+        var strip = pass.Job.Claim(pass.Implements.Settings, pass.End, ReadyTo(pass.Job));
+        if (strip is not null)
+        {
+            Span<int> counts = stackalloc int[byte.MaxValue + 1];
+            counts.Clear();
+            strip.AddCovers(_farm.Ground, counts);
+            if (!pass.Implements.CanMeet(counts))
+            {
+                pass.Job.Close(strip, 0);
+                return NextStrip.CantBeWorked;
+            }
+            pass.GoOnTo(strip, nowMs);
+            SlowDownIfNeeded(pass);
+        }
+        // The strip it finished may be what a job that follows waits for, and the one it claimed the last there was.
+        WakeWaiting();
+        return strip is not null ? NextStrip.Claimed : pass.Job.HasGroundToClaim ? NextStrip.NotReady : NextStrip.NoneLeft;
     }
 
     /// <summary>Ends a vehicle's work on its job, whether or not the strip is finished.</summary>
@@ -135,10 +186,24 @@ public sealed class FarmField : IEventHandler
     internal IEnumerable<long> StateToHash() =>
         [Pixels.Field.Id.Value, GrownMs ?? -1, .. _jobs.SelectMany(j => j.StateToHash()), .. _passes.SelectMany(p => p.StateToHash())];
 
-    private void WakeWaiting() => _farm.WakeVehiclesWaitingFor(step => step switch
+    /// <summary>How far across the field a job's ground may be claimed: what the job before has finished, if this one follows it.</summary>
+    private long ReadyTo(FieldJob job) => JobBefore(job) is not { } before ? StripLedger.Everywhere : job.Start == JobStart.Following ? before.FinishedTo : long.MinValue;
+
+    /// <summary>Slows a vehicle down on its strip if the ground it needs next wouldn't be finished when it gets to the end (07, Following).</summary>
+    private void SlowDownIfNeeded(FieldPass pass)
     {
-        WorkField work => work.Field == Pixels.Field.Id,
-        WaitForJob wait => wait.Field == Pixels.Field.Id,
+        if (JobBefore(pass.Job) is not { } before || pass.Job.NextReachOf(pass) is not { } reach || reach <= before.FinishedTo) return;
+        pass.EndAfter(OutlookOf(before).FinishedMs(reach));
+    }
+
+    private JobOutlook OutlookOf(FieldJob job) => job.Outlook(JobBefore(job) is { } before ? OutlookOf(before) : null, _farm.NowMs);
+
+    /// <summary>Lets vehicles look again that wait for work here they can do now or that is gone, or for a job that is gone.</summary>
+    private void WakeWaiting() => _farm.WakeVehiclesWaitingFor((vehicle, step) => step switch
+    {
+        WorkField work when work.Field == Pixels.Field.Id =>
+            Job(work.Job) is not { HasGroundToClaim: true } job || vehicle.WorkingWidthMetres(work) is { } width && job.CanClaim(width, ReadyTo(job)),
+        WaitForJob wait when wait.Field == Pixels.Field.Id => Job(wait.Job) is null,
         _ => false,
     });
 

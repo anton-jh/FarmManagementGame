@@ -60,9 +60,10 @@ public sealed partial class VehicleWindow(Vehicle vehicle, FarmSimulation simula
         _implements.End();
 
         _now.Begin();
-        _now.Add(HudText.Doing(vehicle, simulation), vehicle.Activity is Working { Pass.Job: var job } ? HudText.Percent(job.WorkedShareAt(nowMs)) : "");
+        _now.Add(HudText.Doing(vehicle, simulation), vehicle.Activity is Working or Standing && vehicle.Activity.Pass is { } at ? HudText.Percent(at.Job.WorkedShareAt(nowMs)) : "");
+        if (vehicle.Activity is Working { Pass: { } pass }) _now.Add("Speed", HudText.KmPerHour(pass.SpeedKmPerHour));
         if (HudText.EndMs(vehicle, orders) is { } endMs)
-            _now.Add(vehicle.Activity is Working ? "Done" : "Arrives", HudText.When(simulation.DateAt(endMs), simulation.DateAt(nowMs)));
+            _now.Add(vehicle.Activity is Driving ? "Arrives" : "Done", HudText.When(simulation.DateAt(endMs), simulation.DateAt(nowMs)));
         _now.End();
 
         _waitUntil.Refresh();

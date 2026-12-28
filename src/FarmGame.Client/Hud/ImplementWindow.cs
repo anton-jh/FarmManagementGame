@@ -19,6 +19,7 @@ public sealed partial class ImplementWindow(FarmImplement subject, FarmSimulatio
         facts.Add("Kind", HudText.Name(subject.Implement.Kind));
         facts.Add("Working width", HudText.Metres(subject.Implement.WorkingWidthMetres));
         facts.Add("Working speed", HudText.KmPerHour(subject.Implement.SpeedKmPerHour));
+        facts.Add("Slowest speed", HudText.KmPerHour(subject.Implement.MinSpeedKmPerHour));
         facts.End();
         _place = AddSection();
         _queued = AddSection("To be attached by");

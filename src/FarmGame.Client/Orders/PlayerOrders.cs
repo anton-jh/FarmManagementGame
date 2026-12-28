@@ -42,7 +42,7 @@ public sealed partial class PlayerOrders : Node
         var refusal = _simulation.Apply(command);
         if (refusal is null)
         {
-            if (command is VehicleCommand to and (AddFieldWork or AddWaitForJob) && _simulation.Vehicles.First(v => v.Id == to.Vehicle) is { Steps: [.., var added] } vehicle) _unchecked.Add((vehicle, added.Id));
+            if (command is VehicleCommand to and (AddJob or JoinJob or AddWaitForJob) && _simulation.Vehicles.First(v => v.Id == to.Vehicle) is { Steps: [.., var added] } vehicle) _unchecked.Add((vehicle, added.Id));
             StartForecast();
         }
         Given?.Invoke(refusal);

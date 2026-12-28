@@ -154,12 +154,16 @@ public sealed class FarmSimulation
         VehicleStep? StepWith(StepId id) => vehicle.Steps.FirstOrDefault(s => s.Id == id);
         switch (command)
         {
-            case AddFieldWork add:
+            case AddJob add:
                 if (Field(add.Field) is not { } field) return $"There is no field {add.Field.Value}.";
                 if (!TravelGraph.HasGround(add.Field)) return "No vehicle can drive on this field.";
-                if (add.Join is { } joined && field.Job(joined) is null) return "The job is already done.";
-                if (add.Join is null) field.AddJob(new JobId(++_jobsAdded));
-                vehicle.Add(new WorkField(NextStep(), add.Field, add.Join ?? new JobId(_jobsAdded), ValueList<ImplementId>.Empty));
+                var added = new JobId(++_jobsAdded);
+                field.AddJob(added, add.Start);
+                vehicle.Add(new WorkField(NextStep(), add.Field, added, ValueList<ImplementId>.Empty));
+                return null;
+            case JoinJob join:
+                if (Field(join.Field)?.Job(join.Job) is null) return "The job is already done.";
+                vehicle.Add(new WorkField(NextStep(), join.Field, join.Job, ValueList<ImplementId>.Empty));
                 return null;
             case AddDriveToFarmyard:
                 vehicle.Add(new DriveToFarmyard(NextStep()));
@@ -252,11 +256,11 @@ public sealed class FarmSimulation
 
     private bool IsQueued(FieldJob job) => _vehicles.Any(v => v.Steps.Any(s => s is WorkField work && work.Job == job.Id));
 
-    /// <summary>Lets vehicles that wait look again, if this concerns their step.</summary>
-    internal void WakeVehiclesWaitingFor(Func<VehicleStep, bool> concerns)
+    /// <summary>Lets vehicles that wait look again, if this concerns them and their step.</summary>
+    internal void WakeVehiclesWaitingFor(Func<Vehicle, VehicleStep, bool> concerns)
     {
         foreach (var vehicle in _vehicles)
-            if (vehicle.Activity is Standing { Step: { } step } && concerns(step)) Events.Schedule(NowMs, vehicle);
+            if (vehicle.Activity is Standing { Step: { } step } && concerns(vehicle, step)) Events.Schedule(NowMs, vehicle);
     }
 
     private void BringGroundUpToDate(long nowMs)

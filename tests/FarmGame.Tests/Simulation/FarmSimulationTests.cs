@@ -50,23 +50,23 @@ public sealed class FarmSimulationTests
     /// </summary>
     private static readonly (long AtMs, Command Command)[] Game =
     [
-        (0, new AddFieldWork(Combine, new FieldId(4))),
-        (0, new AddFieldWork(Combine2, new FieldId(4), new JobId(1))),
+        (0, new AddJob(Combine, new FieldId(4))),
+        (0, new JoinJob(Combine2, new FieldId(4), new JobId(1))),
         (0, new AddAttachImplement(Cultivator, CultivatorImplement, Hitch)),
-        (0, new AddFieldWork(Cultivator, new FieldId(4))),
-        (0, new AddFieldWork(Cultivator, new FieldId(1))),
+        (0, new AddJob(Cultivator, new FieldId(4))),
+        (0, new AddJob(Cultivator, new FieldId(1))),
         (0, new AddAttachImplement(Drill, DrillImplement, Rear)),
-        (0, new AddFieldWork(Drill, new FieldId(4))),
-        (20_123, new AddFieldWork(Drill, new FieldId(1))),
+        (0, new AddJob(Drill, new FieldId(4))),
+        (20_123, new AddJob(Drill, new FieldId(1))),
         (45_678, new MoveStep(Drill, new StepId(8), 0)),
         (1_000_777, new RemoveStep(Combine, new StepId(1))),
         (HourMs, new AddDriveToFarmyard(Combine)),
-        (2 * HourMs, new AddFieldWork(Combine, new FieldId(3))),
+        (2 * HourMs, new AddJob(Combine, new FieldId(3))),
         (3 * HourMs, new AddDetachImplement(Drill, DrillImplement)),
         (3 * HourMs, new AddAttachImplement(Cultivator2, Harrow, Rear)),
         (3 * HourMs, new AddAttachImplement(Cultivator2, DrillImplement, OnHarrow)),
-        (3 * HourMs, new AddFieldWork(Cultivator2, new FieldId(3))),
-        (3 * HourMs, new AddFieldWork(Cultivator2, new FieldId(2))),
+        (3 * HourMs, new AddJob(Cultivator2, new FieldId(3))),
+        (3 * HourMs, new AddJob(Cultivator2, new FieldId(2))),
         (3 * HourMs, new MoveJob(new FieldId(3), new JobId(7), 0)),
         (3 * HourMs + 600_123, new SwitchImplement(Cultivator2, new StepId(14), DrillImplement, false)),
         (3 * HourMs + 1_234_567, new RemoveJob(new FieldId(3), new JobId(7))),
@@ -218,7 +218,7 @@ public sealed class FarmSimulationTests
         simulation.AdvanceTo(1);
         Assert.Equal(revisions, Revisions(ground));
 
-        simulation.Apply(new AddFieldWork(Combine, new FieldId(4)));
+        simulation.Apply(new AddJob(Combine, new FieldId(4)));
         simulation.AdvanceTo(HourMs / 2);
         var after = Revisions(ground);
         var changed = Enumerable.Range(0, cells.Length).Where(i => cells[i] != ground.Cells[i])
@@ -232,6 +232,7 @@ public sealed class FarmSimulationTests
 
     [Theory]
     [InlineData("\"speedKmPerHour\": 6", "\"speedKmPerHour\": 0", "farm.json: 'header1' must have a positive 'speedKmPerHour', got 0.")]
+    [InlineData("\"minSpeedKmPerHour\": 3", "\"minSpeedKmPerHour\": 6.5", "farm.json: 'header1' must have a positive 'minSpeedKmPerHour' no higher than its speed, got 6.5.")]
     [InlineData("\"worksOn\": [\"ripeCrop\"]", "\"worksOn\": []", "farm.json: 'header1' has nothing in 'worksOn'.")]
     [InlineData("\"worksOn\": [\"ripeCrop\"]", "\"worksOn\": [\"stubble\"]", "farm.json: 'header1' has the same ground in 'worksOn' and 'passesOver'.")]
     [InlineData("\"implement\": \"header2\"", "\"implement\": \"header1\"", "farm.json: 'header1' is attached twice.")]

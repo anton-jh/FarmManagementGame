@@ -4,12 +4,13 @@ namespace FarmGame.Core.Simulation;
 
 /// <summary>What a vehicle is doing right now.</summary>
 /// <param name="Step">The step it is doing this for, or null if its queue is empty.</param>
-public abstract record Activity(long StartMs, VehicleStep? Step);
+/// <param name="Pass">Its part in the work on a field, from the moment it has claimed ground there.</param>
+public abstract record Activity(long StartMs, VehicleStep? Step, FieldPass? Pass);
 
 /// <summary>What keeps a vehicle from its step.</summary>
 public enum WaitReason
 {
-    /// <summary>Another job on the field comes first.</summary>
+    /// <summary>Another job on the field comes first, or has to finish the ground first if this one follows it.</summary>
     OtherWorkFirst,
 
     /// <summary>Its implements can't work the ground as it is, such as a crop that isn't ripe.</summary>
@@ -33,14 +34,15 @@ public enum WaitReason
 
 /// <summary>Standing still: waiting, or idle if it has no step.</summary>
 /// <param name="Reason">Null only if it is idle.</param>
-public sealed record Standing(long StartMs, VehicleStep? Step, WaitReason? Reason) : Activity(StartMs, Step);
+/// <param name="Pass">Set if it waits on the field, between two strips.</param>
+public sealed record Standing(long StartMs, VehicleStep? Step, WaitReason? Reason, FieldPass? Pass = null) : Activity(StartMs, Step, Pass);
 
 /// <summary>Driving somewhere without working.</summary>
 /// <param name="Pass">The work it starts when it arrives, or null if it only drives.</param>
-public sealed record Driving(long StartMs, VehicleStep? Step, Route Route, FieldPass? Pass) : Activity(StartMs, Step)
+public sealed record Driving(long StartMs, VehicleStep? Step, Route Route, FieldPass? Pass) : Activity(StartMs, Step, Pass)
 {
     public long EndMs => StartMs + Route.DurationMs;
 }
 
 /// <summary>Working on a job, one strip after another.</summary>
-public sealed record Working(long StartMs, VehicleStep Step, FieldPass Pass) : Activity(StartMs, Step);
+public sealed record Working(long StartMs, VehicleStep Step, FieldPass Pass) : Activity(StartMs, Step, Pass);

@@ -12,9 +12,12 @@ public abstract record VehicleCommand(VehicleId Vehicle) : Command;
 /// <summary>A command about a job on a field.</summary>
 public abstract record JobCommand(FieldId Field, JobId Job) : Command;
 
-/// <summary>Adds work on a field to the end of a vehicle's queue.</summary>
-/// <param name="Join">The job to work on, or null for a new one after all the others on the field.</param>
-public sealed record AddFieldWork(VehicleId Vehicle, FieldId Field, JobId? Join = null) : VehicleCommand(Vehicle);
+/// <summary>Adds a new job to a field, after all the others there, and work on it to the end of a vehicle's queue.</summary>
+/// <param name="Start">Matters only if the field has other jobs.</param>
+public sealed record AddJob(VehicleId Vehicle, FieldId Field, JobStart Start = JobStart.AfterEarlier) : VehicleCommand(Vehicle);
+
+/// <summary>Adds work on a job there is already to the end of a vehicle's queue.</summary>
+public sealed record JoinJob(VehicleId Vehicle, FieldId Field, JobId Job) : VehicleCommand(Vehicle);
 
 /// <summary>Switches an implement off or on for one step of field work.</summary>
 public sealed record SwitchImplement(VehicleId Vehicle, StepId Step, ImplementId Implement, bool IsOn) : VehicleCommand(Vehicle);

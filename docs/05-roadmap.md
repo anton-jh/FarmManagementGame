@@ -6,8 +6,8 @@
 - The overall architecture direction is agreed but not finalized (see 01-architecture).
 - **Maps (2026-12-24):** maps hold fields (with islands and several parts), roads, entrances, boundaries and farmyards. The game works out each field's pixels, checks the map (02, Playable maps) and only starts maps without problems.
 - **3D view (2026-12-26):** the game opens the placeholder map in 3D, with hills, roads, a river, woods, hedges and buildings. The camera pans and zooms, and overlays show ground cover and height. Fields and vehicles have windows, and a timeline shows the forecast.
-- **Field work prototype (2026-12-27):** the player fills the queues of five vehicles: work on a field, attaching or detaching an implement, a wait, or a drive to the farmyard. The farm stands still until then. Several vehicles can work on the same job at once. Vehicles find their own way there, wait at the entrance until the field is ready, and leave it when they are done. They follow timed paths and change the ground pixel by pixel, at any speed from paused to 1 day per second. A drilled field grows by itself. Each pixel holds only a ground cover (stubble, cultivated, drilled, young crop, ripe crop). This stands in for the soil and crop models and will be replaced by them. The vehicles, implements, speeds, driving weights and growing times are placeholders in `src/FarmGame.Client/data/prototype-farm.json`.
-- **Not built yet:** steps 5 and 6 below, the waits listed there, damage to crops that are driven through, splitting and joining fields during play (02), the main menu, choosing a map, and the map editor's user interface.
+- **Field work prototype (2026-12-27):** the player fills the queues of five vehicles: work on a field, attaching or detaching an implement, a wait, or a drive to the farmyard. The farm stands still until then. Several vehicles can work on the same job at once, and a job can follow another over the same field. Vehicles find their own way there, wait at the entrance until the field is ready, and leave it when they are done. They follow timed paths and change the ground pixel by pixel, at any speed from paused to 1 day per second. A drilled field grows by itself. Each pixel holds only a ground cover (stubble, cultivated, drilled, young crop, ripe crop). This stands in for the soil and crop models and will be replaced by them. The vehicles, implements, speeds, driving weights and growing times are placeholders in `src/FarmGame.Client/data/prototype-farm.json`.
+- **Not built yet:** step 6 below, the waits listed there, damage to crops that are driven through, splitting and joining fields during play (02), the main menu, choosing a map, and the map editor's user interface.
 - **Known flaw:** the debug readout in the top left corner covers the title of a window that opens there.
 - Progress on the implementation phases is not recorded yet. Update this section as the phases move.
 
@@ -19,7 +19,7 @@ In this order (design in 03, Clock model, and 07):
 2. Player-made queues for single vehicles, with driving between fields. Built (2026-12-27).
 3. Implements as separate things, which the player attaches and detaches. Several per vehicle, combine headers, and jobs as single passes over a field. Built (2026-12-27).
 4. Shared jobs, and waits for a time or a job. Built (2026-12-28).
-5. Following.
+5. Following. Built (2026-12-28).
 6. Trailers, support jobs and blocking. Until trailers can be left on a field, nothing stands in the way of a working vehicle.
 
 With no fixed place in this order:
@@ -38,8 +38,9 @@ Measured on 2026-12-28 on the development PC with `tools/FarmGame.Bench`, on the
 | 5 vehicles, a job each | 0.14 s | 24 ms | 0.5 s |
 | 50 vehicles, a job each | 0.9 s | 220 ms | 0.9 s |
 | 50 vehicles, 5 on each job | 2.0 s | 350 ms | 2.2 s |
+| 50 vehicles, 2 on each job, up to 3 jobs following each other | 2.1 s | 310 ms | 2.5 s |
 
-- 50 vehicles sharing jobs miss the goal. Most of the time goes to finding routes.
+- 50 vehicles sharing jobs miss the goal, with or without following. Most of the time goes to finding routes; this was measured before following was built.
 - Measure again after any change to driving, jobs or routes.
 
 ## Implementation phases (spec §9)

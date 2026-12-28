@@ -117,6 +117,7 @@ public static class HudText
     {
         Working { Step: WorkField work } => $"Working {FieldName(work, simulation)}",
         Driving { Step: var step } => DrivingFor(step, simulation),
+        Standing { Step: WorkField work, Pass: not null } => $"Waiting for ground on {FieldName(work, simulation)}",
         Standing { Step: { } step, Reason: { } reason } => WaitingFor(step, reason, simulation),
         Standing => "Nothing to do",
         var other => throw new ArgumentException($"Unknown activity {other.GetType().Name}.", nameof(vehicle)),
@@ -162,9 +163,9 @@ public static class HudText
     public static long? EndMs(Vehicle vehicle, PlayerOrders orders)
     {
         if (vehicle.Activity is Driving driving) return driving.EndMs;
-        if (vehicle.Activity is not Working working || !orders.IsForecastCurrent) return null;
+        if (vehicle.Activity is not { Pass: not null, Step: var step } || !orders.IsForecastCurrent) return null;
         foreach (var entry in orders.Forecast!.Of(vehicle.Id))
-            if (entry.Kind == ForecastKind.Work && entry.Step == working.Step) return entry.EndMs;
+            if (entry.Kind == ForecastKind.Work && entry.Step == step) return entry.EndMs;
         return null;
     }
 

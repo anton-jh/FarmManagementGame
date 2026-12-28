@@ -58,7 +58,7 @@ public sealed class VehicleQueueTests
     [Fact]
     public void Drives_to_the_field_works_all_of_it_and_leaves_it()
     {
-        Do(new AddFieldWork(Combine, Ripe));
+        Do(new AddJob(Combine, Ripe));
         Assert.IsType<Driving>(Vehicle(Combine).Activity);
         AdvanceUntil(() => Vehicle(Combine).Activity is Working);
         Assert.True(Count(Ripe, GroundCover.RipeCrop) > 0);
@@ -72,7 +72,7 @@ public sealed class VehicleQueueTests
     public void Does_its_steps_in_order_and_goes_home_when_told()
     {
         var home = new FarmSimulation(Map(), Config).Vehicles.Single(v => v.Id == Drill).PoseAt(0);
-        Do(new AddFieldWork(Drill, Cultivated));
+        Do(new AddJob(Drill, Cultivated));
         Do(new AddDriveToFarmyard(Drill));
         AdvanceUntil(() => Vehicle(Drill).Steps.Count == 1);
         Assert.True(IsAll(Cultivated, GroundCover.Drilled));
@@ -85,8 +85,8 @@ public sealed class VehicleQueueTests
     [Fact]
     public void Waits_at_the_entrance_until_the_job_before_is_done_and_starts_by_itself()
     {
-        Do(new AddFieldWork(Combine, Ripe));
-        Do(new AddFieldWork(Cultivator, Ripe));
+        Do(new AddJob(Combine, Ripe));
+        Do(new AddJob(Cultivator, Ripe));
         AdvanceUntil(() => Vehicle(Cultivator).Activity is Standing);
         Assert.Equal(WaitReason.OtherWorkFirst, Assert.IsType<Standing>(Vehicle(Cultivator).Activity).Reason);
         Assert.True(IsOnRoad(Cultivator));
@@ -99,7 +99,7 @@ public sealed class VehicleQueueTests
     [Fact]
     public void Waits_for_a_crop_to_grow()
     {
-        Do(new AddFieldWork(Combine, Young));
+        Do(new AddJob(Combine, Young));
         AdvanceUntil(() => Vehicle(Combine).Activity is Working);
         Assert.InRange(_farm.NowMs, 960 * HourMs, 961 * HourMs);
     }
@@ -107,7 +107,7 @@ public sealed class VehicleQueueTests
     [Fact]
     public void Removed_work_stops_where_it_is_and_another_vehicle_can_finish_it()
     {
-        Do(new AddFieldWork(Combine, Ripe));
+        Do(new AddJob(Combine, Ripe));
         AdvanceUntil(() => Vehicle(Combine).Activity is Working);
         _farm.AdvanceTo(_farm.NowMs + 7 * MinuteMs + 1234);
         var before = Vehicle(Combine).PoseAt(_farm.NowMs);
@@ -119,14 +119,14 @@ public sealed class VehicleQueueTests
         Assert.InRange(left, 1, _farm.Field(Ripe)!.Pixels.Pixels.PixelCount - 1);
         Assert.Empty(_farm.Field(Ripe)!.Passes);
 
-        Do(new AddFieldWork(Combine2, Ripe, JobOn(Ripe)));
+        Do(new JoinJob(Combine2, Ripe, JobOn(Ripe)));
         AdvanceUntil(() => IsAll(Ripe, GroundCover.Stubble));
     }
 
     [Fact]
     public void The_worked_share_is_the_share_of_the_fields_pixels_even_after_a_break()
     {
-        Do(new AddFieldWork(Combine, Ripe));
+        Do(new AddJob(Combine, Ripe));
         AdvanceUntil(() => Vehicle(Combine).Activity is Working);
         for (var i = 0; i < 20; i++)
         {
@@ -135,7 +135,7 @@ public sealed class VehicleQueueTests
             Assert.Equal(share, _farm.Field(Ripe)!.Jobs[0].WorkedShareAt(_farm.NowMs), 12);
             if (i != 10) continue;
             Do(new RemoveStep(Combine, Vehicle(Combine).Steps[0].Id));
-            Do(new AddFieldWork(Combine, Ripe, JobOn(Ripe)));
+            Do(new JoinJob(Combine, Ripe, JobOn(Ripe)));
             Assert.Equal(share, _farm.Field(Ripe)!.Jobs[0].WorkedShareAt(_farm.NowMs), 12);
         }
     }
@@ -143,7 +143,7 @@ public sealed class VehicleQueueTests
     [Fact]
     public void Moving_another_step_first_breaks_off_the_one_under_way_and_comes_back_to_it()
     {
-        Do(new AddFieldWork(Combine, Ripe));
+        Do(new AddJob(Combine, Ripe));
         AdvanceUntil(() => Vehicle(Combine).Activity is Working);
         _farm.AdvanceTo(_farm.NowMs + 5 * MinuteMs);
         Do(new AddDriveToFarmyard(Combine));
@@ -156,8 +156,8 @@ public sealed class VehicleQueueTests
     [Fact]
     public void Changes_behind_the_first_step_dont_disturb_it()
     {
-        Do(new AddFieldWork(Combine, Ripe));
-        Do(new AddFieldWork(Combine, Young));
+        Do(new AddJob(Combine, Ripe));
+        Do(new AddJob(Combine, Young));
         Do(new AddDriveToFarmyard(Combine));
         AdvanceUntil(() => Vehicle(Combine).Activity is Working);
         var working = Vehicle(Combine).Activity;
@@ -172,8 +172,8 @@ public sealed class VehicleQueueTests
     {
         var before = _farm.StateHash();
         var commands = _farm.Commands.Count;
-        Assert.Equal("There is no vehicle 99.", _farm.Apply(new AddFieldWork(new VehicleId(99), Ripe)));
-        Assert.Equal("There is no field 99.", _farm.Apply(new AddFieldWork(Combine, new FieldId(99))));
+        Assert.Equal("There is no vehicle 99.", _farm.Apply(new AddJob(new VehicleId(99), Ripe)));
+        Assert.Equal("There is no field 99.", _farm.Apply(new AddJob(Combine, new FieldId(99))));
         Assert.Equal("The vehicle has already done this.", _farm.Apply(new RemoveStep(Combine, new StepId(1))));
         Assert.Equal("The vehicle has already done this.", _farm.Apply(new MoveStep(Combine, new StepId(1), 0)));
         Assert.Equal(before, _farm.StateHash());
@@ -181,11 +181,11 @@ public sealed class VehicleQueueTests
         Assert.Equal("Combine 1 has nowhere to attach Seed drill.", _farm.Apply(new AddAttachImplement(Combine, DrillImplement, Rear)));
         Assert.Equal("Seed drill doesn't fit there.", _farm.Apply(new AddAttachImplement(Drill, DrillImplement, Hitch)));
         Assert.Equal("Tractor 2 has nowhere to attach Front cultivator.", _farm.Apply(new AddAttachImplement(Cultivator2, FrontCultivator, Front)));
-        Assert.Equal("The job is already done.", _farm.Apply(new AddFieldWork(Combine, Ripe, new JobId(1))));
+        Assert.Equal("The job is already done.", _farm.Apply(new JoinJob(Combine, Ripe, new JobId(1))));
         Assert.Equal("The job is already done.", _farm.Apply(new RemoveJob(Ripe, new JobId(1))));
         Assert.Equal(commands, _farm.Commands.Count);
 
-        Do(new AddFieldWork(Combine, Ripe));
+        Do(new AddJob(Combine, Ripe));
         Assert.Equal("The queue has no place 1.", _farm.Apply(new MoveStep(Combine, Vehicle(Combine).Steps[0].Id, 1)));
         Assert.Equal(commands + 1, _farm.Commands.Count);
     }
@@ -245,11 +245,11 @@ public sealed class VehicleQueueTests
         Do(new AddDetachImplement(Drill, DrillImplement));
         Do(new AddAttachImplement(Drill, Harrow, Rear));
         Do(new AddAttachImplement(Drill, DrillImplement, OnHarrow));
-        Do(new AddFieldWork(Combine, Ripe));
-        Do(new AddFieldWork(Drill, Ripe));
+        Do(new AddJob(Combine, Ripe));
+        Do(new AddJob(Drill, Ripe));
         AdvanceUntil(() => Vehicle(Drill).Activity is Working);
         // The slower one sets the speed.
-        Assert.Equal(8, ((Working)Vehicle(Drill).Activity).Pass.Implements.Settings.SpeedKmPerHour);
+        Assert.Equal(8, ((Working)Vehicle(Drill).Activity).Pass!.Implements.Settings.SpeedKmPerHour);
         AdvanceUntil(() => Vehicle(Drill).Steps.Count == 0);
         Assert.True(IsAll(Ripe, GroundCover.Drilled));
     }
@@ -260,8 +260,8 @@ public sealed class VehicleQueueTests
         Do(new AddDetachImplement(Drill, DrillImplement));
         Do(new AddAttachImplement(Drill, Harrow, Rear));
         Do(new AddAttachImplement(Drill, DrillImplement, OnHarrow));
-        Do(new AddFieldWork(Combine, Ripe));
-        Do(new AddFieldWork(Drill, Ripe));
+        Do(new AddJob(Combine, Ripe));
+        Do(new AddJob(Drill, Ripe));
         Do(new SwitchImplement(Drill, Vehicle(Drill).Steps[^1].Id, DrillImplement, false));
         AdvanceUntil(() => Vehicle(Drill).Steps.Count == 0);
         Assert.True(IsAll(Ripe, GroundCover.Cultivated));
@@ -271,8 +271,8 @@ public sealed class VehicleQueueTests
     [Fact]
     public void Switching_an_implement_off_during_work_changes_only_the_rest()
     {
-        Do(new AddFieldWork(Combine, Ripe));
-        Do(new AddFieldWork(Cultivator, Ripe));
+        Do(new AddJob(Combine, Ripe));
+        Do(new AddJob(Cultivator, Ripe));
         Do(new AddAttachImplement(Cultivator, FrontCultivator, Front));
         AdvanceUntil(() => Vehicle(Cultivator).Activity is Working);
         _farm.AdvanceTo(_farm.NowMs + 5 * MinuteMs);
@@ -286,10 +286,10 @@ public sealed class VehicleQueueTests
     [Fact]
     public void A_job_covers_the_whole_field_even_if_the_ground_already_looks_done()
     {
-        Do(new AddFieldWork(Cultivator, Cultivated));
+        Do(new AddJob(Cultivator, Cultivated));
         AdvanceUntil(() => Vehicle(Cultivator).Activity is Working);
         var working = (Working)Vehicle(Cultivator).Activity;
-        Assert.Equal(WorkWarning.ChangesNothing, working.Pass.Warning);
+        Assert.Equal(WorkWarning.ChangesNothing, working.Pass!.Warning);
         Assert.InRange(working.Pass.Job.WorkedShareAt(_farm.NowMs), 0, 0.1);
         AdvanceUntil(() => Vehicle(Cultivator).Steps.Count == 0);
         Assert.Empty(_farm.Field(Cultivated)!.Jobs);
@@ -298,7 +298,7 @@ public sealed class VehicleQueueTests
     [Fact]
     public void Works_a_standing_crop_when_told_with_a_warning_in_the_forecast()
     {
-        Do(new AddFieldWork(Cultivator, Ripe));
+        Do(new AddJob(Cultivator, Ripe));
         Assert.Contains(Forecast.Run(_farm.Copy()).Of(Cultivator), e => e.Warning == WorkWarning.DestroysCrop);
         AdvanceUntil(() => IsAll(Ripe, GroundCover.Cultivated));
     }
@@ -307,7 +307,7 @@ public sealed class VehicleQueueTests
     public void Working_a_growing_crop_ends_its_growth()
     {
         Assert.NotNull(_farm.Field(Young)!.GrownMs);
-        Do(new AddFieldWork(Cultivator, Young));
+        Do(new AddJob(Cultivator, Young));
         AdvanceUntil(() => Vehicle(Cultivator).Steps.Count == 0);
         Assert.Null(_farm.Field(Young)!.GrownMs);
         _farm.AdvanceTo(_farm.NowMs + 1200 * HourMs);
@@ -317,14 +317,14 @@ public sealed class VehicleQueueTests
     [Fact]
     public void Jobs_on_a_field_are_done_in_order_and_can_be_moved_until_they_start()
     {
-        Do(new AddFieldWork(Cultivator, Ripe));
-        Do(new AddFieldWork(Combine2, Young));
+        Do(new AddJob(Cultivator, Ripe));
+        Do(new AddJob(Combine2, Young));
         Do(new RemoveStep(Cultivator, Vehicle(Cultivator).Steps[0].Id));
         Assert.Empty(_farm.Field(Ripe)!.Jobs);
 
         // The drill can't work a standing crop, so it holds up the combine until its job is moved back.
-        Do(new AddFieldWork(Drill, Ripe));
-        Do(new AddFieldWork(Combine, Ripe));
+        Do(new AddJob(Drill, Ripe));
+        Do(new AddJob(Combine, Ripe));
         AdvanceUntil(() => Vehicle(Drill).Activity is Standing && Vehicle(Combine).Activity is Standing);
         Assert.Equal(WaitReason.GroundNotReady, ((Standing)Vehicle(Drill).Activity).Reason);
         Assert.Equal(WaitReason.OtherWorkFirst, ((Standing)Vehicle(Combine).Activity).Reason);
@@ -338,9 +338,9 @@ public sealed class VehicleQueueTests
     [Fact]
     public void Removing_a_job_takes_it_out_of_every_queue_and_stops_the_work()
     {
-        Do(new AddFieldWork(Combine, Ripe));
-        Do(new AddFieldWork(Combine2, Ripe, JobOn(Ripe)));
-        Do(new AddFieldWork(Cultivator, Ripe));
+        Do(new AddJob(Combine, Ripe));
+        Do(new JoinJob(Combine2, Ripe, JobOn(Ripe)));
+        Do(new AddJob(Cultivator, Ripe));
         AdvanceUntil(() => Vehicle(Combine).Activity is Working);
         _farm.AdvanceTo(_farm.NowMs + 5 * MinuteMs);
         Do(new RemoveJob(Ripe, JobOn(Ripe)));
@@ -369,7 +369,7 @@ public sealed class VehicleQueueTests
     public void Doesnt_start_work_without_an_implement_and_doesnt_fetch_one()
     {
         Do(new AddDetachImplement(Cultivator, CultivatorImplement));
-        Do(new AddFieldWork(Cultivator, Cultivated));
+        Do(new AddJob(Cultivator, Cultivated));
         _farm.AdvanceTo(_farm.NowMs + 24 * HourMs);
         Assert.Equal(WaitReason.NoImplement, Assert.IsType<Standing>(Vehicle(Cultivator).Activity).Reason);
         Assert.Empty(Attached(Cultivator));
@@ -387,8 +387,8 @@ public sealed class VehicleQueueTests
     {
         Do(new AddDetachImplement(Drill, DrillImplement));
         AdvanceUntil(() => Attached(Drill).Length == 0);
-        Do(new AddFieldWork(Combine, Ripe));
-        Do(new AddFieldWork(Cultivator, Ripe));
+        Do(new AddJob(Combine, Ripe));
+        Do(new AddJob(Cultivator, Ripe));
         AdvanceUntil(() => Vehicle(Cultivator).Activity is Standing);
         Do(new AddAttachImplement(Cultivator, DrillImplement, Rear));
         Do(new MoveStep(Cultivator, Vehicle(Cultivator).Steps[1].Id, 0));
@@ -403,13 +403,13 @@ public sealed class VehicleQueueTests
     [Fact]
     public void What_happens_is_what_was_forecast()
     {
-        Do(new AddFieldWork(Combine, Ripe));
-        Do(new AddFieldWork(Cultivator, Ripe));
-        Do(new AddFieldWork(Cultivator2, Ripe, JobOn(Ripe, 1)));
-        Do(new AddFieldWork(Combine, Young));
+        Do(new AddJob(Combine, Ripe));
+        Do(new AddJob(Cultivator, Ripe));
+        Do(new JoinJob(Cultivator2, Ripe, JobOn(Ripe, 1)));
+        Do(new AddJob(Combine, Young));
         Do(new AddDriveToFarmyard(Combine));
-        Do(new AddFieldWork(Drill, Cultivated));
-        Do(new AddFieldWork(Drill, Ripe));
+        Do(new AddJob(Drill, Cultivated));
+        Do(new AddJob(Drill, Ripe));
         Do(new AddDetachImplement(Drill, DrillImplement));
         Do(new AddAttachImplement(Cultivator2, DrillImplement, Rear));
         _farm.AdvanceTo(_farm.NowMs + 30_000);

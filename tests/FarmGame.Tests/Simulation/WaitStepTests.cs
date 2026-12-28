@@ -30,7 +30,7 @@ public sealed class WaitStepTests
     public void Waits_until_the_time_and_not_longer_while_later_steps_wait_too()
     {
         Do(new AddWaitUntil(Combine, 5 * HourMs));
-        Do(new AddFieldWork(Combine, Ripe));
+        Do(new AddJob(Combine, Ripe));
         _farm.AdvanceTo(5 * HourMs - 1);
         Assert.Equal(WaitReason.NotTimeYet, Assert.IsType<Standing>(Vehicle(Combine).Activity).Reason);
         Assert.Equal(2, Vehicle(Combine).Steps.Count);
@@ -42,7 +42,7 @@ public sealed class WaitStepTests
     [Fact]
     public void A_time_that_has_passed_when_its_turn_comes_is_no_wait()
     {
-        Do(new AddFieldWork(Combine, Ripe));
+        Do(new AddJob(Combine, Ripe));
         Do(new AddWaitUntil(Combine, 60_000));
         AdvanceUntil(() => Vehicle(Combine).Steps.Count == 0);
         Assert.Empty(_farm.Field(Ripe)!.Jobs);
@@ -51,7 +51,7 @@ public sealed class WaitStepTests
     [Fact]
     public void Waits_until_a_job_is_done_and_then_goes_on_at_once()
     {
-        Do(new AddFieldWork(Combine, Ripe));
+        Do(new AddJob(Combine, Ripe));
         var job = _farm.Field(Ripe)!.Jobs[0].Id;
         Do(new AddWaitForJob(Combine2, Ripe, job));
         Do(new AddDriveToFarmyard(Combine2));
@@ -66,7 +66,7 @@ public sealed class WaitStepTests
     [Fact]
     public void Removing_the_job_ends_the_wait()
     {
-        Do(new AddFieldWork(Combine, Ripe));
+        Do(new AddJob(Combine, Ripe));
         var job = _farm.Field(Ripe)!.Jobs[0].Id;
         Do(new AddWaitForJob(Combine2, Ripe, job));
         Do(new RemoveJob(Ripe, job));
@@ -76,7 +76,7 @@ public sealed class WaitStepTests
     [Fact]
     public void A_job_that_disappears_with_its_last_step_ends_the_wait()
     {
-        Do(new AddFieldWork(Combine, Ripe));
+        Do(new AddJob(Combine, Ripe));
         Do(new AddWaitForJob(Combine2, Ripe, _farm.Field(Ripe)!.Jobs[0].Id));
         Do(new RemoveStep(Combine, Vehicle(Combine).Steps[0].Id));
         Assert.Empty(Vehicle(Combine2).Steps);
@@ -85,7 +85,7 @@ public sealed class WaitStepTests
     [Fact]
     public void Waits_off_the_field()
     {
-        Do(new AddFieldWork(Combine, Ripe));
+        Do(new AddJob(Combine, Ripe));
         AdvanceUntil(() => Vehicle(Combine).Activity is Working);
         _farm.AdvanceTo(_farm.NowMs + 200_000);
         Do(new AddWaitUntil(Combine, _farm.NowMs + 10 * HourMs));
@@ -100,8 +100,8 @@ public sealed class WaitStepTests
     [Fact]
     public void Vehicles_waiting_for_each_other_are_seen_in_the_forecast()
     {
-        Do(new AddFieldWork(Combine, Ripe));
-        Do(new AddFieldWork(Combine2, Young));
+        Do(new AddJob(Combine, Ripe));
+        Do(new AddJob(Combine2, Young));
         Do(new AddWaitForJob(Combine, Young, _farm.Field(Young)!.Jobs[0].Id));
         Do(new AddWaitForJob(Combine2, Ripe, _farm.Field(Ripe)!.Jobs[0].Id));
         Do(new MoveStep(Combine, Vehicle(Combine).Steps[1].Id, 0));

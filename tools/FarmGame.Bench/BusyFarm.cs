@@ -11,7 +11,8 @@ namespace FarmGame.Bench;
 /// <summary>A farm with the prototype's vehicles and implements several times over, all with full queues.</summary>
 /// <param name="Copies">How many of each vehicle and implement there are.</param>
 /// <param name="VehiclesPerJob">How many vehicles of the same kind share each job.</param>
-internal sealed record BusyFarm(int Copies, int VehiclesPerJob)
+/// <param name="JobsPerField">How many jobs follow each other on a field, if the vehicles can work the ground again.</param>
+internal sealed record BusyFarm(int Copies, int VehiclesPerJob, int JobsPerField = 1)
 {
     private const int JobsEach = 12;
     private const double Hours = 12;
@@ -42,7 +43,7 @@ internal sealed record BusyFarm(int Copies, int VehiclesPerJob)
             working += farm.Vehicles.Count(v => v.Activity is Working);
         }
         return string.Create(CultureInfo.InvariantCulture,
-            $"{farm.Vehicles.Count,3} vehicles, {VehiclesPerJob} per job: {Hours} in-game hours {totalMs:0} ms, longest frame {longestMs:0} ms, forecast {forecast.Elapsed.TotalMilliseconds:0} ms ({working / frames:0.0} vehicles working on average)");
+            $"{farm.Vehicles.Count,3} vehicles, {VehiclesPerJob} on each job, up to {JobsPerField} jobs in a row on a field: {Hours} in-game hours {totalMs:0} ms, longest frame {longestMs:0} ms, forecast {forecast.Elapsed.TotalMilliseconds:0} ms ({working / frames:0.0} vehicles working on average)");
     }
 
     private PrototypeConfig Multiply(PrototypeConfig config)
@@ -75,7 +76,7 @@ internal sealed record BusyFarm(int Copies, int VehiclesPerJob)
         }
 
         // The first implements that fit go to the first vehicles, so vehicles are grouped by the kind they got.
-        var groups = farm.Vehicles.GroupBy(v => ImplementsOf(v).Name).SelectMany(g => g.Chunk(VehiclesPerJob)).ToList();
+        var groups = farm.Vehicles.GroupBy(v => ImplementsOf(v).Name).SelectMany(g => g.Chunk(VehiclesPerJob * JobsPerField)).ToList();
         var free = farm.Fields.OrderByDescending(f => f.Pixels.Pixels.PixelCount).ToList();
         var counts = new int[Enum.GetValues<GroundCover>().Length];
         for (var job = 0; job < JobsEach; job++)
@@ -89,11 +90,15 @@ internal sealed record BusyFarm(int Copies, int VehiclesPerJob)
                 });
                 if (field is null) continue;
                 free.Remove(field);
-                JobId? shared = null;
-                foreach (var vehicle in group)
+                var left = new int[counts.Length];
+                for (var cover = 0; cover < counts.Length; cover++) left[(int)implements.Leaves[cover]] += counts[cover];
+                var canFollow = implements.CanWork(left);
+                for (var i = 0; i < group.Length; i++)
                 {
-                    Give(farm, new AddFieldWork(vehicle.Id, field.Pixels.Field.Id, shared));
-                    shared = field.Jobs[0].Id;
+                    var startsJob = i == 0 || canFollow && i % VehiclesPerJob == 0;
+                    Give(farm, startsJob
+                        ? new AddJob(group[i].Id, field.Pixels.Field.Id, JobStart.Following)
+                        : new JoinJob(group[i].Id, field.Pixels.Field.Id, field.Jobs[^1].Id));
                 }
             }
     }

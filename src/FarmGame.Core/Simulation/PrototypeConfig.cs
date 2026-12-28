@@ -71,6 +71,8 @@ public sealed record PrototypeConfig(
             if (Implements.Count(i => i.Id == implement.Id) > 1) return $"there are two implements called '{implement.Id}'.";
             if (!IsPositive(implement.WorkingWidthMetres)) return $"'{implement.Id}' must have a positive 'workingWidthMetres', got {implement.WorkingWidthMetres.ToString(Inv)}.";
             if (!IsPositive(implement.SpeedKmPerHour)) return $"'{implement.Id}' must have a positive 'speedKmPerHour', got {implement.SpeedKmPerHour.ToString(Inv)}.";
+            if (!IsPositive(implement.MinSpeedKmPerHour) || implement.MinSpeedKmPerHour > implement.SpeedKmPerHour)
+                return $"'{implement.Id}' must have a positive 'minSpeedKmPerHour' no higher than its speed, got {implement.MinSpeedKmPerHour.ToString(Inv)}.";
             if (!IsPositive(implement.TurnSeconds)) return $"'{implement.Id}' must have a positive 'turnSeconds', got {implement.TurnSeconds.ToString(Inv)}.";
             if (implement.Leaves == GroundCover.Unfarmed) return $"'{implement.Id}' can't leave a field 'unfarmed'.";
             if (implement.WorksOn.Count == 0) return $"'{implement.Id}' has nothing in 'worksOn'.";

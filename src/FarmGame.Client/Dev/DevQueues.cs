@@ -35,7 +35,7 @@ public static class DevQueues
                 var at = vehicle.PoseAt(simulation.NowMs);
                 if (free.Where(f => CanWork(simulation, implements, f)).MinBy(f => DistanceSquared(at, f.Pixels)) is not { } field) continue;
                 free.Remove(field);
-                Give(simulation, new AddFieldWork(vehicle.Id, field.Pixels.Field.Id));
+                Give(simulation, new AddJob(vehicle.Id, field.Pixels.Field.Id));
             }
     }
 

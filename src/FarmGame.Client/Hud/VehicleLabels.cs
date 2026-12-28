@@ -88,13 +88,13 @@ public sealed partial class VehicleLabels : Control
     private void ShowState(Entry entry)
     {
         var activity = entry.Vehicle.Activity;
-        var working = activity as Working;
-        var percent = working is null ? 0 : (int)(working.Pass.Job.WorkedShareAt(_simulation.NowMs) * 100);
+        var work = (activity as Working)?.Pass;
+        var percent = work is null ? 0 : (int)(work.Job.WorkedShareAt(_simulation.NowMs) * 100);
         var forecast = _orders.IsForecastCurrent ? _orders.Forecast : null;
-        if (!ReferenceEquals(activity, entry.Shown) || percent != entry.ShownPercent || (working is not null && forecast != entry.ShownForecast))
+        if (!ReferenceEquals(activity, entry.Shown) || percent != entry.ShownPercent || (work is not null && forecast != entry.ShownForecast))
         {
             (entry.Shown, entry.ShownPercent, entry.ShownForecast) = (activity, percent, forecast);
-            entry.State.Text = working is null ? HudText.Doing(entry.Vehicle, _simulation)
+            entry.State.Text = work is null ? HudText.Doing(entry.Vehicle, _simulation)
                 : HudText.EndMs(entry.Vehicle, _orders) is { } endMs ? $"{percent} %, done {HudText.When(_simulation.DateAt(endMs), _simulation.DateAt(_simulation.NowMs))}"
                 : $"{percent} %";
         }

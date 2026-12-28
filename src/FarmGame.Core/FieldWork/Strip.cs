@@ -1,3 +1,5 @@
+using FarmGame.Core.Ground;
+
 namespace FarmGame.Core.FieldWork;
 
 /// <summary>
@@ -24,7 +26,7 @@ public sealed class Strip
         Area = area;
         (_firstAlong, _lastAlong) = (firstAlong, lastAlong);
         _unitsPerPiece = Math.Max(1, (long)(PieceLengthMetres * lines.UnitsPerMetre + 0.5));
-        _msPerPiece = _unitsPerPiece / lines.UnitsPerMetre * 3600 / settings.SpeedKmPerHour;
+        _msPerPiece = MsPerPieceAt(settings.SpeedKmPerHour);
         PieceCount = (int)((lastAlong - firstAlong) / _unitsPerPiece) + 1;
 
         var across = (area.AcrossFrom + area.AcrossTo) / 2.0;
@@ -43,6 +45,19 @@ public sealed class Strip
         var next = _pieceStart.ToArray();
         foreach (var cell in between)
             if (lines.Along(cell) is var along && Contains(along)) _cells[next[PieceOf(along)]++] = cell;
+    }
+
+    /// <summary>The same way at another speed.</summary>
+    private Strip(Strip other, double msPerPiece)
+    {
+        _lines = other._lines;
+        _pieceStart = other._pieceStart;
+        _cells = other._cells;
+        _isForward = other._isForward;
+        (_firstAlong, _lastAlong) = (other._firstAlong, other._lastAlong);
+        _unitsPerPiece = other._unitsPerPiece;
+        _msPerPiece = msPerPiece;
+        (Area, PieceCount, Start, End) = (other.Area, other.PieceCount, other.Start, other.End);
     }
 
     /// <summary>The way over an area from the end nearer to where the vehicle is, or null if no pixel is in it.</summary>
@@ -74,6 +89,12 @@ public sealed class Strip
 
     public long DurationMs => PieceEndMs(PieceCount - 1);
 
+    public double SpeedKmPerHour => _unitsPerPiece / _lines.UnitsPerMetre * 3600 / _msPerPiece;
+
+    /// <summary>The same strip, worked slowly enough to end after a time, but no slower than a speed. At that speed if the time is null.</summary>
+    public Strip EndingAfter(long? ms, double slowestKmPerHour) =>
+        new(this, Math.Clamp(ms is { } after ? (after + 1.0) / PieceCount : double.PositiveInfinity, _msPerPiece, MsPerPieceAt(slowestKmPerHour)));
+
     /// <summary>When the piece is finished.</summary>
     public long PieceEndMs(int piece) => (long)Math.Ceiling((piece + 1) * _msPerPiece);
 
@@ -90,6 +111,12 @@ public sealed class Strip
     /// <summary>The pixels of pieces <paramref name="from"/> up to but not including <paramref name="to"/>, in the order they are worked.</summary>
     public ReadOnlySpan<int> Cells(int from, int to) => _cells.AsSpan(_pieceStart[from], _pieceStart[to] - _pieceStart[from]);
 
+    /// <summary>Adds how many of its pixels have each cover, indexed by cover.</summary>
+    public void AddCovers(GroundLayer ground, Span<int> counts)
+    {
+        foreach (var cell in _cells) counts[(int)ground.Cells[cell]]++;
+    }
+
     /// <summary>What is left of the area once some of its pieces are finished.</summary>
     public StripArea LeftAfter(int pieces)
     {
@@ -105,6 +132,8 @@ public sealed class Strip
         var t = Math.Clamp((double)ms / DurationMs, 0, 1);
         return Start with { XPx = Start.XPx + (End.XPx - Start.XPx) * t, YPx = Start.YPx + (End.YPx - Start.YPx) * t, IsWorking = ms >= 0 && ms < DurationMs };
     }
+
+    private double MsPerPieceAt(double kmPerHour) => _unitsPerPiece / _lines.UnitsPerMetre * 3600 / kmPerHour;
 
     private bool Contains(long along) => along >= Area.AlongFrom && along < Area.AlongTo;
 

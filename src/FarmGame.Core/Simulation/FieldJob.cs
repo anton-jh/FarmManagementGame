@@ -6,23 +6,36 @@ namespace FarmGame.Core.Simulation;
 /// <summary>Jobs are numbered in the order they are added, across all fields.</summary>
 public readonly record struct JobId(int Value);
 
+/// <summary>When work on a job can start if there are jobs before it on the field.</summary>
+public enum JobStart
+{
+    /// <summary>When the ones before it are done.</summary>
+    AfterEarlier,
+
+    /// <summary>Right away, on ground the job before it has finished (07, Following).</summary>
+    Following,
+}
+
 /// <summary>One pass over a whole field, and how far it is (07, Queue and jobs). It outlives the vehicles that work on it.</summary>
 public sealed class FieldJob
 {
     private readonly StripLedger _unclaimed;
     private int _finishedPixels;
 
-    internal FieldJob(JobId id, FarmField field, FieldLines lines)
-        : this(id, field, new StripLedger(lines))
+    internal FieldJob(JobId id, JobStart start, FarmField field, FieldLines lines)
+        : this(id, start, field, new StripLedger(lines))
     {
     }
 
     internal FieldJob(FieldJob other, FarmField field)
-        : this(other.Id, field, new StripLedger(other._unclaimed)) => _finishedPixels = other._finishedPixels;
+        : this(other.Id, other.Start, field, new StripLedger(other._unclaimed)) => _finishedPixels = other._finishedPixels;
 
-    private FieldJob(JobId id, FarmField field, StripLedger unclaimed) => (Id, Field, _unclaimed) = (id, field, unclaimed);
+    private FieldJob(JobId id, JobStart start, FarmField field, StripLedger unclaimed) => (Id, Start, Field, _unclaimed) = (id, start, field, unclaimed);
 
     public JobId Id { get; }
+
+    /// <summary>Counts for whichever job is before it, also after jobs were moved or removed.</summary>
+    public JobStart Start { get; }
 
     public FarmField Field { get; }
 
@@ -34,6 +47,18 @@ public sealed class FieldJob
 
     internal bool IsDone => _finishedPixels == Field.PixelCount;
 
+    /// <summary>How far across the field all of its ground is finished. A strip counts once the vehicle is at its end.</summary>
+    internal long FinishedTo
+    {
+        get
+        {
+            var finishedTo = _unclaimed.FirstAcross;
+            foreach (var pass in Field.Passes)
+                if (pass.Job == this && !pass.IsStripFinished) finishedTo = Math.Min(finishedTo, pass.Claimed.AcrossFrom);
+            return finishedTo;
+        }
+    }
+
     /// <summary>How much of the field the job has covered at <paramref name="nowMs"/>, from 0 to 1.</summary>
     public double WorkedShareAt(long nowMs)
     {
@@ -43,7 +68,27 @@ public sealed class FieldJob
         return (double)worked / Field.PixelCount;
     }
 
-    internal Strip? Claim(PassSettings settings, VehiclePose from) => _unclaimed.Claim(settings, from);
+    /// <summary>Whether a vehicle of this width would get a strip.</summary>
+    /// <param name="readyTo">How far across the ground may be claimed.</param>
+    internal bool CanClaim(double widthMetres, long readyTo) => _unclaimed.ReachOfNext(widthMetres) <= readyTo;
+
+    internal Strip? Claim(PassSettings settings, VehiclePose from, long readyTo) => _unclaimed.Claim(settings, from, readyTo);
+
+    /// <summary>
+    /// How far across the ground reaches that a vehicle needs once it has finished its strip, or null if there will be
+    /// none. Vehicles that finish theirs before it claim before it.
+    /// </summary>
+    internal long? NextReachOf(FieldPass pass)
+    {
+        var unclaimed = new StripLedger(_unclaimed);
+        foreach (var other in Field.Passes)
+            if (other.Job == this && other != pass && other.StripEndMs < pass.StripEndMs) unclaimed.Skip(other.Implements.Settings.WidthMetres);
+        return unclaimed.ReachOfNext(pass.Implements.Settings.WidthMetres);
+    }
+
+    /// <summary>When its ground will be finished if everything goes on as it does now.</summary>
+    /// <param name="before">The same for the job it follows, if any.</param>
+    internal JobOutlook Outlook(JobOutlook? before, long nowMs) => new(_unclaimed, Field.Passes.Where(p => p.Job == this), before, nowMs);
 
     /// <summary>Takes over what a vehicle has done of a strip. The rest can be claimed again.</summary>
     internal void Close(Strip strip, int piecesDone)
@@ -53,7 +98,8 @@ public sealed class FieldJob
     }
 
     /// <summary>Counts how many of the pixels to claim have each cover, indexed by cover.</summary>
-    internal void CountCovers(GroundLayer ground, Span<int> counts) => _unclaimed.CountCovers(ground, counts);
+    /// <param name="readyTo">Ground further across isn't counted.</param>
+    internal void CountCovers(GroundLayer ground, Span<int> counts, long readyTo) => _unclaimed.CountCovers(ground, counts, readyTo);
 
-    internal IEnumerable<long> StateToHash() => [Id.Value, _finishedPixels, .. _unclaimed.StateToHash()];
+    internal IEnumerable<long> StateToHash() => [Id.Value, (long)Start, _finishedPixels, .. _unclaimed.StateToHash()];
 }

@@ -29,7 +29,7 @@ foreach (var path in new[] { mapPath, configPath })
 
 var map = CheckedMap.Check(MapLoader.ReadHeader(mapPath));
 var config = PrototypeConfig.Parse(File.ReadAllText(configPath), configPath);
-var cases = new[] { new BusyFarm(1, 1), new BusyFarm(10, 1), new BusyFarm(10, 5) };
+var cases = new[] { new BusyFarm(1, 1), new BusyFarm(10, 1), new BusyFarm(10, 5), new BusyFarm(10, 2, 3) };
 
 // The first round only gets the code compiled.
 foreach (var farm in cases) farm.Measure(map, config);

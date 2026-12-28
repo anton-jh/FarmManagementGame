@@ -44,12 +44,7 @@ public sealed class Vehicle : IEventHandler
     {
         _steps.AddRange(other._steps);
         _pose = other._pose;
-        Activity = other.Activity switch
-        {
-            Driving { Pass: { } pass } driving => driving with { Pass = Own(pass) },
-            Working working => working with { Pass = Own(working.Pass) },
-            var same => same,
-        };
+        Activity = other.Activity.Pass is { } pass ? other.Activity with { Pass = Own(pass) } : other.Activity;
         if (other._farm.Events.NextMs(other) is { } nextMs) _farm.Events.Schedule(nextMs, this);
     }
 
@@ -80,7 +75,7 @@ public sealed class Vehicle : IEventHandler
     public VehiclePose PoseAt(long nowMs) => Activity switch
     {
         Driving driving => driving.Route.PoseAt(nowMs - driving.StartMs),
-        Working working => working.Pass.PoseAt(nowMs),
+        Working { Pass: { } pass } => pass.PoseAt(nowMs),
         _ => _pose,
     };
 
@@ -114,28 +109,43 @@ public sealed class Vehicle : IEventHandler
     {
         switch (Activity)
         {
+            case Driving { Pass: { } claimed, Step: { } step }:
+                Stop(nowMs);
+                Begin(new Working(nowMs, step, claimed), claimed.StripEndMs);
+                break;
             case Driving driving:
                 Stop(nowMs);
-                if (driving.Pass is { } claimed)
-                {
-                    claimed.Begin(nowMs);
-                    Begin(new Working(nowMs, driving.Step!, claimed), claimed.StripEndMs);
-                }
-                else Arrive(driving.Step, nowMs);
+                Arrive(driving.Step, nowMs);
                 break;
-            case Working { Pass: var pass }:
-                pass.Job.Field.BringUpToDate(nowMs);
-                if (pass.TryTurnToNext(nowMs))
-                {
-                    _farm.Events.Schedule(pass.StripEndMs, this);
-                    break;
-                }
-                Stop(nowMs);
-                pass.Job.Field.Release(pass, nowMs);
-                FinishStep(nowMs);
+            case { Pass: { } pass, Step: { } step }:
+                GoOn(step, pass, nowMs);
                 break;
             case Standing standing:
                 Arrive(standing.Step, nowMs);
+                break;
+        }
+    }
+
+    /// <summary>Turns to its next strip. If that isn't ready, it waits where it is; if there is none it can work, it leaves the job.</summary>
+    private void GoOn(VehicleStep step, FieldPass pass, long nowMs)
+    {
+        var field = pass.Job.Field;
+        switch (field.GoOn(pass, nowMs))
+        {
+            case NextStrip.Claimed when Activity is Working:
+                _farm.Events.Schedule(pass.StripEndMs, this);
+                break;
+            case NextStrip.Claimed:
+                Begin(new Working(nowMs, step, pass), pass.StripEndMs);
+                break;
+            case NextStrip.NotReady:
+                Stop(nowMs);
+                Stand(step, WaitReason.OtherWorkFirst, nowMs, pass);
+                break;
+            default:
+                Stop(nowMs);
+                field.Release(pass, nowMs);
+                Arrive(step, nowMs);
                 break;
         }
     }
@@ -178,9 +188,8 @@ public sealed class Vehicle : IEventHandler
         var mustChange = Activity.Step != _steps.FirstOrDefault();
         if (mustChange)
         {
-            var pass = Activity switch { Driving driving => driving.Pass, Working working => working.Pass, _ => null };
             Stop(nowMs);
-            pass?.Job.Field.Release(pass, nowMs);
+            if (Activity.Pass is { } pass) pass.Job.Field.Release(pass, nowMs);
         }
         _farm.RemoveUnusedJobs();
         if (!mustChange) return;
@@ -282,7 +291,7 @@ public sealed class Vehicle : IEventHandler
     {
         var old = Mounted;
         Mounted = mounted;
-        _farm.WakeVehiclesWaitingFor(step => step is AttachImplement attach && old.Has(attach.Implement) && !mounted.Has(attach.Implement));
+        _farm.WakeVehiclesWaitingFor((_, step) => step is AttachImplement attach && old.Has(attach.Implement) && !mounted.Has(attach.Implement));
     }
 
     /// <summary>The job a step is for, or null if it is done or was removed.</summary>
@@ -294,13 +303,18 @@ public sealed class Vehicle : IEventHandler
     private bool IsOn(FieldId field) =>
         _place is GroundPlace ground && _farm.TravelGraph.Cells[_farm.TravelGraph.CellAt(ground.X, ground.Y)].Field == _farm.TravelGraph.FieldIndex(field);
 
+    /// <summary>How wide it would work a step with what is attached now, or null if nothing would work.</summary>
+    internal double? WorkingWidthMetres(WorkField work) => WorkingFor(work) is { Count: > 0 } implements ? implements.Min(i => i.WorkingWidthMetres) : null;
+
     private List<Implement> WorkingFor(WorkField work) => Mounted.Items.Select(i => i.Implement).Where(i => !work.SwitchedOff.Contains(i.Id)).ToList();
 
     /// <summary>Claims a first strip and sets off for it. False if it has to wait, and what for.</summary>
     private bool TryStartWork(WorkField work, out WaitReason reason, long nowMs)
     {
-        if (_farm.Field(work.Field)!.TryStart(JobOf(work)!, this, new WorkingImplements(WorkingFor(work)), _pose, out reason) is not { } pass) return false;
-        Drive(work, _farm.Routes(nowMs).ToField(_pose, _place, _speeds, work.Field, pass.Start.XPx, pass.Start.YPx), pass, nowMs);
+        var (field, job, implements) = (_farm.Field(work.Field)!, JobOf(work)!, new WorkingImplements(WorkingFor(work)));
+        if (field.ClaimFirst(job, implements, _pose, out reason) is not { } strip) return false;
+        var route = _farm.Routes(nowMs).ToField(_pose, _place, _speeds, work.Field, strip.Start.XPx, strip.Start.YPx);
+        Drive(work, route, field.Start(job, this, implements, strip, nowMs + route.DurationMs), nowMs);
         return true;
     }
 
@@ -315,11 +329,12 @@ public sealed class Vehicle : IEventHandler
         else Stand(step, reason, nowMs);
     }
 
-    private void Stand(VehicleStep? step, WaitReason? reason, long nowMs)
+    /// <param name="pass">Its work on a field, if it waits there to go on with it.</param>
+    private void Stand(VehicleStep? step, WaitReason? reason, long nowMs, FieldPass? pass = null)
     {
         // Still waiting for the same thing.
         if (Activity is Standing standing && standing.Step == step && standing.Reason == reason) return;
-        Begin(new Standing(nowMs, step, reason), (step as WaitUntil)?.UntilMs);
+        Begin(new Standing(nowMs, step, reason, pass), (step as WaitUntil)?.UntilMs);
     }
 
     /// <summary>What a pass of the simulation this one was copied from is here.</summary>
@@ -340,7 +355,7 @@ public sealed class Vehicle : IEventHandler
         _place = Activity switch
         {
             Driving driving => nowMs < driving.EndMs ? driving.Route.PlaceAt(nowMs - driving.StartMs, _farm.TravelGraph) : driving.Route.End,
-            Working working => _farm.TravelGraph.NearestGround(working.Pass.Job.Field.Pixels.Field.Id, pose.XPx, pose.YPx),
+            Working { Pass: { } pass } => _farm.TravelGraph.NearestGround(pass.Job.Field.Pixels.Field.Id, pose.XPx, pose.YPx),
             _ => _place,
         };
         _pose = pose;

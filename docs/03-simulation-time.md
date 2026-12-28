@@ -18,7 +18,7 @@ A field pass is calculated as a path with known timing, not by moving the vehicl
 
 The prototype has passes of this kind: straight strips across the field's narrowest direction, with timed turns between them, applied in pieces of about 1 m of travel. Time is in integer milliseconds. The tests compare the state after advancing in very different steps.
 
-Only one strip is planned ahead, because other vehicles claim ground too (07, Claiming ground). Each finished strip is an event that brings the field's ground up to date, claims the next strip and schedules its end. A turn to a strip further away than the one beside it takes longer: the extra distance is driven at the vehicle's speed on fields. When the player breaks a pass off, the vehicle stops where it is. The ground it has finished stays finished, and the rest of its strip can be claimed again.
+Only one strip is planned ahead, because other vehicles claim ground too (07, Claiming ground). Each finished strip is an event that brings the field's ground up to date, claims the next strip and schedules its end. A vehicle that follows another job can work a strip more slowly, or wait before it claims the next one (07, Following). Its speed is set when it claims the strip and stays the same to the end. A turn to a strip further away than the one beside it takes longer: the extra distance is driven at the vehicle's speed on fields. When the player breaks a pass off, the vehicle stops where it is. The ground it has finished stays finished, and the rest of its strip can be claimed again.
 
 ## No checks between moving vehicles (decided, 2026-12-27)
 
@@ -148,7 +148,7 @@ Movement is never stepped.
 - **In field work, each strip schedules the next one,** so timing is planned one strip ahead. Soil-dependent speed (06, question 1) fits this: the timing of a strip's pieces is worked out from the soil ahead when the strip starts. A road trip planned hours ahead can't react like that and is re-planned instead.
 - **Pieces aren't events (decided, 2026-12-27).** The ground of a field under work is a function of time, like a vehicle's position. The field applies its finished pieces, in order, when a strip ends, at the end of every advance, and before anything else reads or changes its ground. An event per piece gave the same result but took about five times as long with 50 machines.
 - **Re-planning.** Whatever changes a plan (a player command, a breakdown, weather making the field unworkable) is itself an event. It cancels the trip's event, takes `PositionAt(Now)` as the new start, plans a new path and schedules its event.
-- **A piece changes the ground once the machine has passed its end.** A machine that stops never changes ground it hasn't reached. The ground under an unfinished piece changes a fraction of a second late, which a machine following closer than one piece length could see. It's negligible, and still deterministic.
+- **A piece changes the ground once the machine has passed its end.** A machine that stops never changes ground it hasn't reached. The ground under an unfinished piece changes a fraction of a second late. No other machine works there: following jobs claim only strips that are finished (07, Following).
 
 ### Machines working together
 

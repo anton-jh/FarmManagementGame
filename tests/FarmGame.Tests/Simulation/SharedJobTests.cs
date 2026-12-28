@@ -34,7 +34,8 @@ public sealed class SharedJobTests
     /// <summary>Adds everybody to one job, the first of them to a new one.</summary>
     private static void Share(FarmSimulation farm, FieldId field, int vehicles)
     {
-        for (var i = 1; i <= vehicles; i++) Do(farm, new AddFieldWork(new VehicleId(i), field, i == 1 ? null : farm.Field(field)!.Jobs[0].Id));
+        Do(farm, new AddJob(new VehicleId(1), field));
+        for (var i = 2; i <= vehicles; i++) Do(farm, new JoinJob(new VehicleId(i), field, farm.Field(field)!.Jobs[0].Id));
     }
 
     private static long Finish(FarmSimulation farm, FieldId field, Action? each = null)
@@ -105,13 +106,13 @@ public sealed class SharedJobTests
                 farm.AdvanceTo(farm.NowMs + random.NextInt64(1, 6 * MinuteMs));
                 if (field.Jobs.Count == 0) break;
                 var vehicle = farm.Vehicles[random.Next(4)];
-                if (vehicle.Steps.Count == 0) Do(farm, new AddFieldWork(vehicle.Id, Stubble, job.Id));
+                if (vehicle.Steps.Count == 0) Do(farm, new JoinJob(vehicle.Id, Stubble, job.Id));
                 else if (farm.Vehicles.Count(v => v.Steps.Count > 0) > 1) Do(farm, new RemoveStep(vehicle.Id, vehicle.Steps[0].Id));
                 AssertNoGroundIsClaimedTwice(field);
                 Assert.Equal((double)Count(farm, Stubble, GroundCover.Cultivated) / field.Pixels.Pixels.PixelCount, job.WorkedShareAt(farm.NowMs), 12);
             }
             // Whoever is left may have gone on when everything was claimed.
-            if (field.Jobs.Count > 0 && farm.AbandonedJobs().Any()) Do(farm, new AddFieldWork(new VehicleId(1), Stubble, job.Id));
+            if (field.Jobs.Count > 0 && farm.AbandonedJobs().Any()) Do(farm, new JoinJob(new VehicleId(1), Stubble, job.Id));
             Finish(farm, Stubble);
             Assert.Equal(field.Pixels.Pixels.PixelCount, Count(farm, Stubble, GroundCover.Cultivated));
         }
@@ -144,7 +145,7 @@ public sealed class SharedJobTests
     {
         var farm = Farm(Four);
         Share(farm, Stubble, 4);
-        for (var i = 1; i <= 4; i++) Do(farm, new AddFieldWork(new VehicleId(i), new FieldId(2), i == 1 ? null : farm.Field(new FieldId(2))!.Jobs[0].Id));
+        Share(farm, new FieldId(2), 4);
         var wentOn = false;
         Finish(farm, Stubble, () => wentOn |= farm.Field(Stubble)!.Passes.Count is > 0 and < 4 && farm.Vehicles.Any(v => v.Steps is [WorkField { Field.Value: 2 }]));
         Assert.True(wentOn);
@@ -155,7 +156,7 @@ public sealed class SharedJobTests
     {
         var farm = Farm(Four);
         Share(farm, Stubble, 3);
-        Do(farm, new AddFieldWork(new VehicleId(4), Stubble));
+        Do(farm, new AddJob(new VehicleId(4), Stubble));
         var field = farm.Field(Stubble)!;
         var first = field.Jobs[0].Id;
         while (field.Jobs.Count == 2)
@@ -183,7 +184,7 @@ public sealed class SharedJobTests
         farm.AdvanceTo(farm.NowMs + 24 * HourMs);
         Assert.InRange(field.Jobs[0].WorkedShareAt(farm.NowMs), 0.5, 0.9999);
 
-        Do(farm, new AddFieldWork(last.Id, Stubble, field.Jobs[0].Id));
+        Do(farm, new JoinJob(last.Id, Stubble, field.Jobs[0].Id));
         Assert.Empty(farm.AbandonedJobs());
         Finish(farm, Stubble);
         Assert.Equal(field.Pixels.Pixels.PixelCount, Count(farm, Stubble, GroundCover.Cultivated));
@@ -192,16 +193,16 @@ public sealed class SharedJobTests
     /// <summary>Everybody on two fields, one of them leaving and coming back, others waiting for jobs and times.</summary>
     private static readonly (long AtMs, Command Command)[] Game =
     [
-        (0, new AddFieldWork(new VehicleId(1), new FieldId(1))),
-        (0, new AddFieldWork(new VehicleId(2), new FieldId(1), new JobId(1))),
-        (0, new AddFieldWork(new VehicleId(3), new FieldId(1), new JobId(1))),
-        (0, new AddFieldWork(new VehicleId(3), new FieldId(2))),
+        (0, new AddJob(new VehicleId(1), new FieldId(1))),
+        (0, new JoinJob(new VehicleId(2), new FieldId(1), new JobId(1))),
+        (0, new JoinJob(new VehicleId(3), new FieldId(1), new JobId(1))),
+        (0, new AddJob(new VehicleId(3), new FieldId(2))),
         (0, new AddWaitForJob(new VehicleId(4), new FieldId(1), new JobId(1))),
-        (0, new AddFieldWork(new VehicleId(4), new FieldId(2), new JobId(2))),
+        (0, new JoinJob(new VehicleId(4), new FieldId(2), new JobId(2))),
         (0, new AddWaitUntil(new VehicleId(1), 3 * HourMs + 17)),
-        (0, new AddFieldWork(new VehicleId(1), new FieldId(2), new JobId(2))),
+        (0, new JoinJob(new VehicleId(1), new FieldId(2), new JobId(2))),
         (534_567, new RemoveStep(new VehicleId(2), new StepId(2))),
-        (700_001, new AddFieldWork(new VehicleId(2), new FieldId(1), new JobId(1))),
+        (700_001, new JoinJob(new VehicleId(2), new FieldId(1), new JobId(1))),
     ];
 
     private static FarmSimulation Play(long endMs, Func<long> step, IEnumerable<(long, Command)> commands)

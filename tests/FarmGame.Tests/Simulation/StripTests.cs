@@ -9,7 +9,7 @@ public sealed class StripTests
 {
     private const int MapWidth = 200;
 
-    private static readonly PassSettings Six = new(6, 10, 18);
+    private static readonly PassSettings Six = new(6, 10, 5, 18);
     private static readonly VehiclePose Corner = new(0, 0, 1, 0, false);
 
     public static TheoryData<string> Shapes => ["rectangle", "slanted", "with island", "one pixel"];
@@ -51,7 +51,7 @@ public sealed class StripTests
 
         foreach (var metresPerPixel in new[] { 0.5, 1, 2 })
         foreach (var width in new[] { 0.3, 3, 6, 7.7 })
-            Assert.Equal(expected, Strips(Lines(shape, metresPerPixel), new PassSettings(width, 10, 18)).SelectMany(AllCells).Order());
+            Assert.Equal(expected, Strips(Lines(shape, metresPerPixel), new PassSettings(width, 10, 5, 18)).SelectMany(AllCells).Order());
     }
 
     [Theory]
@@ -67,7 +67,7 @@ public sealed class StripTests
             var claimed = new List<Strip>();
             while (ledger.PixelCount > 0 || claimed.Count > 0)
             {
-                if (claimed.Count < 4 && ledger.Claim(new PassSettings(random.Next(1, 12), 10, 18), new VehiclePose(random.Next(MapWidth), random.Next(MapWidth), 1, 0, false)) is { } strip)
+                if (claimed.Count < 4 && ledger.Claim(new PassSettings(random.Next(1, 12), 10, 5, 18), new VehiclePose(random.Next(MapWidth), random.Next(MapWidth), 1, 0, false)) is { } strip)
                 {
                     claimed.Add(strip);
                     if (random.Next(3) > 0) continue;
@@ -92,7 +92,7 @@ public sealed class StripTests
         ledger.GiveBack(wide, 50);
 
         // Two narrow vehicles share what the wide one left.
-        var narrow = new[] { ledger.Claim(new PassSettings(3, 10, 18), Corner)!, ledger.Claim(new PassSettings(3, 10, 18), Corner)! };
+        var narrow = new[] { ledger.Claim(new PassSettings(3, 10, 5, 18), Corner)!, ledger.Claim(new PassSettings(3, 10, 5, 18), Corner)! };
         Assert.Equal(wide.Cells(50, wide.PieceCount).ToArray().Order(), narrow.SelectMany(AllCells).Order());
         Assert.Equal(wide.Area.AcrossFrom, narrow[0].Area.AcrossFrom);
         Assert.Equal(wide.Area.AcrossTo, narrow[1].Area.AcrossTo);
@@ -102,7 +102,7 @@ public sealed class StripTests
     public void A_strip_given_back_untouched_is_new_ground_for_any_width()
     {
         var ledger = new StripLedger(Lines("rectangle"));
-        ledger.GiveBack(ledger.Claim(new PassSettings(3, 10, 18), Corner)!, 0);
+        ledger.GiveBack(ledger.Claim(new PassSettings(3, 10, 5, 18), Corner)!, 0);
         Assert.Equal(6 * 130, ledger.Claim(Six, Corner)!.PixelCount);
     }
 

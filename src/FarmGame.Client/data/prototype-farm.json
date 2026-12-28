@@ -6,34 +6,35 @@
   "driving": { "fieldWeight": 3, "awayFromHeadlandWeight": 4, "standingCropWeight": 4, "headlandMetres": 12 },
   // "fits" says which mounting points an implement can be attached to, "offers" which ones it has itself for another
   // implement behind it. "passesOver" is ground it has no use for but can be driven over.
+  // "minSpeedKmPerHour" is how slowly it can work when it has to wait for the job before.
   "implements": [
     {
       "id": "cultivator1", "name": "Cultivator 1", "kind": "tillage", "fits": ["hitch"],
-      "workingWidthMetres": 6, "speedKmPerHour": 10, "turnSeconds": 18, "worksOn": ["stubble", "cultivated", "drilled", "youngCrop", "ripeCrop"], "leaves": "cultivated"
+      "workingWidthMetres": 6, "speedKmPerHour": 10, "minSpeedKmPerHour": 5, "turnSeconds": 18, "worksOn": ["stubble", "cultivated", "drilled", "youngCrop", "ripeCrop"], "leaves": "cultivated"
     },
     {
       "id": "cultivator2", "name": "Cultivator 2", "kind": "tillage", "fits": ["hitch"],
-      "workingWidthMetres": 6, "speedKmPerHour": 10, "turnSeconds": 18, "worksOn": ["stubble", "cultivated", "drilled", "youngCrop", "ripeCrop"], "leaves": "cultivated"
+      "workingWidthMetres": 6, "speedKmPerHour": 10, "minSpeedKmPerHour": 5, "turnSeconds": 18, "worksOn": ["stubble", "cultivated", "drilled", "youngCrop", "ripeCrop"], "leaves": "cultivated"
     },
     {
       "id": "drill1", "name": "Seed drill", "kind": "seeding", "fits": ["rearThreePoint"],
-      "workingWidthMetres": 6, "speedKmPerHour": 10, "turnSeconds": 18, "worksOn": ["stubble", "cultivated"], "leaves": "drilled"
+      "workingWidthMetres": 6, "speedKmPerHour": 10, "minSpeedKmPerHour": 5, "turnSeconds": 18, "worksOn": ["stubble", "cultivated"], "leaves": "drilled"
     },
     {
       "id": "harrow1", "name": "Power harrow", "kind": "tillage", "fits": ["rearThreePoint"], "offers": ["rearThreePoint"],
-      "workingWidthMetres": 6, "speedKmPerHour": 8, "turnSeconds": 18, "worksOn": ["stubble", "cultivated", "drilled", "youngCrop", "ripeCrop"], "leaves": "cultivated"
+      "workingWidthMetres": 6, "speedKmPerHour": 8, "minSpeedKmPerHour": 4, "turnSeconds": 18, "worksOn": ["stubble", "cultivated", "drilled", "youngCrop", "ripeCrop"], "leaves": "cultivated"
     },
     {
       "id": "frontCultivator1", "name": "Front cultivator", "kind": "tillage", "fits": ["frontThreePoint"],
-      "workingWidthMetres": 6, "speedKmPerHour": 10, "turnSeconds": 18, "worksOn": ["stubble", "cultivated", "drilled", "youngCrop", "ripeCrop"], "leaves": "cultivated"
+      "workingWidthMetres": 6, "speedKmPerHour": 10, "minSpeedKmPerHour": 5, "turnSeconds": 18, "worksOn": ["stubble", "cultivated", "drilled", "youngCrop", "ripeCrop"], "leaves": "cultivated"
     },
     {
       "id": "header1", "name": "Header 1", "kind": "harvesting", "fits": ["header"], "passesOver": ["stubble"],
-      "workingWidthMetres": 9, "speedKmPerHour": 6, "turnSeconds": 25, "worksOn": ["ripeCrop"], "leaves": "stubble"
+      "workingWidthMetres": 9, "speedKmPerHour": 6, "minSpeedKmPerHour": 3, "turnSeconds": 25, "worksOn": ["ripeCrop"], "leaves": "stubble"
     },
     {
       "id": "header2", "name": "Header 2", "kind": "harvesting", "fits": ["header"], "passesOver": ["stubble"],
-      "workingWidthMetres": 9, "speedKmPerHour": 6, "turnSeconds": 25, "worksOn": ["ripeCrop"], "leaves": "stubble"
+      "workingWidthMetres": 9, "speedKmPerHour": 6, "minSpeedKmPerHour": 3, "turnSeconds": 25, "worksOn": ["ripeCrop"], "leaves": "stubble"
     }
   ],
   // The speeds are for driving without working. "mountPoints" go from front to back.

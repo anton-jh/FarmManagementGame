@@ -58,7 +58,8 @@ public sealed partial class FieldWindow(FieldPixels subject, FarmSimulation simu
             var job = _field.Jobs[i];
             var isAbandoned = abandoned.Contains(job);
             var share = job.IsStarted ? HudText.Percent(job.WorkedShareAt(simulation.NowMs)) : "";
-            return new QueueRow<JobId>(job.Id, $"Job {i + 1}", isAbandoned ? $"Nobody on it, {share}" : share, isAbandoned,
+            var name = i > 0 && job.Start == JobStart.Following ? $"Job {i + 1}, follows job {i}" : $"Job {i + 1}";
+            return new QueueRow<JobId>(job.Id, name, isAbandoned ? $"Nobody on it, {share}" : share, isAbandoned,
                 !job.IsStarted && i > 0 && !_field.Jobs[i - 1].IsStarted, !job.IsStarted && i < _field.Jobs.Count - 1, []);
         });
 

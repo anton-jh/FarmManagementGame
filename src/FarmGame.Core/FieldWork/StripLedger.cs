@@ -8,6 +8,9 @@ namespace FarmGame.Core.FieldWork;
 /// </summary>
 internal sealed class StripLedger
 {
+    /// <summary>The limit that lets a vehicle claim any ground.</summary>
+    public const long Everywhere = long.MaxValue;
+
     private readonly FieldLines _lines;
 
     /// <summary>In order across the field, then along it. They never overlap each other or the new ground.</summary>
@@ -32,31 +35,27 @@ internal sealed class StripLedger
     /// <summary>How many pixels there are to claim.</summary>
     public int PixelCount { get; private set; }
 
+    /// <summary>How far across the first ground to claim starts, or <see cref="Everywhere"/> if there is none.</summary>
+    public long FirstAcross => _givenBack.Count > 0 ? _givenBack[0].AcrossFrom : _newFrom < _lines.Whole.AcrossTo ? _newFrom : Everywhere;
+
     private StripArea New => _lines.Whole with { AcrossFrom = _newFrom };
 
-    /// <summary>Hands out the next strip, as wide as the vehicle works or as wide as what is there. Null if nothing is left.</summary>
-    public Strip? Claim(PassSettings settings, VehiclePose from)
+    /// <summary>How far across the strip reaches that a vehicle would get now, or null if nothing is left.</summary>
+    public long? ReachOfNext(double widthMetres) => Next(widthMetres)?.AcrossTo;
+
+    /// <summary>Leaves out the strip a vehicle would get now, to see what comes after it. Only for a copy, as its pixels still count.</summary>
+    public void Skip(double widthMetres)
     {
-        // Rounded down, so that the implement covers all of it.
-        var width = Math.Max(1, (long)(settings.WidthMetres * _lines.UnitsPerMetre));
-        while (PixelCount > 0)
+        if (Next(widthMetres) is { } area) Take(area);
+    }
+
+    /// <summary>Hands out the next strip, as wide as the vehicle works or as wide as what is there. Null if nothing is left, or if it isn't ready.</summary>
+    /// <param name="readyTo">How far across the ground may be claimed.</param>
+    public Strip? Claim(PassSettings settings, VehiclePose from, long readyTo = Everywhere)
+    {
+        while (Next(settings.WidthMetres) is { } area && area.AcrossTo <= readyTo)
         {
-            StripArea area;
-            if (_givenBack.Count > 0)
-            {
-                area = _givenBack[0];
-                if (area.AcrossTo - area.AcrossFrom <= width) _givenBack.RemoveAt(0);
-                else
-                {
-                    _givenBack[0] = area with { AcrossFrom = area.AcrossFrom + width };
-                    area = area with { AcrossTo = area.AcrossFrom + width };
-                }
-            }
-            else
-            {
-                area = New with { AcrossTo = Math.Min(_lines.Whole.AcrossTo, _newFrom + width) };
-                _newFrom = area.AcrossTo;
-            }
+            Take(area);
             // An area can lie between all pixel centres; there is nothing to work there.
             if (Strip.Over(area, _lines, settings, from) is not { } strip) continue;
             PixelCount -= strip.PixelCount;
@@ -83,13 +82,18 @@ internal sealed class StripLedger
     }
 
     /// <summary>Counts how many of the pixels to claim have each cover, indexed by cover.</summary>
-    public void CountCovers(GroundLayer ground, Span<int> counts)
+    /// <param name="readyTo">Ground further across isn't counted.</param>
+    public void CountCovers(GroundLayer ground, Span<int> counts, long readyTo)
     {
         counts.Clear();
-        foreach (var cell in _lines.Between(_newFrom, _lines.Whole.AcrossTo)) counts[(int)ground.Cells[cell]]++;
+        if (_newFrom < readyTo)
+            foreach (var cell in _lines.Between(_newFrom, Math.Min(_lines.Whole.AcrossTo, readyTo))) counts[(int)ground.Cells[cell]]++;
         foreach (var area in _givenBack)
-        foreach (var cell in _lines.Between(area.AcrossFrom, area.AcrossTo))
-            if (_lines.Along(cell) is var along && along >= area.AlongFrom && along < area.AlongTo) counts[(int)ground.Cells[cell]]++;
+        {
+            if (area.AcrossFrom >= readyTo) break;
+            foreach (var cell in _lines.Between(area.AcrossFrom, Math.Min(area.AcrossTo, readyTo)))
+                if (IsAlong(area, cell)) counts[(int)ground.Cells[cell]]++;
+        }
     }
 
     public IEnumerable<long> StateToHash()
@@ -103,4 +107,36 @@ internal sealed class StripLedger
             yield return area.AlongTo;
         }
     }
+
+    /// <summary>The area a vehicle would get now, or null if nothing is left. There may be no pixel in it.</summary>
+    private StripArea? Next(double widthMetres)
+    {
+        if (FirstAcross == Everywhere) return null;
+        // Rounded down, so that the implement covers all of it.
+        var width = Math.Max(1, (long)(widthMetres * _lines.UnitsPerMetre));
+        var first = _givenBack.Count > 0 ? _givenBack[0] : New;
+        return first with { AcrossTo = Math.Min(first.AcrossTo, first.AcrossFrom + width) };
+    }
+
+    /// <summary>Takes out the area <see cref="Next"/> gave.</summary>
+    private void Take(StripArea area)
+    {
+        if (_givenBack.Count == 0)
+        {
+            _newFrom = area.AcrossTo;
+            return;
+        }
+        var rest = _givenBack[0] with { AcrossFrom = area.AcrossTo };
+        if (HasPixels(rest)) _givenBack[0] = rest;
+        else _givenBack.RemoveAt(0);
+    }
+
+    private bool HasPixels(StripArea area)
+    {
+        foreach (var cell in _lines.Between(area.AcrossFrom, area.AcrossTo))
+            if (IsAlong(area, cell)) return true;
+        return false;
+    }
+
+    private bool IsAlong(StripArea area, int cell) => _lines.Along(cell) is var along && along >= area.AlongFrom && along < area.AlongTo;
 }

@@ -118,18 +118,22 @@ public sealed partial class MapPointer : Control
         }
     }
 
-    /// <summary>On a field that has jobs, the player chooses between joining one and a new pass.</summary>
+    /// <summary>On a field that has jobs, the player chooses between joining one and a new job that follows the last or waits.</summary>
     private void AddWork(Vehicle vehicle, FarmField field, Vector2 at)
     {
-        void Add(JobId? join) => _orders.Give(new AddFieldWork(vehicle.Id, field.Pixels.Field.Id, join));
+        var id = field.Pixels.Field.Id;
+        void Add(JobStart start) => _orders.Give(new AddJob(vehicle.Id, id, start));
         if (field.Jobs.Count == 0)
         {
-            Add(null);
+            Add(JobStart.AfterEarlier);
             return;
         }
-        var items = field.Jobs.Select(job => new HudMenuItem($"Join {HudText.JobName(job, _simulation)}", () => Add(job.Id)))
-            .Append(new HudMenuItem(field.Jobs.Count == 1 ? "New job when that is done" : "New job when those are done", () => Add(null)));
-        HudMenu.Open(this, at, items.ToList());
+        HudMenu.Open(this, at,
+        [
+            .. field.Jobs.Select(job => new HudMenuItem($"Join {HudText.JobName(job, _simulation)}", () => _orders.Give(new JoinJob(vehicle.Id, id, job.Id)))),
+            new HudMenuItem($"New job, follows job {field.Jobs.Count}", () => Add(JobStart.Following)),
+            new HudMenuItem(field.Jobs.Count == 1 ? "New job when that is done" : "New job when those are done", () => Add(JobStart.AfterEarlier)),
+        ]);
     }
 
     /// <summary>One wait is enough, so this ends the picking.</summary>

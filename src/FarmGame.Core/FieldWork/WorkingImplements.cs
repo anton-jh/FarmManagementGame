@@ -2,8 +2,8 @@ using FarmGame.Core.Ground;
 
 namespace FarmGame.Core.FieldWork;
 
-/// <summary>How a vehicle goes over a field: how far apart its strips are, how fast it works and how long a turn takes.</summary>
-public readonly record struct PassSettings(double WidthMetres, double SpeedKmPerHour, double TurnSeconds);
+/// <summary>How a vehicle goes over a field: how far apart its strips are, how fast it works, how slowly it can, and how long a turn takes.</summary>
+public readonly record struct PassSettings(double WidthMetres, double SpeedKmPerHour, double MinSpeedKmPerHour, double TurnSeconds);
 
 /// <summary>Something the player probably didn't mean. The vehicle does it all the same.</summary>
 public enum WorkWarning
@@ -32,7 +32,8 @@ public sealed class WorkingImplements
         for (var start = 0; start < CoverCount; start++) Follow(start);
 
         // As narrow as the narrowest, so that no ground is missed.
-        Settings = new PassSettings(implements.Min(i => i.WorkingWidthMetres), implements.Min(i => i.SpeedKmPerHour), implements.Max(i => i.TurnSeconds));
+        var speed = implements.Min(i => i.SpeedKmPerHour);
+        Settings = new PassSettings(implements.Min(i => i.WorkingWidthMetres), speed, Math.Min(speed, implements.Max(i => i.MinSpeedKmPerHour)), implements.Max(i => i.TurnSeconds));
     }
 
     public PassSettings Settings { get; }
@@ -44,14 +45,18 @@ public sealed class WorkingImplements
     /// <param name="counts">The number of pixels with each cover.</param>
     public bool CanWork(ReadOnlySpan<int> counts)
     {
-        var worksSome = false;
+        if (!CanMeet(counts)) return false;
         for (var cover = 0; cover < CoverCount; cover++)
-        {
-            if (counts[cover] == 0) continue;
-            if (!_canMeet[cover]) return false;
-            worksSome |= _works[cover];
-        }
-        return worksSome;
+            if (counts[cover] > 0 && _works[cover]) return true;
+        return false;
+    }
+
+    /// <summary>Whether all of the ground can be worked or passed over.</summary>
+    public bool CanMeet(ReadOnlySpan<int> counts)
+    {
+        for (var cover = 0; cover < CoverCount; cover++)
+            if (counts[cover] > 0 && !_canMeet[cover]) return false;
+        return true;
     }
 
     /// <summary>The worst that is wrong with working this ground, if anything.</summary>

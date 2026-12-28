@@ -9,7 +9,7 @@ public enum ForecastKind
     Work,
 }
 
-/// <summary>Something a vehicle will do.</summary>
+/// <summary>Something a vehicle will do. Stops between two strips of a job that follows another are part of the work, unless the forecast doesn't see them end.</summary>
 /// <param name="Step">The step it is for, or null if its queue is empty by then.</param>
 /// <param name="Reason">What it waits for, if it waits.</param>
 /// <param name="Warning">What is probably wrong with the work, if it works.</param>
@@ -62,19 +62,22 @@ public sealed class Forecast
             var kind = activity switch
             {
                 Driving => ForecastKind.Drive,
-                Standing => ForecastKind.Wait,
                 Working => ForecastKind.Work,
+                Standing { Pass: not null } when endedMs is not null => ForecastKind.Work,
+                Standing => ForecastKind.Wait,
                 _ => throw new InvalidOperationException($"Unknown activity {activity.GetType().Name}."),
             };
             // A wait for a time ends then, even if that is further ahead than the forecast looks.
             endedMs ??= (activity as Standing)?.Step is WaitUntil until ? until.UntilMs : null;
-            // The way to a field and then to the first strip there are one drive.
-            if (kind == ForecastKind.Drive && entries[vehicle] is [.., { Kind: ForecastKind.Drive } last] && last.Step == activity.Step)
+            var warning = kind == ForecastKind.Work ? activity.Pass!.Warning : null;
+            // The way to a field and then to the first strip there are one drive, and the work before and after a stop is one.
+            if (kind != ForecastKind.Wait && entries[vehicle] is [.., var last] && last.Kind == kind && last.Step == activity.Step)
             {
-                entries[vehicle][^1] = last with { EndMs = endedMs };
+                entries[vehicle][^1] = last with { Warning = warning, EndMs = endedMs };
                 return;
             }
-            entries[vehicle].Add(new ForecastEntry(kind, activity.Step, (activity as Standing)?.Reason, (activity as Working)?.Pass.Warning, activity.StartMs, endedMs));
+            var reason = kind == ForecastKind.Wait ? ((Standing)activity).Reason : null;
+            entries[vehicle].Add(new ForecastEntry(kind, activity.Step, reason, warning, activity.StartMs, endedMs));
         }
     }
 }
