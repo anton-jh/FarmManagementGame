@@ -97,6 +97,14 @@ public static class HudText
         return $"job {JobNumber(job)} ({(vehicles.Count == 0 ? "nobody" : string.Join(", ", vehicles))})";
     }
 
+    public static string Name(JobRole role, FieldJob job, FarmSimulation simulation) => role switch
+    {
+        JobRole.Work => $"Join {JobName(job, simulation)}",
+        JobRole.Support => $"Support {JobName(job, simulation)}",
+        JobRole.WaitFor => $"Wait for {JobName(job, simulation)}",
+        _ => throw new ArgumentOutOfRangeException(nameof(role), role, null),
+    };
+
     /// <summary>A job's place in its field's order, counted from 1.</summary>
     public static int JobNumber(FieldJob job)
     {

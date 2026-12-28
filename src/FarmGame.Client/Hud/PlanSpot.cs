@@ -67,3 +67,22 @@ public sealed record PlannedStep(Vehicle Vehicle, VehicleStep Step);
 
 /// <summary>A field picked up at a spot, in map pixels.</summary>
 public sealed record GrabbedField(FarmField Field, double XPx, double YPx);
+
+/// <summary>What a vehicle can do about a job.</summary>
+public enum JobRole { Work, Support, WaitFor }
+
+/// <summary>A job that was planned for one vehicle and can be given to others.</summary>
+public sealed record GrabbedJob(FieldJob Job, JobRole Role)
+{
+    /// <summary>Whether the job is still to be done.</summary>
+    public bool IsOpen => Job.Field.Job(Job.Id) is not null;
+
+    /// <summary>Whether a vehicle has it in its queue already.</summary>
+    public bool IsQueuedFor(Vehicle vehicle) => vehicle.Steps.Any(step => step switch
+    {
+        WorkField work => Role == JobRole.Work && work.Job == Job.Id,
+        SupportJob support => Role == JobRole.Support && support.Job == Job.Id,
+        WaitForJob wait => Role == JobRole.WaitFor && wait.Job == Job.Id,
+        _ => false,
+    });
+}

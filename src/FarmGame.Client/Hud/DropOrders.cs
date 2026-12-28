@@ -8,7 +8,7 @@ namespace FarmGame.Client.Hud;
 /// <summary>What can be done with something that is dragged to something else. On the map and in windows that gives direct orders, and in the planning view it changes the plan.</summary>
 public sealed class DropOrders(FarmSimulation simulation, PlayerOrders orders, FarmyardOrders farmyard)
 {
-    /// <param name="inHand">A <see cref="Vehicle"/>, the <see cref="PlanSpot"/> of a vehicle to be sent later, a <see cref="FarmImplement"/>, <see cref="GrabbedField"/> or <see cref="PlannedStep"/>.</param>
+    /// <param name="inHand">A <see cref="Vehicle"/>, the <see cref="PlanSpot"/> of a vehicle to be sent later, a <see cref="FarmImplement"/>, <see cref="GrabbedField"/>, <see cref="GrabbedJob"/> or <see cref="PlannedStep"/>.</param>
     /// <param name="target">A <see cref="Vehicle"/>, <see cref="FarmImplement"/>, <see cref="FarmyardArea"/>, <see cref="FieldPixels"/> or <see cref="PlanSpot"/>.</param>
     /// <param name="spot">Where on the map, in map pixels, if it is over the map.</param>
     /// <param name="detachFirst">Whether a vehicle takes off everything else before it attaches something.</param>
@@ -23,6 +23,7 @@ public sealed class DropOrders(FarmSimulation simulation, PlayerOrders orders, F
         (FarmImplement implement, FarmyardArea) when simulation.HolderOf(implement.Implement.Id) is { } holder =>
             [Item("Detach in farmyard", new AddDetachImplement(holder.Id, implement.Implement.Id), new DirectSpot(holder))],
         (GrabbedField grabbed, PlanSpot to) => InPlan(grabbed, to),
+        (GrabbedJob grabbed, PlanSpot to) => !grabbed.IsQueuedFor(to.Vehicle) && OnJob(to, grabbed.Job, grabbed.Role) is { } item ? [item] : [],
         (PlannedStep moved, PlanSpot to) => ToMove(moved, to),
         _ => [],
     };
@@ -40,25 +41,47 @@ public sealed class DropOrders(FarmSimulation simulation, PlayerOrders orders, F
     {
         var (vehicle, id) = (at.Vehicle.Id, field.Pixels.Field.Id);
         var items = new List<HudMenuItem>();
-        if (at.Mounted.Items.Any(i => i.Implement.Work is not null)) items.AddRange(ToWork(at, field));
-        if (at.HasTrailer) items.AddRange(field.Jobs.Where(IsHarvested).Select(job => Item($"Support {HudText.JobName(job, simulation)}", new AddSupportJob(vehicle, id, job.Id), at)));
-        items.AddRange(field.Jobs.Select(job => Item($"Wait for {HudText.JobName(job, simulation)}", new AddWaitForJob(vehicle, id, job.Id), at)));
+        items.AddRange(OnJobs(at, field, JobRole.Work));
+        if (CanWork(at)) items.AddRange(ToStartJob(at, field));
+        items.AddRange(OnJobs(at, field, JobRole.Support));
+        items.AddRange(OnJobs(at, field, JobRole.WaitFor));
         if (SpotOn(field, spot) is var (x, y)) items.Add(Item("Drive here", new AddDriveToSpot(vehicle, id, x, y), at));
         return items;
     }
 
-    /// <summary>The ways to work on a field: a job there is, or a new one, which follows the last job or waits for it.</summary>
-    private IEnumerable<HudMenuItem> ToWork(OrderSpot at, FarmField field)
+    private IEnumerable<HudMenuItem> OnJobs(OrderSpot at, FarmField field, JobRole role) => field.Jobs.Select(job => OnJob(at, job, role)).OfType<HudMenuItem>();
+
+    /// <summary>Doing something about a job there is, or null if the vehicle can't.</summary>
+    private HudMenuItem? OnJob(OrderSpot at, FieldJob job, JobRole role)
+    {
+        var (vehicle, field) = (at.Vehicle.Id, job.Field.Pixels.Field.Id);
+        StepCommand? command = role switch
+        {
+            _ when job.Field.Job(job.Id) is null => null,
+            JobRole.Work => CanWork(at) ? new JoinJob(vehicle, field, job.Id) : null,
+            JobRole.Support => at.HasTrailer && IsHarvested(job) ? new AddSupportJob(vehicle, field, job.Id) : null,
+            JobRole.WaitFor => new AddWaitForJob(vehicle, field, job.Id),
+            _ => throw new ArgumentOutOfRangeException(nameof(role), role, null),
+        };
+        return command is null ? null : JobItem(HudText.Name(role, job, simulation), command, at, () => new GrabbedJob(job, role));
+    }
+
+    private static bool CanWork(OrderSpot at) => at.Mounted.Items.Any(i => i.Implement.Work is not null);
+
+    /// <summary>The ways to start a new job on a field, which follows the last one there or waits for it.</summary>
+    private IEnumerable<HudMenuItem> ToStartJob(OrderSpot at, FarmField field)
     {
         var (vehicle, id) = (at.Vehicle.Id, field.Pixels.Field.Id);
-        foreach (var job in field.Jobs) yield return Item($"Join {HudText.JobName(job, simulation)}", new JoinJob(vehicle, id, job.Id), at);
         if (field.Jobs.Count == 0)
         {
-            yield return Item("New job", new AddJob(vehicle, id), at);
+            yield return NewJob("New job", JobStart.AfterEarlier);
             yield break;
         }
-        yield return Item($"New job, follows job {field.Jobs.Count}", new AddJob(vehicle, id, JobStart.Following), at);
-        yield return Item(field.Jobs.Count == 1 ? "New job when that is done" : "New job when those are done", new AddJob(vehicle, id), at);
+        yield return NewJob($"New job, follows job {field.Jobs.Count}", JobStart.Following);
+        yield return NewJob(field.Jobs.Count == 1 ? "New job when that is done" : "New job when those are done", JobStart.AfterEarlier);
+
+        // A new job comes after all the others.
+        HudMenuItem NewJob(string text, JobStart start) => JobItem(text, new AddJob(vehicle, id, start), at, () => new GrabbedJob(field.Jobs[^1], JobRole.Work));
     }
 
     private bool IsHarvested(FieldJob job) => simulation.Vehicles.Any(v => v.Tank is not null && v.Steps.Any(s => s is WorkField work && work.Job == job.Id));
@@ -116,6 +139,13 @@ public sealed class DropOrders(FarmSimulation simulation, PlayerOrders orders, F
     }
 
     private static (double X, double Y)? SpotOn(FarmField field, (double X, double Y)? spot) => spot is var (x, y) && field.Has(x, y) ? (x, y) : null;
+
+    /// <param name="given">Finds the job right after the command was accepted.</param>
+    private HudMenuItem JobItem(string text, StepCommand command, OrderSpot at, Func<GrabbedJob> given)
+    {
+        GrabbedJob? job = null;
+        return new HudMenuItem(text, () => job = orders.Give(command with { At = at.Place }) ? given() : null, at.Timing, Job: at is PlanSpot ? () => job : null);
+    }
 
     private HudMenuItem Item(string text, StepCommand command, OrderSpot at) => new(text, () => orders.Give(command with { At = at.Place }), at.Timing);
 }

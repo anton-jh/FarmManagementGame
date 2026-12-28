@@ -4,7 +4,8 @@ namespace FarmGame.Client.Hud;
 
 /// <param name="Timing">Finds when the order takes effect if it is chosen now. Null for something that isn't an order.</param>
 /// <param name="IsChecked">Null for an item without a check mark.</param>
-public sealed record HudMenuItem(string Text, Action Chosen, Func<OrderTiming>? Timing = null, bool? IsChecked = null);
+/// <param name="Job">Finds, once it was chosen, the job it was about, for other vehicles to be given too. Null for something that isn't about a job.</param>
+public sealed record HudMenuItem(string Text, Action Chosen, Func<OrderTiming>? Timing = null, bool? IsChecked = null, Func<GrabbedJob?>? Job = null);
 
 /// <summary>Menus whose items are found when they open. An item always does what it said when it was shown.</summary>
 public static class HudMenu

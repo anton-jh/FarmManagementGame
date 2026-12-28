@@ -8,7 +8,8 @@ namespace FarmGame.Client.Hud;
 /// Dragging a vehicle or an implement with the left mouse button, from wherever it is shown to whatever it can do
 /// something at. While planning, also a field or a planned step into a vehicle's row. If several things can be done
 /// there, a menu asks. With Shift held, a direct order comes after the other direct ones, and the machine stays in hand
-/// for the next place. With Ctrl held, a vehicle takes off everything else before it attaches something. Esc puts it back.
+/// for the next place. With Ctrl held, a vehicle takes off everything else before it attaches something, and a job just
+/// planned stays in hand for other vehicles' rows. Esc puts it back.
 /// </summary>
 public sealed partial class OrderDrag : Control
 {
@@ -43,7 +44,7 @@ public sealed partial class OrderDrag : Control
         AddChild(_tag);
     }
 
-    /// <summary>The <see cref="Vehicle"/>, <see cref="PlanSpot"/> of a vehicle to be sent later, <see cref="FarmImplement"/>, <see cref="GrabbedField"/> or <see cref="PlannedStep"/> in hand, if any.</summary>
+    /// <summary>The <see cref="Vehicle"/>, <see cref="PlanSpot"/> of a vehicle to be sent later, <see cref="FarmImplement"/>, <see cref="GrabbedField"/>, <see cref="GrabbedJob"/> or <see cref="PlannedStep"/> in hand, if any.</summary>
     public object? InHand { get; private set; }
 
     /// <summary>What it is over and can do something at, if anything.</summary>
@@ -54,6 +55,9 @@ public sealed partial class OrderDrag : Control
 
     /// <summary>Whether the left button was used for a drag since it was last pressed, so letting go isn't a click.</summary>
     public bool WasDragged { get; private set; }
+
+    /// <summary>Whether it stays in hand while the left button isn't held.</summary>
+    private bool IsKept => InHand is GrabbedJob job ? job.IsOpen && Input.IsKeyPressed(Key.Ctrl) : Input.IsKeyPressed(Key.Shift);
 
     /// <summary>Call when the left button is pressed on something that can be dragged. It becomes a drag once the mouse has moved.</summary>
     public void Press(object subject, Vector2 at)
@@ -80,7 +84,7 @@ public sealed partial class OrderDrag : Control
                 _pressed = null;
                 if (InHand is not { } inHand) break;
                 Drop(inHand, release.Position);
-                if (!release.ShiftPressed) PutBack();
+                if (!IsKept) PutBack();
                 break;
             case InputEventKey { Pressed: true, PhysicalKeycode: Key.Escape } when InHand is not null:
                 PutBack();
@@ -91,8 +95,7 @@ public sealed partial class OrderDrag : Control
 
     public override void _Process(double delta)
     {
-        // Between two places, only Shift keeps it in hand.
-        if (InHand is not null && !Input.IsMouseButtonPressed(MouseButton.Left) && !Input.IsKeyPressed(Key.Shift)) PutBack();
+        if (InHand is not null && !Input.IsMouseButtonPressed(MouseButton.Left) && !IsKept) PutBack();
         _tag.Visible = InHand is not null;
         if (InHand is not { } inHand) return;
         var at = GetViewport().GetMousePosition();
@@ -109,8 +112,15 @@ public sealed partial class OrderDrag : Control
     private void Drop(object inHand, Vector2 at)
     {
         var (_, items) = Find(inHand, at);
-        if (items.Count == 1) items[0].Chosen();
-        else if (items.Count > 1) HudMenu.Open(this, at, items);
+        if (items.Count == 1) Choose(items[0]);
+        else if (items.Count > 1) HudMenu.Open(this, at, items.Select(i => i with { Chosen = () => Choose(i) }).ToList());
+    }
+
+    private void Choose(HudMenuItem item)
+    {
+        item.Chosen();
+        // The clicks that follow are drops, not clicks on what is there.
+        if (Input.IsKeyPressed(Key.Ctrl) && item.Job?.Invoke() is { } job) (InHand, WasDragged) = (job, true);
     }
 
     private void ShowTiming(OrderTiming? timing)
@@ -144,6 +154,7 @@ public sealed partial class OrderDrag : Control
         FarmyardArea farmyard => farmyard.Farmyard.Name,
         FieldPixels field => field.Field.Name,
         GrabbedField grabbed => grabbed.Field.Pixels.Field.Name,
+        GrabbedJob grabbed => HudText.Name(grabbed.Role, grabbed.Job, _simulation),
         PlannedStep planned => HudText.Name(planned.Step, _simulation),
         PlanSpot { WaitUntilMs: { } untilMs } spot => $"{spot.Vehicle.Name}, not before {HudText.When(_simulation.DateAt(untilMs), _simulation.DateAt(_simulation.NowMs))}",
         PlanSpot { Before: { } step } spot => $"{spot.Vehicle.Name}, before {HudText.Name(step, _simulation)}",

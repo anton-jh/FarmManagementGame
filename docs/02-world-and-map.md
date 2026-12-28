@@ -246,6 +246,7 @@ An overlay is information the player turns on: ground cover or height. More foll
   - A step is dragged along its row to reorder it, or to another row to give it to that vehicle.
   - Dropping a step well after everything else in the row adds a wait until then, on a quarter of an hour.
   - A field dragged from the map into a row offers what the vehicle can do there. Driving to or leaving an implement at a spot means where the field was picked up. An implement dragged into a row is attached there.
+  - Holding Ctrl while choosing to work on, support or wait for a job there keeps that job in hand. While Ctrl is held, every click on another vehicle's row gives that vehicle the same: at the end of its plan on its name, otherwise at that time. A new job is joined. Vehicles that can't do it, or have it in their queue already, aren't marked. Letting go of Ctrl or pressing Esc ends it.
   - Direct orders are shown, but only planned steps can be moved. Direct orders can be removed.
 
 ## Camera and level of detail

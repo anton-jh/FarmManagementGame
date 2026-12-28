@@ -40,10 +40,12 @@ public sealed partial class PlayerOrders : Node
     /// <summary>Whether the forecast belongs to the queues as they are now.</summary>
     public bool IsForecastCurrent => _forecasting is null && Forecast is not null;
 
-    public void Give(Command command) => Give([command]);
+    /// <inheritdoc cref="Give(IReadOnlyList{Command})"/>
+    public bool Give(Command command) => Give([command]);
 
     /// <summary>Gives commands that belong together. If one is refused, those after it aren't given.</summary>
-    public void Give(IReadOnlyList<Command> commands)
+    /// <returns>Whether all were accepted.</returns>
+    public bool Give(IReadOnlyList<Command> commands)
     {
         var abandonedBefore = _simulation.AbandonedJobs().ToList();
         string? refusal = null;
@@ -65,6 +67,7 @@ public sealed partial class PlayerOrders : Node
         if (isAnyApplied) StartForecast();
         Given?.Invoke(refusal);
         foreach (var job in _simulation.AbandonedJobs().Except(abandonedBefore)) JobAbandoned?.Invoke(job);
+        return refusal is null;
     }
 
     public override void _Process(double delta)

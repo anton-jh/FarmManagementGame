@@ -85,6 +85,7 @@ public sealed partial class MapPointer : Control
     public void UpdateHovered() => Hovered = _drag.InHand switch
     {
         GrabbedField grabbed => grabbed.Field.Pixels,
+        GrabbedJob grabbed => grabbed.Job.Field.Pixels,
         not null => _drag.Target is PlanSpot ? null : _drag.Target,
         null => (PinnedHover ?? PointerOnMap()) is { } at ? TargetAt(at) : null,
     };
