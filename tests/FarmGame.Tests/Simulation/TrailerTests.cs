@@ -12,7 +12,7 @@ namespace FarmGame.Tests.Simulation;
 public sealed class TrailerTests
 {
     internal static readonly VehicleId Tractor = Cultivator, Tractor2 = Cultivator2;
-    internal static readonly ImplementId Trailer1 = new("trailer1"), Trailer2 = new("trailer2");
+    internal static readonly ImplementId Trailer1 = new("trailer-1"), Trailer2 = new("trailer-2");
 
     /// <summary>A spot on ground that is cut, away from its edges.</summary>
     internal static (double X, double Y) CutSpot(FarmSimulation farm)
@@ -28,7 +28,7 @@ public sealed class TrailerTests
     /// <summary>Two combines share the ripe field, and have cut some of it.</summary>
     internal static FarmSimulation TwoCombinesUnderWay()
     {
-        var farm = new FarmSimulation(Map(), ShippedConfig);
+        var farm = new FarmSimulation(Map(), LargerConfig);
         Do(farm, new AddJob(Combine, Ripe));
         Do(farm, new JoinJob(Combine2, Ripe, new JobId(1)));
         farm.AdvanceTo(HourMs / 6);
@@ -120,7 +120,7 @@ public sealed class TrailerTests
     [Fact]
     public void A_full_combine_goes_on_by_itself_when_a_trailer_comes()
     {
-        var farm = new FarmSimulation(Map(), ShippedConfig);
+        var farm = new FarmSimulation(Map(), LargerConfig);
         Do(farm, new AddJob(Combine, Ripe));
         AdvanceUntil(farm, () => farm.Vehicles[0].Activity is Standing);
         var cut = CutPixels(farm);
@@ -213,7 +213,7 @@ public sealed class TrailerTests
     [Fact]
     public void Commands_that_make_no_sense_are_refused()
     {
-        var farm = new FarmSimulation(Map(), ShippedConfig);
+        var farm = new FarmSimulation(Map(), LargerConfig);
         Assert.Equal("The spot isn't on the field.", farm.Apply(new AddDriveToSpot(Tractor, Ripe, 1, 1)));
         Assert.Equal("The spot isn't on the field.", farm.Apply(new AddDriveToSpot(Tractor, Ripe, double.NaN, 100)));
         Assert.Equal("Tractor 1 won't have Trailer 1 then.", farm.Apply(new AddLeaveImplement(Tractor, Trailer1, Ripe, 550, 100)));
@@ -255,7 +255,7 @@ public sealed class TrailerTests
     /// <summary>Everything at once: a trailer left behind and fetched, one hauled twice, two combines, and one that stands in the way for a while.</summary>
     private static FarmSimulation Play(long endMs, Func<long> step)
     {
-        var farm = new FarmSimulation(Map(), ShippedConfig);
+        var farm = new FarmSimulation(Map(), LargerConfig);
         void To(long ms)
         {
             while (farm.NowMs < Math.Min(ms, endMs)) farm.AdvanceTo(Math.Min(Math.Min(ms, endMs), farm.NowMs + step()));

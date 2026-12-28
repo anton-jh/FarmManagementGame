@@ -22,7 +22,7 @@ public static class VehicleModels
     public const float ImplementSpacingMetres = 3;
 
     /// <summary>A tractor stands ahead of the working line and a combine behind it, so an implement at the same place is attached to it.</summary>
-    public static ArrayMesh Create(Vehicle vehicle)
+    public static ArrayMesh Create(VehicleType vehicle)
     {
         var shape = new ShapeBuilder();
         switch (vehicle.Kind)
@@ -39,7 +39,7 @@ public static class VehicleModels
         return shape.ToMesh(muted: false);
     }
 
-    public static ArrayMesh Create(Implement implement)
+    public static ArrayMesh Create(ImplementType implement)
     {
         var shape = new ShapeBuilder();
         var width = (float)(implement.Work?.WorkingWidthMetres ?? 0);

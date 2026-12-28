@@ -64,7 +64,7 @@ public sealed partial class InfoWindows : Control
     public InfoWindow Open(FieldPixels field, Vector2? spot = null) => Open(field, spot, () => new FieldWindow(field, _simulation, _orders, _heights));
 
     /// <inheritdoc cref="Open(Vehicle, Vector2?)"/>
-    public InfoWindow Open(FarmyardArea farmyard, Vector2? spot = null) => Open(farmyard, spot, () => new FarmyardWindow(farmyard, _simulation, _models, this, _menu, _drag));
+    public InfoWindow Open(FarmyardArea farmyard, Vector2? spot = null) => Open(farmyard, spot, () => new FarmyardWindow(farmyard, _simulation, _orders, _models, this, _menu, _drag));
 
     /// <summary>What the window at a screen position shows there and is about, or null if there is no window.</summary>
     public IEnumerable<object>? TargetsAt(Vector2 screen)

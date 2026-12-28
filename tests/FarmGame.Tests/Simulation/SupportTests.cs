@@ -19,7 +19,7 @@ public sealed class SupportTests
 
     private static FarmSimulation Supported(int combines, int tractors)
     {
-        var farm = new FarmSimulation(Map(), ShippedConfig);
+        var farm = new FarmSimulation(Map(), LargerConfig);
         Do(farm, new AddJob(Combine, Ripe));
         if (combines > 1) Do(farm, new JoinJob(Combine2, Ripe, Harvest));
         QueueSupport(farm, Tractor, Trailer1);
@@ -135,7 +135,7 @@ public sealed class SupportTests
     [Fact]
     public void Commands_that_make_no_sense_are_refused()
     {
-        var farm = new FarmSimulation(Map(), ShippedConfig);
+        var farm = new FarmSimulation(Map(), LargerConfig);
         Assert.Equal("The job is already done.", farm.Apply(new AddSupportJob(Tractor, Ripe, Harvest)));
         Do(farm, new AddJob(Combine, Ripe));
         Assert.Equal("Tractor 1 won't have a trailer then.", farm.Apply(new AddSupportJob(Tractor, Ripe, Harvest)));

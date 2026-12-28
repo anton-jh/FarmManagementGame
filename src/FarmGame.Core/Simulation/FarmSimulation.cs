@@ -18,7 +18,8 @@ public sealed class FarmSimulation
 {
     private readonly FarmField[] _fields;
     private readonly Dictionary<FieldId, FarmField> _fieldsById;
-    private readonly Vehicle[] _vehicles;
+    private readonly List<Vehicle> _vehicles = [];
+    private readonly List<FarmImplement> _implements = [];
     private readonly List<LoggedCommand> _commands;
     private readonly List<Alert> _alerts = [];
     private readonly RoutePlanner _routes;
@@ -53,18 +54,12 @@ public sealed class FarmSimulation
         Farmyards = map.Farmyards;
         var yard = Farmyards[0].Position;
         YardPose = new VehiclePose(yard.X, yard.Y, 0, -1, false);
-        MountedImplements AtStart(VehicleConfig vehicle) => (vehicle.Attached ?? []).Aggregate(
-            new MountedImplements(vehicle.MountPoints), (mounted, a) => mounted.With(config.Implements.First(i => i.Id == a.Implement), new MountPlace(a.Point)));
-        _vehicles = config.Vehicles
-            .Select((v, i) => new Vehicle(this, new VehicleId(i + 1), v.Name, v.Kind, AtStart(v), new DrivingSpeeds(v.RoadSpeedKmPerHour, v.FieldSpeedKmPerHour), YardPose, graph.Yard,
-                v.Tank is { } tank ? new VehicleTank(new GrainContainer(tank.CapacityGrams(config.Grain)), tank.UnloadGramsPerSecond) : null))
-            .ToArray();
-        Implements = config.Implements
-            .Select(implement => new FarmImplement(implement, implement.Tank is { } tank ? new GrainContainer(tank.CapacityGrams(config.Grain)) : null))
-            .ToArray();
         Trailers = new FieldTrailers(this);
         Support = new JobSupport(this);
         _stepCommands = new StepCommands(this);
+        foreach (var vehicle in config.Start.Vehicles)
+            AddVehicle(TypeOf(vehicle.Type)!, (vehicle.Attached ?? []).Select(a => (NewImplement(TypeOf(a.Implement)!), a.Point)));
+        foreach (var implement in config.Start.Implements) NewImplement(TypeOf(implement)!);
     }
 
     private FarmSimulation(FarmSimulation other)
@@ -83,11 +78,11 @@ public sealed class FarmSimulation
         _jobsAdded = other._jobsAdded;
         _fields = other._fields.Select(f => new FarmField(f, this)).ToArray();
         _fieldsById = _fields.ToDictionary(f => f.Pixels.Field.Id);
-        Implements = other.Implements.Select(i => new FarmImplement(i)).ToArray();
+        _implements = [.. other._implements.Select(i => new FarmImplement(i))];
         Trailers = new FieldTrailers(this);
         Support = new JobSupport(this);
         _stepCommands = new StepCommands(this);
-        _vehicles = other._vehicles.Select(v => new Vehicle(v, this)).ToArray();
+        foreach (var vehicle in other._vehicles) _vehicles.Add(new Vehicle(vehicle, this));
     }
 
     public WorldMap World { get; }
@@ -99,11 +94,17 @@ public sealed class FarmSimulation
     /// <summary>In the map file's order.</summary>
     public IReadOnlyList<FarmField> Fields => _fields;
 
-    /// <summary>In the config's order.</summary>
+    /// <summary>Every type of vehicle there is, in the config's order.</summary>
+    public IReadOnlyList<VehicleType> VehicleTypes => _config.VehicleTypes;
+
+    /// <summary>Every type of implement there is, in the config's order.</summary>
+    public IReadOnlyList<ImplementType> ImplementTypes => _config.ImplementTypes;
+
+    /// <summary>In the order they came to the farm. More can come at any time, but none leaves.</summary>
     public IReadOnlyList<Vehicle> Vehicles => _vehicles;
 
-    /// <summary>All implements, attached or not, in the config's order.</summary>
-    public IReadOnlyList<FarmImplement> Implements { get; }
+    /// <summary>All implements, attached or not, in the order they came to the farm. More can come at any time, but none leaves.</summary>
+    public IReadOnlyList<FarmImplement> Implements => _implements;
 
     /// <summary>Every command applied so far. Starting again and applying them at their times gives the same state.</summary>
     public IReadOnlyList<LoggedCommand> Commands => _commands;
@@ -139,7 +140,7 @@ public sealed class FarmSimulation
         HolderOf(id) is { } holder && holder != except || AttacherOf(id) is { } attacher && attacher != except;
 
     /// <summary>The vehicle that is just attaching an implement, if there is one.</summary>
-    internal Vehicle? AttacherOf(ImplementId id) => Array.Find(_vehicles, v => v.Activity is ChangingImplement { Step: AttachImplement attach } && attach.Implement == id);
+    internal Vehicle? AttacherOf(ImplementId id) => _vehicles.Find(v => v.Activity is ChangingImplement { Step: AttachImplement attach } && attach.Implement == id);
 
     /// <summary>How long a vehicle may be blocked without an alert for the player.</summary>
     internal long BlockedAlertMs => (long)(_config.BlockedAlertMinutes * 60_000);
@@ -202,6 +203,8 @@ public sealed class FarmSimulation
         {
             VehicleCommand to => _vehicles.FirstOrDefault(v => v.Id == to.Vehicle) is { } vehicle ? Apply(to, vehicle) : $"There is no {to.Vehicle}.",
             JobCommand about => Field(about.Field) is { } field && field.Job(about.Job) is { } job ? Apply(about, field, job) : "The job is already done.",
+            AddVehicle add => Apply(add),
+            AddImplement add => Apply(add),
             _ => throw new ArgumentException($"Unknown command {command.GetType().Name}.", nameof(command)),
         };
         if (refusal is not null) return refusal;
@@ -209,6 +212,41 @@ public sealed class FarmSimulation
         // Whatever the command set off right now has happened when this returns.
         AdvanceTo(NowMs);
         return null;
+    }
+
+    private string? Apply(AddVehicle command)
+    {
+        if (TypeOf(command.Type) is not { } type) return $"There is no vehicle type '{command.Type}'.";
+        AddVehicle(type, []);
+        return null;
+    }
+
+    private string? Apply(AddImplement command)
+    {
+        if (TypeOf(command.Type) is not { } type) return $"There is no implement type '{command.Type}'.";
+        NewImplement(type);
+        return null;
+    }
+
+    private VehicleType? TypeOf(VehicleTypeId id) => _config.VehicleTypes.FirstOrDefault(t => t.Id == id);
+
+    private ImplementType? TypeOf(ImplementTypeId id) => _config.ImplementTypes.FirstOrDefault(t => t.Id == id);
+
+    /// <summary>Adds a vehicle to the farm, parked in the first farmyard.</summary>
+    private void AddVehicle(VehicleType type, IEnumerable<(Implement Implement, MountPoint Point)> attached)
+    {
+        var mounted = attached.Aggregate(new MountedImplements(type.MountPoints), (sofar, a) => sofar.With(a.Implement, new MountPlace(a.Point)));
+        var number = _vehicles.Count(v => v.Type.Id == type.Id) + 1;
+        var tank = type.Tank is { } config ? new VehicleTank(new GrainContainer(config.CapacityGrams(_config.Grain)), config.UnloadGramsPerSecond) : null;
+        _vehicles.Add(new Vehicle(this, new VehicleId(_vehicles.Count + 1), $"{type.Name} {number}", type, mounted, YardPose, TravelGraph.Yard, tank));
+    }
+
+    /// <summary>Adds an implement to the farm, kept in the first farmyard unless a vehicle starts with it.</summary>
+    private Implement NewImplement(ImplementType type)
+    {
+        var implement = type.Create(_implements.Count(i => i.Implement.Type.Id == type.Id) + 1);
+        _implements.Add(new FarmImplement(implement, type.Tank is { } tank ? new GrainContainer(tank.CapacityGrams(_config.Grain)) : null));
+        return implement;
     }
 
     private string? Apply(VehicleCommand command, Vehicle vehicle)
@@ -287,7 +325,7 @@ public sealed class FarmSimulation
     public ulong StateHash()
     {
         var hash = Ground.StateHash();
-        foreach (var value in new long[] { NowMs, _stepsAdded, _jobsAdded, FarmyardGrain.Grams }.Concat(_fields.SelectMany(f => f.StateToHash())).Concat(_vehicles.SelectMany(v => v.StateToHash())).Concat(Implements.SelectMany(i => i.StateToHash())))
+        foreach (var value in new long[] { NowMs, _stepsAdded, _jobsAdded, FarmyardGrain.Grams }.Concat(_fields.SelectMany(f => f.StateToHash())).Concat(_vehicles.SelectMany(v => v.StateToHash())).Concat(Implements.SelectMany(i => i.StateToHash().Prepend(ImplementTypes.TakeWhile(t => t.Id != i.Implement.Type.Id).Count()))))
             hash = (hash ^ (ulong)value) * 1099511628211UL;
         return hash;
     }

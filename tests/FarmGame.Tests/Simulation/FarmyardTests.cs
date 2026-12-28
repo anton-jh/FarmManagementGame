@@ -11,7 +11,7 @@ public sealed class FarmyardTests
 
     private readonly FarmSimulation _farm = new(Map(), Config);
 
-    private static long ChangeMs => (long)(Config.Implements.Single(i => i.Id == DrillImplement).ChangeSeconds * 1000);
+    private static long ChangeMs => (long)(Config.ImplementTypes.Single(t => t.Id.Value == "drill").ChangeSeconds * 1000);
 
     private Vehicle Vehicle(VehicleId id) => _farm.Vehicles.Single(v => v.Id == id);
 
@@ -133,6 +133,6 @@ public sealed class FarmyardTests
     {
         var json = File.ReadAllText(ConfigPath).Replace("\"changeSeconds\": 30,", $"\"changeSeconds\": {seconds},");
         var error = Assert.Throws<InvalidDataException>(() => PrototypeConfig.Parse(json, "farm.json"));
-        Assert.Contains("'trailer1' can't have a negative 'changeSeconds'", error.Message);
+        Assert.Contains("'trailer' can't have a negative 'changeSeconds'", error.Message);
     }
 }

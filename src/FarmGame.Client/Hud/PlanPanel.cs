@@ -105,12 +105,12 @@ public sealed partial class PlanPanel : PanelContainer
     private void ShowState(Vehicle vehicle)
     {
         _state.Begin();
-        if (_orders.Forecast is { } forecast)
+        if (_orders.Forecast is { } forecast && forecast.AtStart(vehicle.Id) is { } atStart)
         {
             var entries = forecast.Of(vehicle.Id);
             var selected = SelectedPlace(vehicle) is { } place ? vehicle.Steps[place] : null;
             var last = selected is null ? entries.LastOrDefault() : entries.LastOrDefault(e => e.Step?.Id == selected.Id);
-            var after = last?.After ?? forecast.AtStart(vehicle.Id);
+            var after = last?.After ?? atStart;
             var name = selected is null ? "its plan" : HudText.Name(selected, _simulation);
             _when.Text = last switch
             {

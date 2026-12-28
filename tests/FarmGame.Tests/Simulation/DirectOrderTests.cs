@@ -342,7 +342,7 @@ public sealed class DirectOrderTests
         Assert.IsType<Driving>(Tractor1.Activity);
         var before = _farm.StateHash();
         Assert.Equal("Tractor 1 is on a road.", _farm.Apply(new AddDetachInPlace(Cultivator, CultivatorImplement) { At = QueuePlace.Now }));
-        Assert.Equal("Tractor 1 won't have Seed drill then.", _farm.Apply(new AddDetachInPlace(Cultivator, DrillImplement) { At = QueuePlace.Now }));
+        Assert.Equal("Tractor 1 won't have Seed drill 1 then.", _farm.Apply(new AddDetachInPlace(Cultivator, DrillImplement) { At = QueuePlace.Now }));
         Assert.Equal(before, _farm.StateHash());
 
         // After the work it stands beside the field, on the road.
@@ -379,7 +379,7 @@ public sealed class DirectOrderTests
     /// <summary>Two combines and three tractors whose plans are interrupted in every way there is.</summary>
     private static FarmSimulation Play(long endMs, Func<long> step)
     {
-        var farm = new FarmSimulation(Map(), ShippedConfig);
+        var farm = new FarmSimulation(Map(), LargerConfig);
         var (x, y) = (565.5, 120.5);
         (long AtMs, Command Command)[] game =
         [

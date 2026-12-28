@@ -31,21 +31,20 @@ public sealed class FollowingTests
     /// <summary>A tractor for each tool, and fields of stubble where nothing grows.</summary>
     private static FarmSimulation Farm(params Tool[] tools)
     {
-        var implement = Config.Implements.First(i => i.Id == CultivatorImplement);
-        var tractor = Config.Vehicles.First(v => v.Name == "Tractor 1");
+        var implement = Config.ImplementTypes.First(t => t.Id.Value == "cultivator");
         return new FarmSimulation(Map(), Config with
         {
             StartCovers = ValueList.Of(GroundCover.Stubble),
             Growth = ValueList<GrowthRule>.Empty,
-            Implements = tools.Select((t, i) => implement with
+            ImplementTypes = tools.Select((t, i) => implement with
             {
-                Id = new ImplementId($"t{i}"),
+                Id = new ImplementTypeId($"t{i}"), Name = $"t{i}",
                 Work = implement.Work! with
                 {
                     WorkingWidthMetres = t.WidthMetres, SpeedKmPerHour = t.SpeedKmPerHour, MinSpeedKmPerHour = t.SpeedKmPerHour / 2, WorksOn = t.WorksOn.ToValueList(), Leaves = t.Leaves,
                 },
             }).ToValueList(),
-            Vehicles = tools.Select((_, i) => tractor with { Name = $"T{i + 1}", Attached = ValueList.Of(new AttachedConfig(new ImplementId($"t{i}"), MountPoint.Hitch)) }).ToValueList(),
+            Start = new FarmStart(tools.Select((_, i) => new StartVehicle(new VehicleTypeId("tractor"), [new StartAttached(new ImplementTypeId($"t{i}"), MountPoint.Hitch)])).ToValueList(), []),
         });
     }
 

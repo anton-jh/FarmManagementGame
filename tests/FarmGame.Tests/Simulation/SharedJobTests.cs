@@ -17,13 +17,12 @@ public sealed class SharedJobTests
     /// <summary>Four tractors with cultivators of different widths and speeds, and fields of stubble.</summary>
     private static FarmSimulation Farm(params (double WidthMetres, double SpeedKmPerHour)[] cultivators)
     {
-        var implement = Config.Implements.First(i => i.Id == CultivatorImplement);
-        var tractor = Config.Vehicles.First(v => v.Name == "Tractor 1");
+        var implement = Config.ImplementTypes.First(t => t.Id.Value == "cultivator");
         return new FarmSimulation(Map(), Config with
         {
             StartCovers = ValueList.Of(GroundCover.Stubble),
-            Implements = cultivators.Select((c, i) => implement with { Id = new ImplementId($"c{i}"), Work = implement.Work! with { WorkingWidthMetres = c.WidthMetres, SpeedKmPerHour = c.SpeedKmPerHour } }).ToValueList(),
-            Vehicles = cultivators.Select((_, i) => tractor with { Name = $"T{i + 1}", Attached = ValueList.Of(new AttachedConfig(new ImplementId($"c{i}"), MountPoint.Hitch)) }).ToValueList(),
+            ImplementTypes = cultivators.Select((c, i) => implement with { Id = new ImplementTypeId($"c{i}"), Name = $"c{i}", Work = implement.Work! with { WorkingWidthMetres = c.WidthMetres, SpeedKmPerHour = c.SpeedKmPerHour } }).ToValueList(),
+            Start = new FarmStart(cultivators.Select((_, i) => new StartVehicle(new VehicleTypeId("tractor"), [new StartAttached(new ImplementTypeId($"c{i}"), MountPoint.Hitch)])).ToValueList(), []),
         });
     }
 

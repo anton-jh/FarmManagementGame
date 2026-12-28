@@ -6,7 +6,7 @@ using FarmGame.Core.Maps.Content;
 
 namespace FarmGame.Core.Simulation;
 
-/// <summary>A vehicle's place in the config's list, counted from 1.</summary>
+/// <summary>A vehicle's place among all that have come to the farm, counted from 1.</summary>
 public readonly record struct VehicleId(int Value) : IComparable<VehicleId>
 {
     public int CompareTo(VehicleId other) => Value.CompareTo(other.Value);
@@ -31,25 +31,25 @@ public sealed class Vehicle : IEventHandler
     /// <summary>Whether the player sent it to where it stands.</summary>
     private bool _isAtChosenSpot;
 
-    internal Vehicle(FarmSimulation farm, VehicleId id, string name, VehicleKind kind, MountedImplements mounted, DrivingSpeeds speeds, VehiclePose pose, Place place, VehicleTank? tank)
+    internal Vehicle(FarmSimulation farm, VehicleId id, string name, VehicleType type, MountedImplements mounted, VehiclePose pose, Place place, VehicleTank? tank)
     {
         _farm = farm;
         Id = id;
         Name = name;
-        Kind = kind;
+        Type = type;
         Mounted = mounted;
-        _speeds = speeds;
+        _speeds = new DrivingSpeeds(type.RoadSpeedKmPerHour, type.FieldSpeedKmPerHour);
         _pose = pose;
         _place = place;
         _tank = tank;
         _queue = new StepQueue(farm);
         FieldWork = new FieldWorker(this, farm);
         Support = new SupportWorker(this, farm);
-        Activity = new Standing(0, null, null);
+        Activity = new Standing(farm.NowMs, null, null);
     }
 
     internal Vehicle(Vehicle other, FarmSimulation farm)
-        : this(farm, other.Id, other.Name, other.Kind, other.Mounted, other._speeds, other._pose, other._place, other._tank is { } tank ? tank with { Grain = new GrainContainer(tank.Grain) } : null)
+        : this(farm, other.Id, other.Name, other.Type, other.Mounted, other._pose, other._place, other._tank is { } tank ? tank with { Grain = new GrainContainer(tank.Grain) } : null)
     {
         _queue = new StepQueue(other._queue, farm);
         _isAtChosenSpot = other._isAtChosenSpot;
@@ -71,7 +71,7 @@ public sealed class Vehicle : IEventHandler
 
     public string Name { get; }
 
-    public VehicleKind Kind { get; }
+    public VehicleType Type { get; }
 
     /// <summary>The implements attached now.</summary>
     public MountedImplements Mounted { get; private set; }
@@ -211,6 +211,7 @@ public sealed class Vehicle : IEventHandler
     {
         var pose = PoseAt(_farm.NowMs);
         yield return Id.Value;
+        yield return _farm.VehicleTypes.TakeWhile(t => t.Id != Type.Id).Count();
         yield return Activity switch { Standing => 0, Driving => 1, Working => 2, Emptying => 3, ChangingImplement => 4, _ => throw new InvalidOperationException($"Unknown activity {Activity}.") };
         yield return Activity.StartMs;
         yield return _farm.Events.NextMs(this) ?? -1;

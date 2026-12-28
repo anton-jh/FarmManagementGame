@@ -16,10 +16,18 @@ public sealed class FarmSimulationTests
 
     internal static PrototypeConfig ShippedConfig => PrototypeConfig.Parse(File.ReadAllText(ConfigPath), "prototype-farm.json");
 
-    /// <summary>The shipped config with tanks that never fill, for tests that aren't about grain.</summary>
-    internal static PrototypeConfig Config => ShippedConfig with
+    /// <summary>The shipped config with two combines, three tractors and enough implements for them.</summary>
+    internal static PrototypeConfig LargerConfig => ShippedConfig with
     {
-        Vehicles = ShippedConfig.Vehicles.Select(v => v with { Tank = v.Tank is { } tank ? tank with { CapacityLitres = 1e9, CapacityKg = 1e9 } : null }).ToValueList(),
+        Start = new FarmStart(
+            [.. Enumerable.Repeat(new StartVehicle(new("combine"), [new StartAttached(new("header"), MountPoint.Header)]), 2), .. Enumerable.Repeat(new StartVehicle(new("tractor")), 3)],
+            [new("cultivator"), new("cultivator"), new("drill"), new("harrow"), new("frontCultivator"), new("trailer"), new("trailer")]),
+    };
+
+    /// <summary>The larger config with tanks that never fill, for tests that aren't about grain.</summary>
+    internal static PrototypeConfig Config => LargerConfig with
+    {
+        VehicleTypes = ShippedConfig.VehicleTypes.Select(v => v with { Tank = v.Tank is { } tank ? tank with { CapacityLitres = 1e9, CapacityKg = 1e9 } : null }).ToValueList(),
     };
 
     /// <summary>Four 3 ha fields along a road from the farmyard.</summary>
@@ -43,8 +51,8 @@ public sealed class FarmSimulationTests
     internal static readonly VehicleId Combine = new(1), Combine2 = new(2), Cultivator = new(3), Cultivator2 = new(4), Drill = new(5);
 
     /// <summary>What the tests attach to the tractor of the same name.</summary>
-    internal static readonly ImplementId CultivatorImplement = new("cultivator1"), Cultivator2Implement = new("cultivator2"), DrillImplement = new("drill1"),
-        Harrow = new("harrow1"), FrontCultivator = new("frontCultivator1"), Header1 = new("header1"), Header2 = new("header2");
+    internal static readonly ImplementId CultivatorImplement = new("cultivator-1"), Cultivator2Implement = new("cultivator-2"), DrillImplement = new("drill-1"),
+        Harrow = new("harrow-1"), FrontCultivator = new("frontCultivator-1"), Header1 = new("header-1"), Header2 = new("header-2");
 
     internal static readonly MountPlace Hitch = new(MountPoint.Hitch), Rear = new(MountPoint.RearThreePoint), Front = new(MountPoint.FrontThreePoint),
         Header = new(MountPoint.Header),
@@ -237,33 +245,34 @@ public sealed class FarmSimulationTests
         Enumerable.Range(0, ground.TileColumns * ground.TileRows).Select(i => ground.TileRevision(i % ground.TileColumns, i / ground.TileColumns)).ToArray();
 
     [Theory]
-    [InlineData("\"speedKmPerHour\": 6", "\"speedKmPerHour\": 0", "farm.json: 'header1' must have a positive 'speedKmPerHour', got 0.")]
-    [InlineData("\"minSpeedKmPerHour\": 3", "\"minSpeedKmPerHour\": 6.5", "farm.json: 'header1' must have a positive 'minSpeedKmPerHour' no higher than its speed, got 6.5.")]
-    [InlineData("\"worksOn\": [\"ripeCrop\"]", "\"worksOn\": []", "farm.json: 'header1' has nothing in 'worksOn'.")]
-    [InlineData("\"worksOn\": [\"ripeCrop\"]", "\"worksOn\": [\"stubble\"]", "farm.json: 'header1' has the same ground in 'worksOn' and 'passesOver'.")]
-    [InlineData("\"implement\": \"header2\"", "\"implement\": \"header1\"", "farm.json: 'header1' is attached twice.")]
-    [InlineData("\"implement\": \"header2\"", "\"implement\": \"drill1\"", "farm.json: 'Combine 2' can't start with 'drill1' at that mounting point.")]
-    [InlineData("\"rearThreePoint\", \"hitch\"]", "\"hitch\", \"hitch\"]", "farm.json: 'Tractor 1' has the same mounting point twice in 'mountPoints'.")]
-    [InlineData("\"id\": \"header2\"", "\"id\": \"drill1\"", "farm.json: there are two implements called 'drill1'.")]
-    [InlineData("\"Combine 2\"", "\"Combine 1\"", "farm.json: there are two vehicles called 'Combine 1'.")]
-    [InlineData("\"Tractor 3\", \"kind\": \"tractor\", \"roadSpeedKmPerHour\": 40", "\"Tractor 3\", \"kind\": \"tractor\", \"roadSpeedKmPerHour\": 10", "farm.json: 'Tractor 3' must have a 'roadSpeedKmPerHour' no lower than its field speed, got 10.")]
+    [InlineData("\"speedKmPerHour\": 6", "\"speedKmPerHour\": 0", "farm.json: 'header' must have a positive 'speedKmPerHour', got 0.")]
+    [InlineData("\"minSpeedKmPerHour\": 3", "\"minSpeedKmPerHour\": 6.5", "farm.json: 'header' must have a positive 'minSpeedKmPerHour' no higher than its speed, got 6.5.")]
+    [InlineData("\"worksOn\": [\"ripeCrop\"]", "\"worksOn\": []", "farm.json: 'header' has nothing in 'worksOn'.")]
+    [InlineData("\"worksOn\": [\"ripeCrop\"]", "\"worksOn\": [\"stubble\"]", "farm.json: 'header' has the same ground in 'worksOn' and 'passesOver'.")]
+    [InlineData("{ \"type\": \"tractor\" }", "{ \"type\": \"plough\" }", "farm.json: 'start' has a vehicle of a type that doesn't exist: 'plough'.")]
+    [InlineData("\"implements\": [\"cultivator\"", "\"implements\": [\"plough\"", "farm.json: 'start' has an implement of a type that doesn't exist: 'plough'.")]
+    [InlineData("\"implement\": \"header\"", "\"implement\": \"drill\"", "farm.json: a 'combine' in 'start' can't have a 'drill' at that mounting point.")]
+    [InlineData("\"rearThreePoint\", \"hitch\"]", "\"hitch\", \"hitch\"]", "farm.json: 'tractor' has the same mounting point twice in 'mountPoints'.")]
+    [InlineData("\"id\": \"harrow\"", "\"id\": \"drill\"", "farm.json: there are two implement types with the ID 'drill'.")]
+    [InlineData("\"name\": \"Combine\"", "\"name\": \"Tractor\"", "farm.json: there are two vehicle types called 'Tractor'.")]
+    [InlineData("\"roadSpeedKmPerHour\": 40", "\"roadSpeedKmPerHour\": 10", "farm.json: 'tractor' must have a 'roadSpeedKmPerHour' no lower than its field speed, got 10.")]
     [InlineData("\"forecastDays\": 120", "\"forecastDays\": 0", "farm.json: 'forecastDays' must be from 1 to 3650, got 0.")]
     [InlineData("\"fieldWeight\": 3", "\"fieldWeight\": 0.5", "farm.json: 'driving' must have a 'fieldWeight' of at least 1, got 0.5.")]
     [InlineData("\"hours\": 240", "\"hours\": -1", "farm.json: 'growth' has a rule with 'hours' -1; it must be positive.")]
     [InlineData("\"yieldKgPerHa\": 8000", "\"yieldKgPerHa\": 0", "farm.json: 'grain' must have a positive 'yieldKgPerHa', got 0.")]
-    [InlineData("\"capacityKg\": 9000", "\"capacityKg\": -1", "farm.json: 'Combine 1' must have a tank with a positive 'capacityKg', got -1.")]
-    [InlineData("\"capacityKg\": 9000", "\"capacityKg\": 50", "farm.json: 'Combine 1' has a tank that is too small for 10 m of harvest.")]
-    [InlineData("\"capacityKg\": 9000, \"unloadKgPerSecond\": 100", "\"capacityKg\": 9000, \"unloadKgPerSecond\": 0", "farm.json: 'Combine 1' must have a tank with an 'unloadKgPerSecond' of at least 0.001, got 0.")]
-    [InlineData("\"tank\": { \"capacityLitres\": 12500", "\"tanks\": { \"capacityLitres\": 12500", "farm.json: 'Combine 1' has a header mounting point and needs a 'tank'.")]
-    [InlineData("\"tank\": { \"capacityLitres\": 26000", "\"tanks\": { \"capacityLitres\": 26000", "farm.json: 'trailer1' must have a 'tank' if it is a 'trailer', and only then.")]
-    [InlineData("\"kind\": \"trailer\"", "\"kind\": \"tillage\"", "farm.json: 'trailer1' must have 'work', unless it is a 'trailer'.")]
-    [InlineData("\"capacityKg\": 18000", "\"capacityKg\": 0", "farm.json: 'trailer1' must have a tank with a positive 'capacityKg', got 0.")]
+    [InlineData("\"capacityKg\": 9000", "\"capacityKg\": -1", "farm.json: 'combine' must have a tank with a positive 'capacityKg', got -1.")]
+    [InlineData("\"capacityKg\": 9000", "\"capacityKg\": 50", "farm.json: 'combine' has a tank that is too small for 10 m of harvest.")]
+    [InlineData("\"capacityKg\": 9000, \"unloadKgPerSecond\": 100", "\"capacityKg\": 9000, \"unloadKgPerSecond\": 0", "farm.json: 'combine' must have a tank with an 'unloadKgPerSecond' of at least 0.001, got 0.")]
+    [InlineData("\"tank\": { \"capacityLitres\": 12500", "\"tanks\": { \"capacityLitres\": 12500", "farm.json: 'combine' has a header mounting point and needs a 'tank'.")]
+    [InlineData("\"tank\": { \"capacityLitres\": 26000", "\"tanks\": { \"capacityLitres\": 26000", "farm.json: 'trailer' must have a 'tank' if it is a 'trailer', and only then.")]
+    [InlineData("\"kind\": \"trailer\"", "\"kind\": \"tillage\"", "farm.json: 'trailer' must have 'work', unless it is a 'trailer'.")]
+    [InlineData("\"capacityKg\": 18000", "\"capacityKg\": 0", "farm.json: 'trailer' must have a tank with a positive 'capacityKg', got 0.")]
     [InlineData("\"besideMetres\": 6", "\"besideMetres\": 2", "farm.json: 'support' must have 'besideMetres' of more than half the widest header, got 2.")]
     [InlineData("\"behindMetres\": 16", "\"behindMetres\": 0", "farm.json: 'support' must have a positive 'behindMetres', got 0.")]
     [InlineData("\"fullShare\": 0.95", "\"fullShare\": 1.5", "farm.json: 'support' must have a 'fullShare' above 0.5 and up to 1, got 1.5.")]
     [InlineData("\"supportStandingCropWeight\": 5", "\"supportStandingCropWeight\": 0.5", "farm.json: 'driving' must have a 'supportStandingCropWeight' of at least 1, got 0.5.")]
     [InlineData("\"blockedAlertMinutes\": 5", "\"blockedAlertMinutes\": -1", "farm.json: 'blockedAlertMinutes' can't be negative, got -1.")]
-    [InlineData("\"fits\": [\"header\"]", "\"fits\": [\"hitch\"]", "farm.json: 'header1' harvests, so it can only fit a 'header' mounting point.")]
+    [InlineData("\"fits\": [\"header\"]", "\"fits\": [\"hitch\"]", "farm.json: 'header' harvests, so it can only fit a 'header' mounting point.")]
     [InlineData("\"from\": \"youngCrop\"", "\"from\": \"ripeCrop\"", "farm.json: 'growth' can't have a rule from 'ripeCrop', which is ready to harvest.")]
     public void A_bad_config_is_refused_naming_the_file_and_value(string good, string bad, string message)
     {

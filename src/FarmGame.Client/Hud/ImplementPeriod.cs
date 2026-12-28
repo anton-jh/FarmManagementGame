@@ -7,11 +7,12 @@ namespace FarmGame.Client.Hud;
 /// <param name="EndMs">Null if it keeps them for as long as anybody knows.</param>
 public sealed record ImplementPeriod(string Names, long StartMs, long? EndMs)
 {
-    /// <summary>All of them for a vehicle, in time order. Times without any implement are left out.</summary>
+    /// <summary>All of them for a vehicle, in time order. Times without any implement are left out, and there are none for a vehicle the forecast doesn't know yet.</summary>
     public static List<ImplementPeriod> Of(VehicleId vehicle, Forecast forecast)
     {
         var periods = new List<ImplementPeriod>();
-        var (mounted, startMs) = (forecast.AtStart(vehicle).Mounted, forecast.StartMs);
+        if (forecast.AtStart(vehicle) is not { Mounted: var mounted }) return periods;
+        var startMs = forecast.StartMs;
         foreach (var entry in forecast.Of(vehicle))
         {
             if (entry.After.Mounted.Equals(mounted) || entry.EndMs is not { } changedMs) continue;

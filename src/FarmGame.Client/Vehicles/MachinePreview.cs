@@ -68,14 +68,20 @@ public sealed partial class MachinePreview : TextureRect
         // What is attached is replaced as a whole when it changes.
         if (_shown is { } shown && shown.Vehicle == vehicle && shown.Mounted.Equals(mounted)) return;
         _shown = (vehicle, mounted);
-        Picture([(_models.Of(vehicle), 0, null), .. mounted.Items.Select(i => (_models.Of(i.Implement.Id), MachineModels.BehindMetres(mounted, i.Implement.Id), (ImplementId?)i.Implement.Id))], _models.ShapeOf(vehicle, mounted));
+        Picture([(_models.Of(vehicle.Type), 0, null), .. mounted.Items.Select(i => (_models.Of(i.Implement.Type), MachineModels.BehindMetres(mounted, i.Implement.Id), (ImplementId?)i.Implement.Id))], _models.ShapeOf(vehicle, mounted));
     }
 
     public void Show(Implement implement)
     {
-        var model = _models.Of(implement.Id);
+        var model = _models.Of(implement.Type);
         Picture([(model, 0, implement.Id)], model.GetAabb());
     }
+
+    public void Show(VehicleType type) => ShowAlone(_models.Of(type));
+
+    public void Show(ImplementType type) => ShowAlone(_models.Of(type));
+
+    private void ShowAlone(ArrayMesh model) => Picture([(model, 0, null)], model.GetAabb());
 
     /// <summary>Marks these implements and no others.</summary>
     public void Mark(IReadOnlyCollection<ImplementId> implements)

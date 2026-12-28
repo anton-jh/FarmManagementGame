@@ -20,6 +20,9 @@ public sealed partial class Timeline : Control
     private const float DriveInset = 10;
     private const float MinTickPx = 90;
     private const float NowShare = 0.12f;
+
+    /// <summary>How many vehicles are seen at once outside the planning view. Half a row shows that there are more to scroll to.</summary>
+    private const float MostRows = 8.5f;
     private const int FontSize = 15;
     private const double ZoomStep = 1.25;
     private const double HourMs = 3_600_000;
@@ -41,10 +44,11 @@ public sealed partial class Timeline : Control
     private readonly List<(long Ms, bool IsMidnight)> _ticks = [];
     private readonly Dictionary<long, string> _tickText = [];
     private readonly Dictionary<string, float> _nameWidths = [];
-    private readonly List<ImplementPeriod>[] _periods;
+    private readonly List<List<ImplementPeriod>> _periods = [];
+    private int _rows;
     private double _spanMs = 2 * DayMs;
 
-    /// <summary>How far ahead and down the planning view is scrolled.</summary>
+    /// <summary>How far ahead and down it is scrolled.</summary>
     private double _aheadMs;
     private float _downPx;
 
@@ -68,9 +72,8 @@ public sealed partial class Timeline : Control
         _planning = planning;
         _maxSpanMs = Math.Max(MinSpanMs, simulation.ForecastMs);
         ClipContents = true;
-        _periods = simulation.Vehicles.Select(_ => new List<ImplementPeriod>()).ToArray();
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        CustomMinimumSize = new Vector2(0, RowHeight * (simulation.Vehicles.Count + 1) + BarInset);
+        MakeRows();
         Resized += () => Look(_aheadMs, _downPx);
         planning.Changed += () => Look(_aheadMs, _downPx);
     }
@@ -90,8 +93,17 @@ public sealed partial class Timeline : Control
 
     private double MsAt(float x) => StartMs + (x - NamesWidth) / PxPerMs;
 
+    /// <summary>A row for every vehicle on the farm.</summary>
+    private void MakeRows()
+    {
+        _rows = _simulation.Vehicles.Count;
+        CustomMinimumSize = new Vector2(0, RowHeight * (Math.Min(_rows, MostRows) + 1) + BarInset);
+        QueueRedraw();
+    }
+
     public override void _Process(double delta)
     {
+        if (_rows != _simulation.Vehicles.Count) MakeRows();
         // Less than half a pixel can't be seen.
         var hasMoved = _simulation.NowMs != _drawnMs && (_drawnMs < 0 || (_simulation.NowMs - _drawnMs) * PxPerMs >= 0.5);
         if (!hasMoved && _drawnFront == Highlighted && _drawnForecast == _orders.Forecast && _drawnSpot == _drag.Target as PlanSpot) return;
@@ -106,7 +118,8 @@ public sealed partial class Timeline : Control
         if (_drawnForecast != _orders.Forecast)
         {
             _drawnForecast = _orders.Forecast;
-            for (var i = 0; i < _periods.Length; i++) _periods[i] = _drawnForecast is null ? [] : ImplementPeriod.Of(_simulation.Vehicles[i].Id, _drawnForecast);
+            _periods.Clear();
+            if (_drawnForecast is not null) _periods.AddRange(_simulation.Vehicles.Select(v => ImplementPeriod.Of(v.Id, _drawnForecast)));
         }
         var font = GetThemeDefaultFont();
         DrawLine(Vector2.Zero, new Vector2(Size.X, 0), HudTheme.Line);
@@ -124,7 +137,7 @@ public sealed partial class Timeline : Control
                 if (XAt(entry.StartMs) > Size.X) break;
                 DrawEntry(entry, top, font);
             }
-            if (_planning.IsOpen)
+            if (_planning.IsOpen && i < _periods.Count)
                 foreach (var period in _periods[i]) DrawPeriod(period, top + RowHeight, font);
         }
 
@@ -264,7 +277,7 @@ public sealed partial class Timeline : Control
                 if (!right.Pressed && _rightPress is { IsDrag: false } && VehicleAt(right.Position) is { } clicked) _menu.Open(clicked, right.GlobalPosition);
                 _rightPress = right.Pressed ? (right.Position, false) : null;
                 break;
-            case InputEventMouseMotion motion when _planning.IsOpen && _rightPress is var (at, isDrag) && (isDrag || at.DistanceTo(motion.Position) >= HudTheme.DragStartPx):
+            case InputEventMouseMotion motion when _rightPress is var (at, isDrag) && (isDrag || at.DistanceTo(motion.Position) >= HudTheme.DragStartPx):
                 _rightPress = (at, true);
                 Look(_aheadMs - motion.Relative.X / PxPerMs, _downPx - motion.Relative.Y);
                 break;
@@ -280,7 +293,7 @@ public sealed partial class Timeline : Control
         if (_planning.IsOpen && IsInImplements(atPosition))
         {
             var ms = MsAt(atPosition.X);
-            return _periods[RowAt(atPosition)].Find(p => p.StartMs <= ms && !(ms >= p.EndMs))?.Names ?? "";
+            return _periods.ElementAtOrDefault(RowAt(atPosition))?.Find(p => p.StartMs <= ms && !(ms >= p.EndMs))?.Names ?? "";
         }
         if (EntryAt(vehicle, atPosition) is not { } entry) return "";
         return $"{HudText.Describe(entry, _simulation)}\n{HudText.DateTime(_simulation.DateAt(entry.StartMs))} {(entry.EndMs is { } endMs ? $"to {HudText.When(_simulation.DateAt(endMs), _simulation.DateAt(entry.StartMs))}" : "and no end in sight")}";
@@ -303,11 +316,11 @@ public sealed partial class Timeline : Control
         Look(_aheadMs + ms - MsAt(Math.Max(x, NamesWidth)), _downPx);
     }
 
-    /// <summary>Scrolls the planning view, at most to where the forecast ends and to the last row. Otherwise, now stays in its place.</summary>
+    /// <summary>Scrolls to the last row at most, and in the planning view ahead to where the forecast ends. Otherwise, now stays in its place.</summary>
     private void Look(double aheadMs, float downPx)
     {
         _aheadMs = _planning.IsOpen ? Math.Clamp(aheadMs, 0, Math.Max(0, _simulation.ForecastMs - _spanMs * (1 - NowShare))) : 0;
-        _downPx = _planning.IsOpen ? Math.Clamp(downPx, 0, Math.Max(0, RowHeight + RowPx * _simulation.Vehicles.Count - Size.Y)) : 0;
+        _downPx = Math.Clamp(downPx, 0, Math.Max(0, RowHeight + RowPx * _rows - Size.Y));
         QueueRedraw();
     }
 

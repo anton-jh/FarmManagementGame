@@ -15,17 +15,15 @@ public sealed partial class VehicleView : Node3D
 
     private readonly FarmSimulation _simulation;
     private readonly MapSurface _surface;
-    private readonly MeshInstance3D[] _vehicles;
-    private readonly MeshInstance3D[] _implements;
+    private readonly List<MeshInstance3D> _vehicles = [];
+    private readonly List<MeshInstance3D> _implements = [];
 
     public VehicleView(FarmSimulation simulation, MapSurface surface)
     {
         _simulation = simulation;
         _surface = surface;
         Models = new MachineModels(simulation);
-        _vehicles = simulation.Vehicles.Select(v => new MeshInstance3D { Mesh = Models.Of(v) }).ToArray();
-        _implements = simulation.Implements.Select(i => new MeshInstance3D { Mesh = Models.Of(i.Implement.Id) }).ToArray();
-        foreach (var node in _vehicles.Concat(_implements)) AddChild(node);
+        AddNew();
     }
 
     public MachineModels Models { get; }
@@ -33,13 +31,14 @@ public sealed partial class VehicleView : Node3D
     /// <summary>Places everything for the simulation's current time.</summary>
     public void Update()
     {
-        for (var i = 0; i < _vehicles.Length; i++)
+        AddNew();
+        for (var i = 0; i < _vehicles.Count; i++)
         {
             var vehicle = _simulation.Vehicles[i];
             _vehicles[i].Visible = vehicle.ParkedIn is null;
             if (_vehicles[i].Visible) _vehicles[i].Transform = Place(vehicle.PoseAt(_simulation.NowMs));
         }
-        for (var i = 0; i < _implements.Length; i++)
+        for (var i = 0; i < _implements.Count; i++)
         {
             var implement = _simulation.Implements[i];
             var holder = _simulation.HolderOf(implement.Implement.Id);
@@ -50,6 +49,20 @@ public sealed partial class VehicleView : Node3D
         }
     }
 
+    /// <summary>Makes a node for everything that has come to the farm.</summary>
+    private void AddNew()
+    {
+        while (_vehicles.Count < _simulation.Vehicles.Count) Add(_vehicles, Models.Of(_simulation.Vehicles[_vehicles.Count].Type));
+        while (_implements.Count < _simulation.Implements.Count) Add(_implements, Models.Of(_simulation.Implements[_implements.Count].Implement.Type));
+
+        void Add(List<MeshInstance3D> nodes, ArrayMesh model)
+        {
+            var node = new MeshInstance3D { Mesh = model };
+            nodes.Add(node);
+            AddChild(node);
+        }
+    }
+
     /// <summary>The <see cref="Vehicle"/> or standing <see cref="FarmImplement"/> under a screen position, if any. An attached implement counts as its vehicle.</summary>
     public object? At(Camera3D camera, Vector2 screen)
     {
@@ -57,8 +70,8 @@ public sealed partial class VehicleView : Node3D
         object? nearest = null;
         var nearestPx = float.PositiveInfinity;
         var nearestIsUnder = false;
-        for (var i = 0; i < _vehicles.Length; i++) Consider(_vehicles[i], _simulation.Vehicles[i]);
-        for (var i = 0; i < _implements.Length; i++)
+        for (var i = 0; i < _vehicles.Count; i++) Consider(_vehicles[i], _simulation.Vehicles[i]);
+        for (var i = 0; i < _implements.Count; i++)
         {
             var implement = _simulation.Implements[i];
             Consider(_implements[i], (object?)_simulation.HolderOf(implement.Implement.Id) ?? implement);
@@ -131,7 +144,7 @@ public sealed partial class VehicleView : Node3D
     private Aabb ShapeOf(object vehicleOrImplement) => vehicleOrImplement switch
     {
         Vehicle vehicle => Models.ShapeOf(vehicle, vehicle.Mounted),
-        FarmImplement implement => Models.Of(implement.Implement.Id).GetAabb(),
+        FarmImplement implement => Models.Of(implement.Implement.Type).GetAabb(),
         _ => throw NotAMachine(vehicleOrImplement),
     };
 

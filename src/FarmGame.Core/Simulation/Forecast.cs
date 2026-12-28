@@ -46,11 +46,11 @@ public sealed class Forecast
     /// <summary>How far ahead it looked.</summary>
     public long EndMs { get; }
 
-    /// <summary>How the vehicle was when the forecast was made.</summary>
-    public ForecastState AtStart(VehicleId vehicle) => _atStart[vehicle];
+    /// <summary>How the vehicle was when the forecast was made, or null if it came to the farm later.</summary>
+    public ForecastState? AtStart(VehicleId vehicle) => _atStart.GetValueOrDefault(vehicle);
 
-    /// <summary>What the vehicle will do, in time order, starting with what it is doing now. Standing without a step isn't listed.</summary>
-    public IReadOnlyList<ForecastEntry> Of(VehicleId vehicle) => _entries[vehicle];
+    /// <summary>What the vehicle will do, in time order, starting with what it is doing now. Standing without a step isn't listed. Nothing for a vehicle that came to the farm later.</summary>
+    public IReadOnlyList<ForecastEntry> Of(VehicleId vehicle) => _entries.GetValueOrDefault(vehicle) ?? (IReadOnlyList<ForecastEntry>)[];
 
     /// <param name="copy">A copy of the simulation, which is used up.</param>
     public static Forecast Run(FarmSimulation copy, CancellationToken cancellation = default)

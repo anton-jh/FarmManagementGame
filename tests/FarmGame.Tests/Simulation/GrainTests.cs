@@ -45,7 +45,7 @@ public sealed class GrainTests
     [Fact]
     public void A_combine_stops_where_its_tank_is_full_and_keeps_its_strip()
     {
-        var farm = new FarmSimulation(Map(), ShippedConfig);
+        var farm = new FarmSimulation(Map(), LargerConfig);
         Do(farm, new AddJob(Combine, Ripe));
         var combine = farm.Vehicles[0];
         AdvanceUntil(farm, () => combine.Activity is Standing);
@@ -69,7 +69,7 @@ public sealed class GrainTests
     [Fact]
     public void Each_full_tank_is_one_alert_whatever_others_do_on_the_field()
     {
-        var farm = new FarmSimulation(Map(), ShippedConfig);
+        var farm = new FarmSimulation(Map(), LargerConfig);
         Do(farm, new AddJob(Combine, Ripe));
         AdvanceUntil(farm, () => farm.Alerts.Count == 1);
         // Claims strip after strip beside the one that stands still.
@@ -82,8 +82,8 @@ public sealed class GrainTests
     [Fact]
     public void A_tank_is_full_at_its_volume_if_that_comes_first()
     {
-        var config = ShippedConfig;
-        var farm = new FarmSimulation(Map(), config with { Vehicles = config.Vehicles.Select(v => v with { Tank = v.Tank is { } t ? t with { CapacityLitres = 4000 } : null }).ToValueList() });
+        var config = LargerConfig;
+        var farm = new FarmSimulation(Map(), config with { VehicleTypes = config.VehicleTypes.Select(v => v with { Tank = v.Tank is { } t ? t with { CapacityLitres = 4000 } : null }).ToValueList() });
         Do(farm, new AddJob(Combine, Ripe));
         AdvanceUntil(farm, () => farm.Vehicles[0].Activity is Standing);
         // 4 m³ of 750 kg/m³.
@@ -93,7 +93,7 @@ public sealed class GrainTests
     [Fact]
     public void A_crop_that_is_cultivated_gives_no_grain()
     {
-        var farm = new FarmSimulation(Map(), ShippedConfig);
+        var farm = new FarmSimulation(Map(), LargerConfig);
         Do(farm, new AddAttachImplement(Cultivator, CultivatorImplement, Hitch));
         Do(farm, new AddJob(Cultivator, Ripe));
         AdvanceUntil(farm, () => farm.Vehicles[2].Steps.Count == 0);
@@ -103,7 +103,7 @@ public sealed class GrainTests
     [Fact]
     public void Emptying_takes_as_long_as_the_rate_says_and_the_work_can_be_taken_up_again()
     {
-        var farm = new FarmSimulation(Map(), ShippedConfig);
+        var farm = new FarmSimulation(Map(), LargerConfig);
         Do(farm, new AddJob(Combine, Ripe));
         var combine = farm.Vehicles[0];
         while (farm.Field(Ripe)!.Jobs.Count > 0)
@@ -138,7 +138,7 @@ public sealed class GrainTests
     [Fact]
     public void Breaking_off_while_emptying_keeps_the_rest_in_the_tank()
     {
-        var farm = new FarmSimulation(Map(), ShippedConfig);
+        var farm = new FarmSimulation(Map(), LargerConfig);
         Do(farm, new AddJob(Combine, Ripe));
         var combine = farm.Vehicles[0];
         AdvanceUntil(farm, () => combine.Activity is Standing);
@@ -156,7 +156,7 @@ public sealed class GrainTests
     [Fact]
     public void Emptying_nothing_is_done_at_once_and_needs_a_tank()
     {
-        var farm = new FarmSimulation(Map(), ShippedConfig);
+        var farm = new FarmSimulation(Map(), LargerConfig);
         Do(farm, new AddEmptyAtFarmyard(Combine));
         Assert.Empty(farm.Vehicles[0].Steps);
         Assert.Equal("Tractor 1 has no tank or trailer.", farm.Apply(new AddEmptyAtFarmyard(Cultivator)));
@@ -190,7 +190,7 @@ public sealed class GrainTests
 
     private static FarmSimulation Play(long endMs, Func<long> step, IEnumerable<(long, Command)> commands)
     {
-        var farm = new FarmSimulation(Map(), ShippedConfig);
+        var farm = new FarmSimulation(Map(), LargerConfig);
         foreach (var (atMs, command) in commands.Append((endMs, null!)))
         {
             while (farm.NowMs < Math.Min(atMs, endMs)) farm.AdvanceTo(Math.Min(Math.Min(atMs, endMs), farm.NowMs + step()));

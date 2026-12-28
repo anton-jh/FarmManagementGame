@@ -8,8 +8,8 @@ using FarmGame.Core.Simulation;
 
 namespace FarmGame.Bench;
 
-/// <summary>A farm with the prototype's vehicles and implements several times over, all with full queues.</summary>
-/// <param name="Copies">How many of each vehicle and implement there are.</param>
+/// <summary>A farm with several times the same vehicles and implements, all with full queues.</summary>
+/// <param name="Copies">How many times the farm has two combines, three tractors and their implements.</param>
 /// <param name="VehiclesPerJob">How many vehicles of the same kind share each job.</param>
 /// <param name="JobsPerField">How many jobs follow each other on a field, if the vehicles can work the ground again.</param>
 /// <param name="HasSupport">Whether tractors take the trailers and support the combines.</param>
@@ -24,7 +24,7 @@ internal sealed record BusyFarm(int Copies, int VehiclesPerJob, int JobsPerField
 
     public string Measure(CheckedMap map, PrototypeConfig config)
     {
-        var farm = new FarmSimulation(map, Multiply(config));
+        var farm = new FarmSimulation(map, Enlarge(config));
         FillQueues(farm);
 
         var copy = farm.Copy();
@@ -47,18 +47,16 @@ internal sealed record BusyFarm(int Copies, int VehiclesPerJob, int JobsPerField
             $"{farm.Vehicles.Count,3} vehicles, {VehiclesPerJob} on each job, up to {JobsPerField} jobs in a row on a field{(HasSupport ? ", with support" : "")}: {Hours} in-game hours {totalMs:0} ms, longest frame {longestMs:0} ms, forecast {forecast.Elapsed.TotalMilliseconds:0} ms ({working / frames:0.0} vehicles working on average)");
     }
 
-    private PrototypeConfig Multiply(PrototypeConfig config)
+    /// <summary>Two combines and three tractors with enough implements for them, as many times as there are copies.</summary>
+    private PrototypeConfig Enlarge(PrototypeConfig config)
     {
-        static ImplementId IdOf(ImplementId id, int copy) => new($"{id}-{copy}");
-        var copies = Enumerable.Range(1, Copies).ToList();
+        var combine = new StartVehicle(new("combine"), [new StartAttached(new("header"), MountPoint.Header)]);
+        var tractor = new StartVehicle(new("tractor"));
+        ValueList<StartVehicle> vehicles = [combine, combine, tractor, tractor, tractor];
+        ValueList<ImplementTypeId> implements = [new("cultivator"), new("cultivator"), new("drill"), new("harrow"), new("frontCultivator"), new("trailer"), new("trailer")];
         return config with
         {
-            Implements = copies.SelectMany(c => config.Implements.Select(i => i with { Id = IdOf(i.Id, c), Name = $"{i.Name}-{c}" })).ToValueList(),
-            Vehicles = copies.SelectMany(c => config.Vehicles.Select(v => v with
-            {
-                Name = $"{v.Name}-{c}",
-                Attached = v.Attached?.Select(a => a with { Implement = IdOf(a.Implement, c) }).ToValueList(),
-            })).ToValueList(),
+            Start = new FarmStart(Enumerable.Repeat(vehicles, Copies).SelectMany(v => v).ToValueList(), Enumerable.Repeat(implements, Copies).SelectMany(i => i).ToValueList()),
         };
     }
 
@@ -115,7 +113,7 @@ internal sealed record BusyFarm(int Copies, int VehiclesPerJob, int JobsPerField
     private static (string Name, WorkingImplements Working) ImplementsOf(Vehicle vehicle)
     {
         var implements = vehicle.MountedBefore(vehicle.Steps.Count).Items.Select(i => i.Implement).ToList();
-        return (string.Join(" + ", implements.Select(i => i.Name[..i.Name.LastIndexOf('-')])), new WorkingImplements(implements));
+        return (string.Join(" + ", implements.Select(i => i.Type.Name)), new WorkingImplements(implements));
     }
 
     private static void Give(FarmSimulation farm, Command command)

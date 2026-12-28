@@ -11,53 +11,46 @@
   // "minSpeedKmPerHour" is how slowly it can work when it has to wait for the job before.
   // "changeSeconds" is how long attaching or detaching takes.
   // A trailer has a "tank" instead of "work".
-  "implements": [
+  "implementTypes": [
     {
-      "id": "cultivator1", "name": "Cultivator 1", "kind": "tillage", "fits": ["hitch"], "changeSeconds": 300,
+      "id": "cultivator", "name": "Cultivator", "kind": "tillage", "fits": ["hitch"], "changeSeconds": 300,
       "work": { "workingWidthMetres": 6, "speedKmPerHour": 10, "minSpeedKmPerHour": 5, "turnSeconds": 18, "worksOn": ["stubble", "cultivated", "drilled", "youngCrop", "ripeCrop"], "leaves": "cultivated" }
     },
     {
-      "id": "cultivator2", "name": "Cultivator 2", "kind": "tillage", "fits": ["hitch"], "changeSeconds": 300,
-      "work": { "workingWidthMetres": 6, "speedKmPerHour": 10, "minSpeedKmPerHour": 5, "turnSeconds": 18, "worksOn": ["stubble", "cultivated", "drilled", "youngCrop", "ripeCrop"], "leaves": "cultivated" }
-    },
-    {
-      "id": "drill1", "name": "Seed drill", "kind": "seeding", "fits": ["rearThreePoint"], "changeSeconds": 300,
+      "id": "drill", "name": "Seed drill", "kind": "seeding", "fits": ["rearThreePoint"], "changeSeconds": 300,
       "work": { "workingWidthMetres": 6, "speedKmPerHour": 10, "minSpeedKmPerHour": 5, "turnSeconds": 18, "worksOn": ["stubble", "cultivated"], "leaves": "drilled" }
     },
     {
-      "id": "harrow1", "name": "Power harrow", "kind": "tillage", "fits": ["rearThreePoint"], "changeSeconds": 300, "offers": ["rearThreePoint"],
+      "id": "harrow", "name": "Power harrow", "kind": "tillage", "fits": ["rearThreePoint"], "changeSeconds": 300, "offers": ["rearThreePoint"],
       "work": { "workingWidthMetres": 6, "speedKmPerHour": 8, "minSpeedKmPerHour": 4, "turnSeconds": 18, "worksOn": ["stubble", "cultivated", "drilled", "youngCrop", "ripeCrop"], "leaves": "cultivated" }
     },
     {
-      "id": "frontCultivator1", "name": "Front cultivator", "kind": "tillage", "fits": ["frontThreePoint"], "changeSeconds": 300,
+      "id": "frontCultivator", "name": "Front cultivator", "kind": "tillage", "fits": ["frontThreePoint"], "changeSeconds": 300,
       "work": { "workingWidthMetres": 6, "speedKmPerHour": 10, "minSpeedKmPerHour": 5, "turnSeconds": 18, "worksOn": ["stubble", "cultivated", "drilled", "youngCrop", "ripeCrop"], "leaves": "cultivated" }
     },
     {
-      "id": "header1", "name": "Header 1", "kind": "harvesting", "fits": ["header"], "changeSeconds": 300,
+      "id": "header", "name": "Header", "kind": "harvesting", "fits": ["header"], "changeSeconds": 300,
       "work": { "workingWidthMetres": 9, "speedKmPerHour": 6, "minSpeedKmPerHour": 3, "turnSeconds": 25, "worksOn": ["ripeCrop"], "leaves": "stubble", "passesOver": ["stubble"] }
     },
     {
-      "id": "header2", "name": "Header 2", "kind": "harvesting", "fits": ["header"], "changeSeconds": 300,
-      "work": { "workingWidthMetres": 9, "speedKmPerHour": 6, "minSpeedKmPerHour": 3, "turnSeconds": 25, "worksOn": ["ripeCrop"], "leaves": "stubble", "passesOver": ["stubble"] }
-    },
-    {
-      "id": "trailer1", "name": "Trailer 1", "kind": "trailer", "fits": ["hitch"], "changeSeconds": 30,
-      "tank": { "capacityLitres": 26000, "capacityKg": 18000, "unloadKgPerSecond": 100 }
-    },
-    {
-      "id": "trailer2", "name": "Trailer 2", "kind": "trailer", "fits": ["hitch"], "changeSeconds": 30,
+      "id": "trailer", "name": "Trailer", "kind": "trailer", "fits": ["hitch"], "changeSeconds": 30,
       "tank": { "capacityLitres": 26000, "capacityKg": 18000, "unloadKgPerSecond": 100 }
     }
   ],
   // The speeds are for driving without working. "mountPoints" go from front to back.
   // A tank is full when it reaches its volume or its mass, whichever comes first.
-  "vehicles": [
-    { "name": "Combine 1", "kind": "combine", "roadSpeedKmPerHour": 25, "fieldSpeedKmPerHour": 12, "mountPoints": ["header"], "attached": [{ "implement": "header1", "point": "header" }], "tank": { "capacityLitres": 12500, "capacityKg": 9000, "unloadKgPerSecond": 100 } },
-    { "name": "Combine 2", "kind": "combine", "roadSpeedKmPerHour": 25, "fieldSpeedKmPerHour": 12, "mountPoints": ["header"], "attached": [{ "implement": "header2", "point": "header" }], "tank": { "capacityLitres": 12500, "capacityKg": 9000, "unloadKgPerSecond": 100 } },
-    { "name": "Tractor 1", "kind": "tractor", "roadSpeedKmPerHour": 40, "fieldSpeedKmPerHour": 15, "mountPoints": ["frontThreePoint", "rearThreePoint", "hitch"] },
-    { "name": "Tractor 2", "kind": "tractor", "roadSpeedKmPerHour": 40, "fieldSpeedKmPerHour": 15, "mountPoints": ["rearThreePoint", "hitch"] },
-    { "name": "Tractor 3", "kind": "tractor", "roadSpeedKmPerHour": 40, "fieldSpeedKmPerHour": 15, "mountPoints": ["rearThreePoint", "hitch"] }
+  "vehicleTypes": [
+    { "id": "combine", "name": "Combine", "kind": "combine", "roadSpeedKmPerHour": 25, "fieldSpeedKmPerHour": 12, "mountPoints": ["header"], "tank": { "capacityLitres": 12500, "capacityKg": 9000, "unloadKgPerSecond": 100 } },
+    { "id": "tractor", "name": "Tractor", "kind": "tractor", "roadSpeedKmPerHour": 40, "fieldSpeedKmPerHour": 15, "mountPoints": ["frontThreePoint", "rearThreePoint", "hitch"] }
   ],
+  // What the farm has at the start, by type. "implements" are those that aren't attached to anything.
+  "start": {
+    "vehicles": [
+      { "type": "combine", "attached": [{ "implement": "header", "point": "header" }] },
+      { "type": "tractor" }
+    ],
+    "implements": ["cultivator", "drill", "harrow", "frontCultivator", "trailer"]
+  },
   // What the fields start with, in turn by field number.
   "startCovers": ["stubble", "cultivated", "drilled", "youngCrop", "ripeCrop"],
   // How long something may stand in a vehicle's way before the player is alerted.

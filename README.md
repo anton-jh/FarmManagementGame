@@ -37,6 +37,8 @@ It opens in windowed full screen: a window without borders that fills the screen
 | Right- or middle-drag | Pan |
 | Mouse wheel | Zoom at the cursor; over the timeline, change how much time it shows |
 | Right-drag, or drag the row of times, in the planning view | Look further ahead |
+| Right-drag up or down in the timeline or the planning view | See the vehicles there is no room for |
+| "Add vehicle" and "Add implement" in the farmyard's window | Choose what to add to the farm |
 | Left click | Open the window of the vehicle, implement, farmyard or field under the cursor, which is outlined. A row in the timeline opens its vehicle |
 | Right click | Open the menu of the vehicle under the cursor, also on its label, its card in a farmyard or its row in the timeline. Holding Shift while choosing adds the order after the other direct ones |
 | P, or "Plan" beside the timeline | Open or close the planning view. In it, click a step to see the vehicle after it, drag a step along its row or to another vehicle's, and drag fields and implements into a row to plan them there |

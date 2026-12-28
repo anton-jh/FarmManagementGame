@@ -180,7 +180,7 @@ An overlay is information the player turns on: ground cover or height. More foll
 ## Interface (decided, 2026-12-26)
 
 - One panel along the bottom: date, game speed and overlays, with the timeline below them. The timeline can be folded away.
-- **Timeline:** a row per vehicle with its job under way and the planned ones. Now stays in place and time slides past it.
+- **Timeline:** a row per vehicle with its job under way and the planned ones. Now stays in place and time slides past it. It shows up to eight vehicles at once and scrolls to the others.
 - **Windows:** clicking a field, a farmyard, a vehicle or an implement opens a window about it. The front one decides which field outline and path ahead are marked on the map.
   - A window closes when another opens, unless it is pinned. Moving a window pins it, and so does its Pin button (decided, 2026-12-28).
   - Esc closes the windows that aren't pinned. Pressing it twice quickly closes the pinned ones too (decided, 2026-12-28).
@@ -189,6 +189,7 @@ An overlay is information the player turns on: ground cover or height. More foll
 - **Farmyard window:** shows the vehicles parked there and the implements kept there as two grids of cards, each with a picture (decided, 2026-12-28).
   - A vehicle's picture includes what is attached to it. Its card also says what it is doing.
   - Clicking a card opens the window of that vehicle or implement.
+  - In the first farmyard, buttons unfold the types of vehicles and implements. Clicking a type adds one to the farm (07, Vehicles and implements).
 - **Vehicle window:** a 3D picture of the vehicle with what is attached now (decided, 2026-12-28).
   - Pointing at an implement, or clicking it, marks it with everything that comes off with it, and names it and its mounting point.
   - The X on the marked implement detaches it where the vehicle stands, as a direct order. Holding Shift adds that after the other direct orders.

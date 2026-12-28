@@ -15,6 +15,12 @@ public abstract record StepCommand(VehicleId Vehicle) : VehicleCommand(Vehicle)
     public QueuePlace At { get; init; } = QueuePlace.EndOfPlan;
 }
 
+/// <summary>Adds a vehicle to the farm, without any implement, parked in the first farmyard.</summary>
+public sealed record AddVehicle(VehicleTypeId Type) : Command;
+
+/// <summary>Adds an implement to the farm, kept in the first farmyard.</summary>
+public sealed record AddImplement(ImplementTypeId Type) : Command;
+
 /// <summary>A command about a job on a field.</summary>
 public abstract record JobCommand(FieldId Field, JobId Job) : Command;
 

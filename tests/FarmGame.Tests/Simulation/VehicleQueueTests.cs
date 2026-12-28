@@ -178,9 +178,9 @@ public sealed class VehicleQueueTests
         Assert.Equal("The vehicle has already done this.", _farm.Apply(new MoveStep(Combine, new StepId(1), 0)));
         Assert.Equal(before, _farm.StateHash());
         Assert.Equal("There is no implement 'plough'.", _farm.Apply(new AddAttachImplement(Drill, new ImplementId("plough"), Rear)));
-        Assert.Equal("Combine 1 has nowhere to attach Seed drill.", _farm.Apply(new AddAttachImplement(Combine, DrillImplement, Rear)));
-        Assert.Equal("Seed drill doesn't fit there.", _farm.Apply(new AddAttachImplement(Drill, DrillImplement, Hitch)));
-        Assert.Equal("Tractor 2 has nowhere to attach Front cultivator.", _farm.Apply(new AddAttachImplement(Cultivator2, FrontCultivator, Front)));
+        Assert.Equal("Combine 1 has nowhere to attach Seed drill 1.", _farm.Apply(new AddAttachImplement(Combine, DrillImplement, Rear)));
+        Assert.Equal("Seed drill 1 doesn't fit there.", _farm.Apply(new AddAttachImplement(Drill, DrillImplement, Hitch)));
+        Assert.Equal("Combine 1 has nowhere to attach Front cultivator 1.", _farm.Apply(new AddAttachImplement(Combine, FrontCultivator, Front)));
         Assert.Equal("The job is already done.", _farm.Apply(new JoinJob(Combine, Ripe, new JobId(1))));
         Assert.Equal("The job is already done.", _farm.Apply(new RemoveJob(Ripe, new JobId(1))));
         Assert.Equal(commands, _farm.Commands.Count);

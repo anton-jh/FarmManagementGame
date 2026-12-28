@@ -78,7 +78,11 @@ public sealed partial class MapLabels : Control
     private readonly InfoWindows _windows;
     private readonly PlayerOrders _orders;
     private readonly FieldEntry[] _fields;
-    private readonly Entry[] _entries;
+
+    /// <summary>First those of the fields, in the same order.</summary>
+    private readonly List<Entry> _entries;
+    private int _vehicleEntries;
+    private int _implementEntries;
     private readonly MapSurface _surface;
     private readonly FieldLayer _fieldLayer;
 
@@ -103,8 +107,30 @@ public sealed partial class MapLabels : Control
             Middle = surface.At(fieldMiddles[i]),
             SideMetres = MathF.Sqrt(field.Pixels.PixelCount) * surface.MetresPerPixel,
         }).ToArray();
-        _entries = [.. _fields.Select(f => f.Entry), .. simulation.Vehicles.Select(v => NewEntry(v, v.Name, new Label())), .. simulation.Farmyards.Select(y => NewEntry(y, y.Farmyard.Name, new Label())), .. simulation.Implements.Select(i => NewEntry(i, i.Implement.Name, state: null))];
+        _entries = [.. _fields.Select(f => f.Entry), .. simulation.Farmyards.Select(y => NewEntry(y, y.Farmyard.Name, new Label()))];
         foreach (var entry in _entries) AddChild(entry.Panel);
+        AddNew();
+    }
+
+    /// <summary>Makes a label for everything that has come to the farm.</summary>
+    private void AddNew()
+    {
+        for (; _vehicleEntries < _simulation.Vehicles.Count; _vehicleEntries++)
+        {
+            var vehicle = _simulation.Vehicles[_vehicleEntries];
+            Add(NewEntry(vehicle, vehicle.Name, new Label()));
+        }
+        for (; _implementEntries < _simulation.Implements.Count; _implementEntries++)
+        {
+            var implement = _simulation.Implements[_implementEntries];
+            Add(NewEntry(implement, implement.Implement.Name, state: null));
+        }
+
+        void Add(Entry entry)
+        {
+            _entries.Add(entry);
+            AddChild(entry.Panel);
+        }
     }
 
     /// <summary>The <see cref="Vehicle"/>, <see cref="FarmyardArea"/>, <see cref="FarmImplement"/> or <see cref="FieldPixels"/> whose label is under a screen position.</summary>
@@ -122,11 +148,12 @@ public sealed partial class MapLabels : Control
     {
         var area = new Rect2(0, 0, Size.X, mapHeightPx);
         _placed.Clear();
+        AddNew();
         // Fields with jobs stand still, so the others keep clear of them. Those without give way to everything.
         var central = _surface.PixelAt(camera.MapPointAt(area.GetCenter())) is var (x, y) ? _fieldLayer.FieldAt(x, y)?.Field.Id : null;
         foreach (var field in _fields)
             if (JobsShown(field, camera).Length > 0) ShowField(field, camera, area, field.Field.Pixels.Field.Id == central, hovered);
-        for (var i = _fields.Length; i < _entries.Length; i++)
+        for (var i = _fields.Length; i < _entries.Count; i++)
         {
             var entry = _entries[i];
             var isOnMap = entry.Subject switch

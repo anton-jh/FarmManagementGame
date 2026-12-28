@@ -35,6 +35,8 @@ How the player gets field work done: vehicles, implements, jobs and the timeline
 - **On a field,** the mounting point has to be free; otherwise the tractor waits and the timeline shows a warning.
 - **Any implement can be left on a field,** at a spot the player chooses or where the vehicle is. What is attached to it comes off with it and stands at the same spot; each can be fetched by itself (decided, 2026-12-28).
 - **Detaching on the spot:** in the farmyard the implement is kept there, and on a field it stays there. It can't be done on a road: the order is refused, and a vehicle that gets to such a step on a road waits with a warning (decided, 2026-12-28).
+- **Types:** the config lists the types of vehicles and implements. The farm can have any number of each, numbered by type: Tractor 1, Tractor 2.
+- **Adding** (decided, 2026-12-28): the player can add vehicles and implements at any time. They appear in the first farmyard, a combine without a header. For now they cost nothing.
 - **Kinds are broad,** such as tillage, seeding and harvesting. Tractors with different tillage implements can work on the same job, and the game doesn't mind.
 - **Combines** attach and detach their headers like any other implement. A header can also be moved on a trailer, towed by the combine or by a tractor.
 - **Every attached implement works** unless the player switches it off for a step, for example to harrow without seeding.
