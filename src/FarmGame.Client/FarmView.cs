@@ -84,7 +84,7 @@ public sealed partial class FarmView : Node3D
         _vehicles.Update();
         _hud.Pointer.UpdateHovered();
         _marks.Show(_hud.Windows.Front?.ShownFields ?? [], _hud.Windows.FrontVehicle, _simulation.NowMs, _camera.ViewHeightMetres, _overlay.Shown != Overlay.None);
-        _hoverMark.Show(_hud.Pointer.Hovered, _camera.ViewHeightMetres / _hud.Pointer.Size.Y);
+        _hoverMark.Show(_hud.Pointer.Hovered, _hud.Pointer.DropTiming, _camera.ViewHeightMetres / _hud.Pointer.Size.Y);
         _hud.ShowLabels();
         RenderingServer.GlobalShaderParameterSet(OverlayParameter, (int)_overlay.Shown);
         RenderingServer.GlobalShaderParameterSet(LensParameter, lens);

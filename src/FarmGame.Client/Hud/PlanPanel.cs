@@ -29,7 +29,7 @@ public sealed partial class PlanPanel : PanelContainer
     private readonly Label _empty = new() { Text = "Nothing", ThemeTypeVariation = HudTheme.Muted };
     private readonly Label _addHeading = new() { ThemeTypeVariation = HudTheme.Heading, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
     private readonly Button _addEmpty;
-    private readonly TimeChooser _waitUntil;
+    private readonly Button _addWait;
     private double _untilRefresh;
 
     public PlanPanel(FarmSimulation simulation, PlayerOrders orders, Planning planning, MachineModels models, FieldLayer fields)
@@ -48,11 +48,11 @@ public sealed partial class PlanPanel : PanelContainer
         buttons.AddChild(HudMenu.Create("Detach", "In the farmyard", ToDetach));
         buttons.AddChild(NewButton("Drive to farmyard", () => Add(v => new AddDriveToFarmyard(v.Id))));
         buttons.AddChild(_addEmpty = NewButton("Empty at farmyard", () => Add(v => new AddEmptyAtFarmyard(v.Id))));
-        buttons.AddChild(HudMenu.Create("Wait", "", ToWaitFor));
-        _waitUntil = new TimeChooser(simulation, untilMs => Add(v => new AddWaitUntil(v.Id, untilMs)));
+        buttons.AddChild(_addWait = NewButton("Wait for full trailer", () => Add(v => new AddWaitForTrailer(v.Id))));
+        _addWait.TooltipText = "Until the trailer is full or the harvest done";
         foreach (var part in (ReadOnlySpan<Control>)
                  [
-                     _title, _when, _picture, _state, new Label { Text = "Queue", ThemeTypeVariation = HudTheme.Heading }, _queue.Control, _empty, _addHeading, buttons, _waitUntil,
+                     _title, _when, _picture, _state, new Label { Text = "Queue", ThemeTypeVariation = HudTheme.Heading }, _queue.Control, _empty, _addHeading, buttons,
                      new Label { Text = "Drag fields and implements into a row", ThemeTypeVariation = HudTheme.Muted },
                  ])
             content.AddChild(part);
@@ -75,10 +75,8 @@ public sealed partial class PlanPanel : PanelContainer
         return null;
     }
 
-    /// <summary>Right behind the selected step. The plan starts behind all direct orders.</summary>
-    private QueuePlace.InPlan PlaceToAdd(Vehicle vehicle) => SelectedPlace(vehicle) is { } place ? new QueuePlace.InPlan(Math.Max(0, place + 1 - vehicle.DirectCount)) : QueuePlace.EndOfPlan;
-
-    private MountedImplements MountedThere(Vehicle vehicle) => vehicle.MountedBefore(vehicle.DirectCount + (PlaceToAdd(vehicle).Position ?? vehicle.PlanCount));
+    /// <summary>Right behind the selected step.</summary>
+    private PlanSpot SpotToAdd(Vehicle vehicle) => PlanSpot.After(vehicle, _planning.Step);
 
     private void Refresh()
     {
@@ -94,12 +92,12 @@ public sealed partial class PlanPanel : PanelContainer
             var step = vehicle.Steps[i];
             var (time, isAlert) = HudText.StepTime(step, vehicle, _orders, _simulation);
             var isPlanned = i >= vehicle.DirectCount;
-            return new QueueRow<StepId>(step.Id, HudText.Name(vehicle, i, _simulation), time, isAlert, isPlanned && i > vehicle.DirectCount, isPlanned && i < vehicle.Steps.Count - 1, Switches(vehicle, i));
+            return new QueueRow<StepId>(step.Id, HudText.Name(vehicle, i, _simulation), time, isAlert, isPlanned && i > vehicle.DirectCount, isPlanned && i < vehicle.Steps.Count - 1, Switches(vehicle, i), OrderMark.Of(vehicle, i));
         });
 
         _addHeading.Text = selected is { } place ? $"Add after {HudText.Name(vehicle.Steps[place], _simulation)}" : "Add at the end";
-        _addEmpty.Visible = vehicle.Tank is not null || HasTrailer(vehicle);
-        _waitUntil.Refresh();
+        var spot = SpotToAdd(vehicle);
+        (_addEmpty.Visible, _addWait.Visible) = (spot.CanCarryGrain, spot.HasTrailer);
     }
 
     private void ShowState(Vehicle vehicle)
@@ -150,7 +148,7 @@ public sealed partial class PlanPanel : PanelContainer
     private IEnumerable<HudMenuItem> ToAttach()
     {
         if (_planning.Vehicle is not { } vehicle) yield break;
-        var mounted = MountedThere(vehicle);
+        var mounted = SpotToAdd(vehicle).Mounted;
         foreach (var implement in _simulation.Implements.Select(i => i.Implement))
         {
             if (mounted.Has(implement.Id)) continue;
@@ -159,32 +157,22 @@ public sealed partial class PlanPanel : PanelContainer
             {
                 var text = places.Count == 1 ? implement.Name : $"{implement.Name}: {HudText.Name(place, _simulation)}";
                 if (_simulation.HolderOf(implement.Id) is { } holder) text += $" ({holder.Name})";
-                yield return new HudMenuItem(text, () => Add(v => new AddAttachImplement(v.Id, implement.Id, place)));
+                yield return new HudMenuItem(text, () => Add(v => new AddAttachImplement(v.Id, implement.Id, place)), Planned);
             }
         }
     }
 
     private IEnumerable<HudMenuItem> ToDetach() =>
-        _planning.Vehicle is { } vehicle ? MountedThere(vehicle).Items.Select(i => new HudMenuItem(i.Implement.Name, () => Add(v => new AddDetachImplement(v.Id, i.Implement.Id)))) : [];
+        _planning.Vehicle is { } vehicle ? SpotToAdd(vehicle).Mounted.Items.Select(i => new HudMenuItem(i.Implement.Name, () => Add(v => new AddDetachImplement(v.Id, i.Implement.Id)), Planned)) : [];
 
-    private IEnumerable<HudMenuItem> ToWaitFor()
-    {
-        yield return new HudMenuItem("Until a time", () =>
-        {
-            _waitUntil.Open();
-            Refresh();
-        });
-        if (_planning.Vehicle is { } vehicle && HasTrailer(vehicle)) yield return new HudMenuItem("Until the trailer is full or the harvest done", () => Add(v => new AddWaitForTrailer(v.Id)));
-    }
-
-    private bool HasTrailer(Vehicle vehicle) => MountedThere(vehicle).Items.Any(i => i.Implement.Tank is not null);
+    private static OrderTiming Planned() => OrderTiming.Planned;
 
     private void Give(Func<Vehicle, Command> command)
     {
         if (_planning.Vehicle is { } vehicle) _orders.Give(command(vehicle));
     }
 
-    private void Add(Func<Vehicle, StepCommand> command) => Give(vehicle => command(vehicle) with { At = PlaceToAdd(vehicle) });
+    private void Add(Func<Vehicle, StepCommand> command) => Give(vehicle => command(vehicle) with { At = SpotToAdd(vehicle).Place });
 
     private static Button NewButton(string text, Action pressed)
     {

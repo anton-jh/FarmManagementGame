@@ -35,9 +35,10 @@ public sealed partial class HudView : CanvasLayer
 
         var legend = new OverlayWindow(overlay, heightScale) { SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd, SizeFlagsVertical = Control.SizeFlags.ShrinkEnd };
         var readout = new DebugReadout(clock, tiles, camera) { Position = Vector2.One * HudTheme.Gap };
-        var dropOrders = new DropOrders(simulation, orders);
+        var farmyardOrders = new FarmyardOrders(orders);
+        var dropOrders = new DropOrders(simulation, orders, farmyardOrders);
         _drag = new OrderDrag(simulation, dropOrders, TargetsAt, SpotAt);
-        var menu = new VehicleMenu(simulation, orders) { MouseFilter = Control.MouseFilterEnum.Ignore };
+        var menu = new VehicleMenu(simulation, orders, farmyardOrders) { MouseFilter = Control.MouseFilterEnum.Ignore };
         Windows = new InfoWindows(simulation, orders, _planning, menu, _drag, surface.Heights, vehicles.Models, [legend, readout]);
         Labels = new MapLabels(simulation, vehicles, Windows, orders, surface, fields, fieldMiddles);
         Pointer = new MapPointer(simulation, fields, overlay, surface, camera, vehicles, Labels, Windows, _planning, menu, _drag) { PinnedLens = pinnedLens, PinnedHover = pinnedHover };
@@ -77,7 +78,7 @@ public sealed partial class HudView : CanvasLayer
     private MapLabels Labels { get; }
 
     /// <summary>Call each frame once the camera and vehicles are in place.</summary>
-    public void ShowLabels() => Labels.Show(_camera, _bottom.GlobalPosition.Y, Pointer.Hovered);
+    public void ShowLabels() => Labels.Show(_camera, _bottom.GlobalPosition.Y, Pointer.Hovered, Pointer.DropTiming);
 
     public override void _UnhandledKeyInput(InputEvent @event)
     {

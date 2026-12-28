@@ -4,34 +4,46 @@ using Godot;
 
 namespace FarmGame.Client.Hud;
 
-/// <summary>The menu that a right click on a vehicle opens, wherever it is shown. It gives direct orders. With Shift held, they come after the other direct ones.</summary>
-public sealed partial class VehicleMenu(FarmSimulation simulation, PlayerOrders orders) : Control
+/// <summary>The menus that a right click on a vehicle opens. In the planning view it changes the plan. Anywhere else it gives direct orders, and with Shift held they come after the other direct ones.</summary>
+public sealed partial class VehicleMenu(FarmSimulation simulation, PlayerOrders orders, FarmyardOrders farmyard) : Control
 {
-    private const long HourMs = 3_600_000;
-
-    private static readonly int[] WaitHours = [1, 4, 12];
-
     /// <param name="at">Where on the screen.</param>
-    public void Open(Vehicle vehicle, Vector2 at) => HudMenu.Open(this, at, Items(vehicle).ToList());
+    public void Open(Vehicle vehicle, Vector2 at) => HudMenu.Open(this, at, ToDoNow(vehicle).ToList());
 
-    private IEnumerable<HudMenuItem> Items(Vehicle vehicle)
+    /// <param name="step">What was clicked in its row, or null for none. New steps go right behind it, or else to the end of the plan.</param>
+    /// <param name="at">Where on the screen.</param>
+    public void OpenPlan(Vehicle vehicle, StepId? step, Vector2 at) => HudMenu.Open(this, at, ToPlan(vehicle, step).ToList());
+
+    private IEnumerable<HudMenuItem> ToDoNow(Vehicle vehicle)
     {
-        var id = vehicle.Id;
-        if (IsHeldBack(vehicle)) yield return new HudMenuItem("Continue plan anyway", () => orders.Give(new ContinuePlan(id)));
-        if (vehicle.ParkedIn is null) yield return new HudMenuItem("Go to farmyard", () => orders.Give(new AddDriveToFarmyard(id) { At = PlayerOrders.DirectPlace }));
-        if (vehicle.CanCarryGrain) yield return new HudMenuItem("Empty at farmyard", () => orders.Give(new AddEmptyAtFarmyard(id) { At = PlayerOrders.DirectPlace }));
-        if (vehicle.Mounted.Items.Count > 0) yield return new HudMenuItem("Detach all in farmyard", () => orders.Give(DirectOrders.DetachAll(vehicle, PlayerOrders.DirectPlace)));
-        yield return new HudMenuItem("Free up", () => LosePlan(vehicle, $"Free up {vehicle.Name} and clear its plan?", "Free up", () => orders.Give(DirectOrders.FreeUp(vehicle))));
-        foreach (var hours in WaitHours)
-            yield return new HudMenuItem(hours == 1 ? "Wait 1 hour" : $"Wait {hours} hours", () => orders.Give(new AddWaitUntil(id, simulation.NowMs + hours * HourMs) { At = PlayerOrders.DirectPlace }));
-        if (vehicle.StandsAt is not null && vehicle.Mounted.Items.Any(i => i.Implement.Tank is not null))
-            yield return new HudMenuItem("Wait until the trailer is full or the harvest done", () => orders.Give(new AddWaitForTrailer(id) { At = PlayerOrders.DirectPlace }));
-        if (vehicle.HasPlan) yield return new HudMenuItem("Clear plan", () => LosePlan(vehicle, $"Clear the plan of {vehicle.Name}?", "Clear plan", () => orders.Give(new ClearPlan(id))));
+        var spot = new DirectSpot(vehicle);
+        foreach (var item in ToContinue(vehicle, () => OrderTiming.Now).Concat(farmyard.Visit(spot)).Concat(farmyard.DetachAll(spot))) yield return item;
+        yield return new HudMenuItem("Free up", () => LosePlan(vehicle, $"Free up {vehicle.Name} and clear its plan?", "Free up", () => orders.Give(CombinedOrders.FreeUp(vehicle))), () => OrderTiming.Now);
+        if (vehicle.StandsAt is not null && spot.HasTrailer)
+            yield return new HudMenuItem("Wait until the trailer is full or the harvest done", () => orders.Give(new AddWaitForTrailer(vehicle.Id) { At = spot.Place }), spot.Timing);
+        foreach (var item in ToClear(vehicle, () => OrderTiming.Now)) yield return item;
     }
 
-    /// <summary>Whether its plan stops, or will, because direct orders have changed its implements.</summary>
-    private bool IsHeldBack(Vehicle vehicle) => vehicle.Activity is Standing { Reason: WaitReason.ImplementsChanged }
-        || (orders.IsForecastCurrent && orders.Forecast!.Of(vehicle.Id).Any(e => e.Reason == WaitReason.ImplementsChanged));
+    private IEnumerable<HudMenuItem> ToPlan(Vehicle vehicle, StepId? step)
+    {
+        var spot = PlanSpot.After(vehicle, step);
+        foreach (var item in ToContinue(vehicle, spot.Timing).Concat(farmyard.Visit(spot)).Concat(farmyard.DetachAll(spot))) yield return item;
+        if (step is { } clicked && vehicle.Steps.Skip(vehicle.DirectCount).FirstOrDefault(s => s.Id == clicked) is { } planned)
+            yield return new HudMenuItem($"Remove {HudText.Name(planned, simulation)}", () => orders.Give(new RemoveStep(vehicle.Id, clicked)), spot.Timing);
+        foreach (var item in ToClear(vehicle, spot.Timing)) yield return item;
+    }
+
+    /// <summary>If its plan stops, or will, because direct orders have changed its implements.</summary>
+    private IEnumerable<HudMenuItem> ToContinue(Vehicle vehicle, Func<OrderTiming> timing)
+    {
+        if (vehicle.Activity is Standing { Reason: WaitReason.ImplementsChanged } || (orders.IsForecastCurrent && orders.Forecast!.Of(vehicle.Id).Any(e => e.Reason == WaitReason.ImplementsChanged)))
+            yield return new HudMenuItem("Continue plan anyway", () => orders.Give(new ContinuePlan(vehicle.Id)), timing);
+    }
+
+    private IEnumerable<HudMenuItem> ToClear(Vehicle vehicle, Func<OrderTiming> timing)
+    {
+        if (vehicle.HasPlan) yield return new HudMenuItem("Clear plan", () => LosePlan(vehicle, $"Clear the plan of {vehicle.Name}?", "Clear plan", () => orders.Give(new ClearPlan(vehicle.Id))), timing);
+    }
 
     /// <summary>Asks first if there is a plan to lose.</summary>
     private void LosePlan(Vehicle vehicle, string question, string confirm, Action act)

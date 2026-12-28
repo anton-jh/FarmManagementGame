@@ -36,7 +36,7 @@ public sealed partial class MapLabels : Control
            select (side.X, side.Y, step * StepPx),
     ];
 
-    private enum Look { Normal, Hovered, Front }
+    private enum Look { Normal, Hovered, Front, DropNow, DropAfterDirect, DropPlanned }
 
     private sealed class Entry
     {
@@ -82,6 +82,7 @@ public sealed partial class MapLabels : Control
     /// <summary>First those of the fields, in the same order.</summary>
     private readonly List<Entry> _entries;
     private int _vehicleEntries;
+    private Look _hoveredLook;
     private int _implementEntries;
     private readonly MapSurface _surface;
     private readonly FieldLayer _fieldLayer;
@@ -143,9 +144,17 @@ public sealed partial class MapLabels : Control
 
     /// <summary>Places the labels for the camera and time of this frame.</summary>
     /// <param name="mapHeightPx">How far down the window the map can be seen.</param>
-    /// <param name="hovered">What a click would select, if anything.</param>
-    public void Show(MapCamera camera, float mapHeightPx, object? hovered)
+    /// <param name="hovered">What a click would select or something is dragged to, if anything.</param>
+    /// <param name="dropTiming">When an order given by dropping something there takes effect, or null if nothing is dragged.</param>
+    public void Show(MapCamera camera, float mapHeightPx, object? hovered, OrderTiming? dropTiming)
     {
+        _hoveredLook = dropTiming switch
+        {
+            OrderTiming.Now => Look.DropNow,
+            OrderTiming.AfterDirect => Look.DropAfterDirect,
+            OrderTiming.Planned => Look.DropPlanned,
+            _ => Look.Hovered,
+        };
         var area = new Rect2(0, 0, Size.X, mapHeightPx);
         _placed.Clear();
         AddNew();
@@ -267,13 +276,16 @@ public sealed partial class MapLabels : Control
 
     private void ShowLook(Entry entry, object? hovered)
     {
-        var look = entry.Subject == _windows.FrontSubject ? Look.Front : entry.Subject == hovered ? Look.Hovered : Look.Normal;
+        var look = entry.Subject == hovered && _hoveredLook != Look.Hovered ? _hoveredLook : entry.Subject == _windows.FrontSubject ? Look.Front : entry.Subject == hovered ? Look.Hovered : Look.Normal;
         if (look == entry.Look && entry.IsAlert == entry.ShownAlert) return;
         (entry.Look, entry.ShownAlert) = (look, entry.IsAlert);
         entry.Panel.ThemeTypeVariation = look switch
         {
             Look.Front => HudTheme.FrontTag,
             Look.Hovered => HudTheme.HoverTag,
+            Look.DropNow => HudTheme.TagOf(OrderTiming.Now),
+            Look.DropAfterDirect => HudTheme.TagOf(OrderTiming.AfterDirect),
+            Look.DropPlanned => HudTheme.TagOf(OrderTiming.Planned),
             _ => HudTheme.Tag,
         };
         var colour = look == Look.Front ? HudTheme.DarkText : HudTheme.Text;

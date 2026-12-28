@@ -43,8 +43,13 @@ public sealed partial class BottomPanel : PanelContainer
             plan.Visible = !plan.Visible;
         });
         var open = Toggle("Plan", () => planning.IsOpen = !planning.IsOpen);
+        open.ThemeTypeVariation = HudTheme.PlanToggle;
         plan.VisibilityChanged += () => fold.SetPressedNoSignal(plan.Visible);
-        planning.Changed += () => open.SetPressedNoSignal(planning.IsOpen);
+        planning.Changed += () =>
+        {
+            open.SetPressedNoSignal(planning.IsOpen);
+            ThemeTypeVariation = planning.IsOpen ? HudTheme.PlanningBar : HudTheme.BottomBar;
+        };
         fold.SetPressedNoSignal(true);
         strip.AddChild(new VSeparator());
         strip.AddChild(Group([fold, open]));

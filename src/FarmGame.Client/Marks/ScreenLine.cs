@@ -35,6 +35,11 @@ public sealed partial class ScreenLine : MeshInstance3D
         set => _line.SetShaderParameter(DashMetres, value);
     }
 
+    public Color Colour
+    {
+        set => _line.SetShaderParameter("colour", value);
+    }
+
     public void Clear() => _mesh.ClearSurfaces();
 
     /// <summary>Adds a line through map positions in pixels.</summary>

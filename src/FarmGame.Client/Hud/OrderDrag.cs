@@ -6,9 +6,9 @@ namespace FarmGame.Client.Hud;
 
 /// <summary>
 /// Dragging a vehicle or an implement with the left mouse button, from wherever it is shown to whatever it can do
-/// something at. While planning, also a field or a planned step into a vehicle's row. If several things can be done there, a menu asks. With Shift held, the order comes after the other
-/// direct ones and the machine stays in hand for the next place. With Ctrl held, a vehicle takes off everything else
-/// before it attaches something. Esc puts it back.
+/// something at. While planning, also a field or a planned step into a vehicle's row. If several things can be done
+/// there, a menu asks. With Shift held, a direct order comes after the other direct ones, and the machine stays in hand
+/// for the next place. With Ctrl held, a vehicle takes off everything else before it attaches something. Esc puts it back.
 /// </summary>
 public sealed partial class OrderDrag : Control
 {
@@ -19,6 +19,7 @@ public sealed partial class OrderDrag : Control
     private readonly Func<Vector2, IEnumerable<object>> _targetsAt;
     private readonly Func<Vector2, (double X, double Y)?> _spotAt;
     private readonly PanelContainer _tag = new() { ThemeTypeVariation = HudTheme.Tag, MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+    private readonly TextureRect _icon = new() { StretchMode = TextureRect.StretchModeEnum.KeepCentered };
     private readonly Label _name = new() { ThemeTypeVariation = HudTheme.Heading };
     private readonly Label _what = new();
 
@@ -35,15 +36,21 @@ public sealed partial class OrderDrag : Control
         lines.AddThemeConstantOverride("separation", 0);
         lines.AddChild(_name);
         lines.AddChild(_what);
-        _tag.AddChild(lines);
+        var parts = new HBoxContainer();
+        parts.AddChild(_icon);
+        parts.AddChild(lines);
+        _tag.AddChild(parts);
         AddChild(_tag);
     }
 
-    /// <summary>The <see cref="Vehicle"/>, <see cref="FarmImplement"/>, <see cref="GrabbedField"/> or <see cref="PlannedStep"/> in hand, if any.</summary>
+    /// <summary>The <see cref="Vehicle"/>, <see cref="PlanSpot"/> of a vehicle to be sent later, <see cref="FarmImplement"/>, <see cref="GrabbedField"/> or <see cref="PlannedStep"/> in hand, if any.</summary>
     public object? InHand { get; private set; }
 
     /// <summary>What it is over and can do something at, if anything.</summary>
     public object? Target { get; private set; }
+
+    /// <summary>When it would do that, if there is anything.</summary>
+    public OrderTiming? Timing { get; private set; }
 
     /// <summary>Whether the left button was used for a drag since it was last pressed, so letting go isn't a click.</summary>
     public bool WasDragged { get; private set; }
@@ -91,6 +98,7 @@ public sealed partial class OrderDrag : Control
         var at = GetViewport().GetMousePosition();
         var (target, items) = Find(inHand, at);
         Target = target;
+        ShowTiming(items.Count > 0 ? items[0].Timing?.Invoke() : null);
         _name.Text = NameOf(inHand);
         _what.Visible = target is not null;
         if (target is not null) _what.Text = items.Count == 1 && target is not (FieldPixels or PlanSpot) ? $"{items[0].Text}: {NameOf(target)}" : NameOf(target);
@@ -105,7 +113,20 @@ public sealed partial class OrderDrag : Control
         else if (items.Count > 1) HudMenu.Open(this, at, items);
     }
 
-    private void PutBack() => (InHand, Target) = (null, null);
+    private void ShowTiming(OrderTiming? timing)
+    {
+        if (timing == Timing) return;
+        Timing = timing;
+        _tag.ThemeTypeVariation = timing is { } shown ? HudTheme.TagOf(shown) : HudTheme.Tag;
+        _icon.Texture = timing is { } at ? OrderMark.Icon(at, this) : null;
+        _icon.Visible = timing is not null;
+    }
+
+    private void PutBack()
+    {
+        (InHand, Target) = (null, null);
+        ShowTiming(null);
+    }
 
     /// <summary>The first thing at a position where something can be done with it. What is in front of it doesn't matter.</summary>
     private (object? Target, IReadOnlyList<HudMenuItem> Items) Find(object inHand, Vector2 at)

@@ -4,7 +4,7 @@ How the player gets field work done: vehicles, implements, jobs and the timeline
 
 - The interface only adds to the end of the plan. Direct orders have no controls yet (02, Giving orders).
 - Vehicles drive to the first farmyard only, and all implements are kept there.
-- Waits are for a time, a job or a full trailer, without a time limit.
+- Waits are for a job or a full trailer, without a time limit. A wait until a time comes only from leaving a gap in the plan (02, Giving orders).
 - Headers can't be moved on trailers.
 - Every pixel of ripe crop gives the same amount of grain, set in the prototype's config.
 - Each implement works certain ground covers, listed in the prototype's config.

@@ -67,6 +67,9 @@ public sealed partial class MapPointer : Control
     /// <summary>What a click would select now, or what the machine in hand is over: a <see cref="Vehicle"/>, <see cref="FarmImplement"/>, <see cref="FarmyardArea"/> or <see cref="FieldPixels"/>, or null for nothing.</summary>
     public object? Hovered { get; private set; }
 
+    /// <summary>When an order given by dropping what is in hand takes effect, if it is over something.</summary>
+    public OrderTiming? DropTiming => _drag.Timing;
+
     /// <summary>The round window's centre and radius in screen pixels; radius 0 while it is closed.</summary>
     public Vector3 Lens
     {

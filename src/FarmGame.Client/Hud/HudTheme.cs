@@ -1,3 +1,4 @@
+using System.Globalization;
 using Godot;
 
 namespace FarmGame.Client.Hud;
@@ -14,10 +15,16 @@ public static class HudTheme
     public static readonly StringName Title = "Title", Muted = "Muted", Heading = "Heading";
 
     /// <summary>Panel styles, set as a control's theme type variation.</summary>
-    public static readonly StringName BottomBar = "BottomBar", Tag = "Tag", HoverTag = "HoverTag", FrontTag = "FrontTag", Readout = "Readout";
+    public static readonly StringName BottomBar = "BottomBar", PlanningBar = "PlanningBar", Tag = "Tag", HoverTag = "HoverTag", FrontTag = "FrontTag", Readout = "Readout";
+
+    /// <summary>The theme type that has the icons of order timings.</summary>
+    public static readonly StringName OrderIcons = "Order";
 
     /// <summary>A button with a picture and text of its own, set as its theme type variation.</summary>
     public static readonly StringName Card = "Card";
+
+    /// <summary>A button that is blue while it is on, set as its theme type variation.</summary>
+    public static readonly StringName PlanToggle = "PlanToggle";
 
     public static readonly Color Text = new("e6e9e4");
     public static readonly Color MutedText = new("9aa19d");
@@ -29,15 +36,36 @@ public static class HudTheme
     public static readonly Color JobDone = new("fbd17a");
     public static readonly Color JobLeft = new("ad8646");
     public static readonly Color JobPlanned = new("445250");
-    public static readonly Color Implements = new("36505f");
+    public static readonly Color Implements = new("353b40");
     public static readonly Color Drive = new("7d8a88");
     public static readonly Color Alert = new("f0876a");
+
+    /// <summary>Only for direct orders, and only for planned ones.</summary>
+    public static readonly Color Direct = new("ffc247"), Planned = new("6fb4f0");
+
+    private const int OrderEdgePx = 2;
 
     private static readonly Color Raised = new("272c2e");
     private static readonly Color Hover = new("3a4244");
 
     /// <summary>The controls that look like buttons.</summary>
     private static readonly string[] ButtonTypes = ["Button", "MenuButton"];
+
+    /// <summary>A play sign for now, one behind a bar for after the others, and a clock for planned.</summary>
+    private static readonly (OrderTiming Timing, StringName Name, StringName Tag, StringName Menu, string Shape)[] Orders =
+    [
+        (OrderTiming.Now, "Now", "NowTag", "NowMenu", "<path d='M4 2 L14 8 L4 14 Z' fill='{0}'/>"),
+        (OrderTiming.AfterDirect, "AfterDirect", "AfterDirectTag", "AfterDirectMenu", "<path d='M1 2 H4 V14 H1 Z M6 2 L15 8 L6 14 Z' fill='{0}'/>"),
+        (OrderTiming.Planned, "Planned", "PlannedTag", "PlannedMenu", "<circle cx='8' cy='8' r='6.2' fill='none' stroke='{0}' stroke-width='1.8'/><path d='M8 4.2 V8.4 H11' fill='none' stroke='{0}' stroke-width='1.8'/>"),
+    ];
+
+    public static StringName IconName(OrderTiming timing) => Orders[(int)timing].Name;
+
+    /// <summary>The style of a panel about an order.</summary>
+    public static StringName TagOf(OrderTiming timing) => Orders[(int)timing].Tag;
+
+    /// <summary>The style of a menu of orders.</summary>
+    public static StringName MenuOf(OrderTiming timing) => Orders[(int)timing].Menu;
 
     public static Theme Create()
     {
@@ -52,6 +80,9 @@ public static class HudTheme
 
         theme.SetStylebox("panel", "PanelContainer", Box(Surface, 12, border: true));
         AddPanel(theme, BottomBar, Box(new Color(Surface, 1), 0, border: false));
+        var planningBar = Box(new Color(Surface, 1), 0, border: false);
+        (planningBar.BorderWidthTop, planningBar.BorderColor) = (3, Planned);
+        AddPanel(theme, PlanningBar, planningBar);
         AddPanel(theme, Tag, Box(new Color(Surface, 0.9f), 6, border: false));
         var hoverTag = Box(Hover, 6, border: true);
         hoverTag.BorderColor = Light;
@@ -84,6 +115,11 @@ public static class HudTheme
             theme.SetStylebox("focus", type, new StyleBoxEmpty());
         }
 
+        theme.SetTypeVariation(PlanToggle, "Button");
+        var planToggled = Box(Planned, 5, border: false);
+        planToggled.ContentMarginLeft = planToggled.ContentMarginRight = 11;
+        foreach (var state in new[] { "pressed", "hover_pressed" }) theme.SetStylebox(state, PlanToggle, planToggled);
+
         var card = Box(Hover, HudTheme.Gap, border: true);
         card.BorderColor = Light;
         theme.SetTypeVariation(Card, "Button");
@@ -94,6 +130,14 @@ public static class HudTheme
         theme.SetStylebox("hover", "PopupMenu", Box(Hover, 0, border: false));
         theme.SetColor("font_color", "PopupMenu", Text);
         theme.SetColor("font_hover_color", "PopupMenu", Text);
+
+        foreach (var (timing, name, tag, menu, shape) in Orders)
+        {
+            theme.SetIcon(name, OrderIcons, DrawIcon(shape, OrderMark.Colour(timing)));
+            AddPanel(theme, tag, OrderBox(timing, 6));
+            theme.SetTypeVariation(menu, "PopupMenu");
+            theme.SetStylebox("panel", menu, OrderBox(timing, 8));
+        }
 
         theme.SetStylebox("panel", "AcceptDialog", Box(Surface, 2 * Gap, border: true));
 
@@ -126,6 +170,31 @@ public static class HudTheme
             box.BorderColor = Line;
         }
         return box;
+    }
+
+    /// <summary>The edge shows when an order takes effect: solid for direct orders and dashed for planned ones.</summary>
+    private static StyleBox OrderBox(OrderTiming timing, int margin)
+    {
+        var colour = OrderMark.Colour(timing);
+        if (timing == OrderTiming.Planned)
+        {
+            var dashed = new DashedBox { Fill = Surface, Edge = colour, EdgePx = OrderEdgePx };
+            dashed.SetContentMarginAll(margin);
+            return dashed;
+        }
+        var box = Box(Surface, margin, border: true);
+        box.SetBorderWidthAll(OrderEdgePx);
+        box.BorderColor = colour;
+        return box;
+    }
+
+    /// <param name="shape">SVG in a square of 16 by 16, with {0} for the colour.</param>
+    private static ImageTexture DrawIcon(string shape, Color colour)
+    {
+        var image = new Image();
+        var error = image.LoadSvgFromString($"<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16'>{string.Format(CultureInfo.InvariantCulture, shape, $"#{colour.ToHtml(false)}")}</svg>");
+        if (error != Error.Ok) throw new InvalidOperationException($"An order icon can't be drawn: {error}.");
+        return ImageTexture.CreateFromImage(image);
     }
 
     /// <summary>Read straight from the file, so the font needs no import step in the Godot editor.</summary>

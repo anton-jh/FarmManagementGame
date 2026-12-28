@@ -87,7 +87,7 @@ public sealed partial class VehicleWindow(Vehicle vehicle, FarmSimulation simula
                 break;
             }
             var (time, isAlert) = HudText.StepTime(vehicle.Steps[i], vehicle, orders, simulation);
-            _next.Add(HudText.Name(vehicle, i, simulation), time, isAlert: isAlert);
+            _next.Add(HudText.Name(vehicle, i, simulation), time, isAlert: isAlert, timing: OrderMark.Of(vehicle, i));
         }
         _next.End();
     }

@@ -2,8 +2,9 @@ using Godot;
 
 namespace FarmGame.Client.Hud;
 
+/// <param name="Timing">Finds when the order takes effect if it is chosen now. Null for something that isn't an order.</param>
 /// <param name="IsChecked">Null for an item without a check mark.</param>
-public sealed record HudMenuItem(string Text, Action Chosen, bool? IsChecked = null);
+public sealed record HudMenuItem(string Text, Action Chosen, Func<OrderTiming>? Timing = null, bool? IsChecked = null);
 
 /// <summary>Menus whose items are found when they open. An item always does what it said when it was shown.</summary>
 public static class HudMenu
@@ -20,7 +21,8 @@ public static class HudMenu
     /// <summary>Opens a menu at a place on the screen, which is gone once it closes.</summary>
     public static void Open(Node owner, Vector2 at, IReadOnlyList<HudMenuItem> items)
     {
-        var popup = new PopupMenu();
+        if (items.Count == 0) return;
+        var popup = new OrderPopup(items);
         owner.AddChild(popup);
         Fill(popup, items);
         popup.IndexPressed += index => items[(int)index].Chosen();
@@ -41,5 +43,14 @@ public static class HudMenu
             popup.AddCheckItem(items[i].Text);
             popup.SetItemChecked(i, isChecked);
         }
+        ShowTimings(popup, items);
+    }
+
+    /// <summary>Shows for every item when it would take effect. The edge is that of the first one.</summary>
+    public static void ShowTimings(PopupMenu popup, IReadOnlyList<HudMenuItem> items)
+    {
+        popup.ThemeTypeVariation = items.Count > 0 && items[0].Timing is { } first ? HudTheme.MenuOf(first()) : "";
+        for (var i = 0; i < items.Count; i++)
+            if (items[i].Timing is { } timing) popup.SetItemIcon(i, OrderMark.Icon(timing(), popup));
     }
 }

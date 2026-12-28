@@ -206,8 +206,8 @@ An overlay is information the player turns on: ground cover or height. More foll
     - At the closest zoom, only jobs with nobody on them are shown.
     - The label of the field in the middle of the view stays in view.
     - Labels of fields without jobs in progress give way to all others.
-- **Vehicle menu** (decided, 2026-12-28): right-clicking a vehicle on the map, its label, its card in a farmyard or its row in the timeline opens a menu of direct orders. Holding Shift while choosing adds the order after the other direct ones.
-  - Go to farmyard, empty there, detach everything there, or wait: some hours, or for a full trailer.
+- **Vehicle menu** (decided, 2026-12-28): right-clicking a vehicle on the map, its label, its card in a farmyard or its row in the timeline opens a menu of direct orders. In the planning view, the menu changes the plan instead (Giving orders). Holding Shift while choosing adds the order after the other direct ones.
+  - Go to farmyard, empty there, detach everything there, or wait for a full trailer.
   - **Free up** clears the queue, empties the vehicle, detaches everything in the farmyard and leaves the vehicle parked there.
   - Clear the plan, or continue it anyway when direct orders have changed the implements.
   - What takes away a plan asks first and lists what will be lost.
@@ -216,6 +216,17 @@ An overlay is information the player turns on: ground cover or height. More foll
 
 ### Giving orders (decided, 2026-12-28)
 
+- **Where the player acts decides when it happens.** What starts from the planning view or is dropped on it changes the plan. Everything else is a direct order, also while the planning view is open.
+- **Now or planned shows at a glance,** in menus, beside the cursor and on the target while dragging, in the timeline and in queues:
+
+  | | Colour | Edge or line | Icon |
+  |---|---|---|---|
+  | Direct order, at once | Amber | Solid | Play |
+  | Direct order, after the others | Amber | Solid | Play behind a bar |
+  | Planned | Blue | Dashed | Clock |
+
+  - An open menu and the tag beside the cursor follow the Shift key.
+  - The planning view has a blue top edge. Its button is blue while it is open.
 - **The world and the windows are about now.** They show the current state, and orders given there are direct orders (07, Queue and jobs).
   - Vehicles and implements are dragged from the map, a label, a farmyard card or the picture in a vehicle's window. Vehicles also from their name in the timeline.
   - **A vehicle to a field:** work there, support a harvest, wait for a job, or drive to the spot. **To a farmyard:** drive there or empty there.
@@ -229,7 +240,9 @@ An overlay is information the player turns on: ground cover or height. More foll
   - It can be scrolled ahead as far as the forecast looks, and zoomed.
   - Every vehicle has two lanes: its work, and below it the implements it has at each time, as blocks. Attaching and detaching are short entries in the work lane.
   - Clicking a step selects it. A panel shows the vehicle after that step: a picture with its implements, its grain and where it is. Without a selected step, that is the end of its plan.
-  - The panel also has the whole queue, with buttons to move and remove steps and to switch implements off for one, and buttons to attach, detach, drive, empty or wait. What they add goes right after the selected step, or at the end of the plan.
+  - The panel also has the whole queue, with buttons to move and remove steps and to switch implements off for one, and buttons to attach, detach, drive, empty or wait for a full trailer. What they add goes right after the selected step, or at the end of the plan.
+  - Right-clicking a step selects it and opens a menu: go to the farmyard, empty or detach everything there, right after that step, or remove the step. Elsewhere in the row, what the menu adds goes at the end of the plan. The whole plan can be cleared there too.
+  - Something dropped on a vehicle's name goes to the end of its plan. So does what a vehicle is to do where it is dragged by its name.
   - A step is dragged along its row to reorder it, or to another row to give it to that vehicle.
   - Dropping a step well after everything else in the row adds a wait until then, on a quarter of an hour.
   - A field dragged from the map into a row offers what the vehicle can do there. Driving to or leaving an implement at a spot means where the field was picked up. An implement dragged into a row is attached there.

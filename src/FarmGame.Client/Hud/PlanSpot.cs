@@ -6,14 +6,13 @@ namespace FarmGame.Client.Hud;
 /// <summary>A place in a vehicle's plan where something can be dropped. It stays with the step it is in front of when others get done.</summary>
 /// <param name="Before">Null for the end of the plan.</param>
 /// <param name="WaitUntilMs">The time to wait for first, if it is well after everything planned.</param>
-public sealed record PlanSpot(Vehicle Vehicle, VehicleStep? Before, long? WaitUntilMs = null)
+public sealed record PlanSpot(Vehicle Vehicle, VehicleStep? Before, long? WaitUntilMs = null) : OrderSpot(Vehicle)
 {
     private const long WaitGridMs = 15 * 60_000;
 
-    public QueuePlace.InPlan Place => Before is null ? QueuePlace.EndOfPlan : new QueuePlace.InPlan(IndexWithout(null) - Vehicle.DirectCount);
+    public override QueuePlace.InPlan Place => Before is null ? QueuePlace.EndOfPlan : new QueuePlace.InPlan(IndexWithout(null) - Vehicle.DirectCount);
 
-    /// <summary>What is attached there.</summary>
-    public MountedImplements Mounted => Vehicle.MountedBefore(IndexWithout(null));
+    public override MountedImplements Mounted => Vehicle.MountedBefore(IndexWithout(null));
 
     /// <summary>The place counted over the vehicle's whole queue, as if a step weren't in it.</summary>
     public int IndexWithout(StepId? moved)
@@ -27,6 +26,14 @@ public sealed record PlanSpot(Vehicle Vehicle, VehicleStep? Before, long? WaitUn
         }
         // The step it was in front of is done, so this is the start of the plan by now.
         return Before is null ? index : Vehicle.DirectCount;
+    }
+
+    /// <summary>The place right behind a step, or the end of the plan if there is none or it is done. The plan starts behind all direct orders.</summary>
+    public static PlanSpot After(Vehicle vehicle, StepId? step)
+    {
+        for (var i = 0; i < vehicle.Steps.Count; i++)
+            if (vehicle.Steps[i].Id == step) return new PlanSpot(vehicle, vehicle.Steps.ElementAtOrDefault(Math.Max(vehicle.DirectCount, i + 1)));
+        return new PlanSpot(vehicle, null);
     }
 
     /// <summary>The place for something dropped at a time: in front of the first step whose middle is later.</summary>

@@ -23,6 +23,8 @@ public sealed partial class Timeline : Control
 
     /// <summary>How many vehicles are seen at once outside the planning view. Half a row shows that there are more to scroll to.</summary>
     private const float MostRows = 8.5f;
+    private const float MarkPx = 3;
+    private const float MarkDashPx = 7;
     private const int FontSize = 15;
     private const double ZoomStep = 1.25;
     private const double HourMs = 3_600_000;
@@ -136,6 +138,7 @@ public sealed partial class Timeline : Control
             {
                 if (XAt(entry.StartMs) > Size.X) break;
                 DrawEntry(entry, top, font);
+                DrawTiming(entry, vehicle, top);
             }
             if (_planning.IsOpen && i < _periods.Count)
                 foreach (var period in _periods[i]) DrawPeriod(period, top + RowHeight, font);
@@ -191,7 +194,7 @@ public sealed partial class Timeline : Control
         double ms = spot.WaitUntilMs ?? (spot.Before is { } step && PlanSpot.TimesOf(step.Id, spot.Vehicle, forecast) is { } times ? times.StartMs : entries.Count > 0 ? entries[^1].EndMs ?? forecast.EndMs : _simulation.NowMs);
         var x = Math.Clamp(XAt(ms), NamesWidth + 1, Size.X - 1);
         var top = TopOf(_simulation.Vehicles.TakeWhile(v => v != spot.Vehicle).Count());
-        DrawLine(new Vector2(x, top - RowGap / 2), new Vector2(x, top + RowPx - RowGap / 2), HudTheme.Light, 3);
+        DrawLine(new Vector2(x, top - RowGap / 2), new Vector2(x, top + RowPx - RowGap / 2), HudTheme.Planned, 3);
     }
 
     private void DrawEntry(ForecastEntry entry, float top, Font font)
@@ -231,6 +234,21 @@ public sealed partial class Timeline : Control
         WriteInside(font, name, from, to, top, text);
     }
 
+    /// <summary>Underlines a step and the driving for it: solid for a direct order and dashed for a planned one. What is done has no line.</summary>
+    private void DrawTiming(ForecastEntry entry, Vehicle vehicle, float top)
+    {
+        if (entry.Step is not { } step) return;
+        var place = 0;
+        while (place < vehicle.Steps.Count && vehicle.Steps[place].Id != step.Id) place++;
+        if (place == vehicle.Steps.Count) return;
+        float from = Math.Max(XAt(entry.StartMs), NamesWidth), to = Math.Min(entry.EndMs is { } endMs ? XAt(endMs) - 1 : Size.X, Size.X);
+        if (to <= from) return;
+        var timing = OrderMark.Of(vehicle, place);
+        var y = top + RowHeight - MarkPx / 2;
+        if (timing == OrderTiming.Planned) DrawDashedLine(new Vector2(from, y), new Vector2(to, y), OrderMark.Colour(timing), MarkPx, MarkDashPx);
+        else DrawLine(new Vector2(from, y), new Vector2(to, y), OrderMark.Colour(timing), MarkPx);
+    }
+
     /// <summary>A bar that starts behind the vehicles' names keeps its text in sight. Names that don't fit are left out, as a cut-off number would be another field's.</summary>
     private void WriteInside(Font font, string name, float from, float to, float top, Color colour)
     {
@@ -265,16 +283,16 @@ public sealed partial class Timeline : Control
                 Look(_aheadMs - motion.Relative.X / PxPerMs, _downPx);
                 break;
             case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click when VehicleAt(click.Position) is { } vehicle:
-                if (click.Position.X < NamesWidth) _drag.Press(vehicle, click.GlobalPosition);
+                if (click.Position.X < NamesWidth) _drag.Press(_planning.IsOpen ? new PlanSpot(vehicle, null) : vehicle, click.GlobalPosition);
                 // Direct orders aren't part of the plan, so they stay where they are.
                 else if (_planning.IsOpen && EntryAt(vehicle, click.Position)?.Step is { } step && vehicle.Steps.Skip(vehicle.DirectCount).Any(s => s.Id == step.Id)) _drag.Press(new PlannedStep(vehicle, step), click.GlobalPosition);
                 break;
             case InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Left } click when !_drag.WasDragged && VehicleAt(click.Position) is { } vehicle:
-                if (_planning.IsOpen) _planning.Select(vehicle, click.Position.X < NamesWidth ? null : EntryAt(vehicle, click.Position)?.Step?.Id);
+                if (_planning.IsOpen) _planning.Select(vehicle, StepAt(vehicle, click.Position));
                 else _windows.Open(vehicle);
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Right } right:
-                if (!right.Pressed && _rightPress is { IsDrag: false } && VehicleAt(right.Position) is { } clicked) _menu.Open(clicked, right.GlobalPosition);
+                if (!right.Pressed && _rightPress is { IsDrag: false } && VehicleAt(right.Position) is { } clicked) OpenMenu(clicked, right);
                 _rightPress = right.Pressed ? (right.Position, false) : null;
                 break;
             case InputEventMouseMotion motion when _rightPress is var (at, isDrag) && (isDrag || at.DistanceTo(motion.Position) >= HudTheme.DragStartPx):
@@ -285,6 +303,19 @@ public sealed partial class Timeline : Control
                 return;
         }
         AcceptEvent();
+    }
+
+    private void OpenMenu(Vehicle vehicle, InputEventMouseButton click)
+    {
+        if (!_planning.IsOpen)
+        {
+            _menu.Open(vehicle, click.GlobalPosition);
+            return;
+        }
+        var step = StepAt(vehicle, click.Position);
+        // Shows where the menu adds things.
+        _planning.Select(vehicle, step);
+        _menu.OpenPlan(vehicle, step, click.GlobalPosition);
     }
 
     public override string _GetTooltip(Vector2 atPosition)
@@ -298,6 +329,9 @@ public sealed partial class Timeline : Control
         if (EntryAt(vehicle, atPosition) is not { } entry) return "";
         return $"{HudText.Describe(entry, _simulation)}\n{HudText.DateTime(_simulation.DateAt(entry.StartMs))} {(entry.EndMs is { } endMs ? $"to {HudText.When(_simulation.DateAt(endMs), _simulation.DateAt(entry.StartMs))}" : "and no end in sight")}";
     }
+
+    /// <summary>The step at a position in a vehicle's row, or null over its name or where there is none.</summary>
+    private StepId? StepAt(Vehicle vehicle, Vector2 at) => at.X < NamesWidth ? null : EntryAt(vehicle, at)?.Step?.Id;
 
     /// <summary>What a vehicle does at the time at a position.</summary>
     private ForecastEntry? EntryAt(Vehicle vehicle, Vector2 at)
@@ -324,12 +358,12 @@ public sealed partial class Timeline : Control
         QueueRedraw();
     }
 
-    /// <summary>What something can be dropped on at a screen position: the vehicle whose name it is, or a place in its plan while planning.</summary>
+    /// <summary>What something can be dropped on at a screen position: the vehicle whose name it is, or while planning a place in its plan, which is the end over its name.</summary>
     public object? TargetAt(Vector2 screen)
     {
         var at = screen - GlobalPosition;
         if (!GetGlobalRect().HasPoint(screen) || VehicleAt(at) is not { } vehicle) return null;
-        if (at.X < NamesWidth) return vehicle;
+        if (at.X < NamesWidth) return _planning.IsOpen ? new PlanSpot(vehicle, null) : vehicle;
         if (!_planning.IsOpen || _orders.Forecast is not { } forecast) return null;
         return PlanSpot.At(vehicle, forecast, MsAt(at.X), (_drag.InHand as PlannedStep)?.Step.Id, _simulation.NowMs, SnapPx / PxPerMs);
     }

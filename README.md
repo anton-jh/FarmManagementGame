@@ -40,9 +40,9 @@ It opens in windowed full screen: a window without borders that fills the screen
 | Right-drag up or down in the timeline or the planning view | See the vehicles there is no room for |
 | "Add vehicle" and "Add implement" in the farmyard's window | Choose what to add to the farm |
 | Left click | Open the window of the vehicle, implement, farmyard or field under the cursor, which is outlined. A row in the timeline opens its vehicle |
-| Right click | Open the menu of the vehicle under the cursor, also on its label, its card in a farmyard or its row in the timeline. Holding Shift while choosing adds the order after the other direct ones |
+| Right click | Open the menu of the vehicle under the cursor, also on its label, its card in a farmyard or its row in the timeline. Holding Shift while choosing adds the order after the other direct ones. In the planning view, the menu changes the plan |
 | P, or "Plan" beside the timeline | Open or close the planning view. In it, click a step to see the vehicle after it, drag a step along its row or to another vehicle's, and drag fields and implements into a row to plan them there |
-| Drag a vehicle or implement | Give it a direct order at the field, farmyard, vehicle or implement it is dropped on. It can be dragged from the map, its label, its card in a farmyard, the picture in a vehicle's window or, for vehicles, its name in the timeline. Shift: add the order after the other direct ones and keep it in hand. Ctrl: detach everything else before attaching. Esc: put it back |
+| Drag a vehicle or implement | Give it a direct order at the field, farmyard, vehicle or implement it is dropped on. It can be dragged from the map, its label, its card in a farmyard, the picture in a vehicle's window or, for vehicles, its name in the timeline. By its name in the planning view, that is planned instead. Shift: add the order after the other direct ones and keep it in hand. Ctrl: detach everything else before attaching. Esc: put it back |
 | Hold the left button | With an overlay on, see the real ground around the cursor |
 | Drag a window's title | Move the window, which pins it. A pinned window stays open when another opens |
 | Esc | Close the windows that aren't pinned. Twice quickly: close the pinned ones too |

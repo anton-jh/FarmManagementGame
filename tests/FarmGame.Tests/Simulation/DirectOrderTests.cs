@@ -137,8 +137,8 @@ public sealed class DirectOrderTests
         Do(new AddJob(Cultivator, Ripe));
         AdvanceUntil(() => Tractor1.Activity is Working);
         // The drill comes off with the harrow.
-        Assert.Equal(Harrow, Assert.IsType<AddDetachImplement>(Assert.Single(DirectOrders.DetachAll(Tractor1, QueuePlace.Now))).Implement);
-        DoAll(DirectOrders.DetachAll(Tractor1, QueuePlace.Now));
+        Assert.Equal(Harrow, Assert.IsType<AddDetachImplement>(Assert.Single(CombinedOrders.DetachAll(Tractor1, QueuePlace.Now))).Implement);
+        DoAll(CombinedOrders.DetachAll(Tractor1, QueuePlace.Now));
         AdvanceUntil(() => Tractor1.Mounted.Items.Count == 0);
         Assert.NotNull(Tractor1.ParkedIn);
         Assert.IsType<WorkField>(Assert.Single(Tractor1.Steps));
@@ -149,7 +149,7 @@ public sealed class DirectOrderTests
     {
         Attach(Cultivator, Harrow, Rear);
         Do(new AddAttachImplement(Cultivator, FrontCultivator, new MountPlace(MountPoint.FrontThreePoint)) { At = QueuePlace.Now });
-        DoAll(DirectOrders.DetachAll(Tractor1, QueuePlace.AfterDirect));
+        DoAll(CombinedOrders.DetachAll(Tractor1, QueuePlace.AfterDirect));
         Assert.Equal([FrontCultivator, Harrow], Tractor1.Steps.OfType<DetachImplement>().Select(s => s.Implement));
         Assert.Equal((3, 3), (Tractor1.DirectCount, Tractor1.Steps.Count));
         AdvanceUntil(() => Tractor1.Steps.Count == 0);
@@ -157,16 +157,31 @@ public sealed class DirectOrderTests
     }
 
     [Fact]
+    public void Detaching_all_in_the_plan_goes_where_it_was_added()
+    {
+        Attach(Cultivator, Harrow, Rear);
+        Do(new AddAttachImplement(Cultivator, FrontCultivator, new MountPlace(MountPoint.FrontThreePoint)));
+        Do(new AddDriveToFarmyard(Cultivator));
+        DoAll(CombinedOrders.DetachAll(Tractor1, new QueuePlace.InPlan(1)));
+        Assert.Equal(0, Tractor1.DirectCount);
+        Assert.Collection(Tractor1.Steps,
+            s => Assert.IsType<AttachImplement>(s),
+            s => Assert.Equal(FrontCultivator, Assert.IsType<DetachImplement>(s).Implement),
+            s => Assert.Equal(Harrow, Assert.IsType<DetachImplement>(s).Implement),
+            s => Assert.IsType<DriveToFarmyard>(s));
+    }
+
+    [Fact]
     public void Freeing_up_a_tractor_clears_its_queue_and_brings_it_home_bare()
     {
         StartPlan();
         Do(SpotOn(Ripe, 550, QueuePlace.Now));
-        DoAll(DirectOrders.FreeUp(Tractor1));
+        DoAll(CombinedOrders.FreeUp(Tractor1));
         Assert.False(Tractor1.HasPlan);
         AdvanceUntil(() => Tractor1.Steps.Count == 0);
         AssertFree(Tractor1);
         // It is free already, so there is nothing to do.
-        DoAll(DirectOrders.FreeUp(Tractor1));
+        DoAll(CombinedOrders.FreeUp(Tractor1));
         AssertFree(Tractor1);
     }
 
@@ -176,7 +191,7 @@ public sealed class DirectOrderTests
         Attach(Cultivator, CultivatorImplement, Hitch);
         Do(new AddWaitUntil(Cultivator, _farm.NowMs + HourMs) { At = QueuePlace.Now });
         Do(new AddDriveToFarmyard(Cultivator));
-        DoAll(DirectOrders.FreeUp(Tractor1));
+        DoAll(CombinedOrders.FreeUp(Tractor1));
         AdvanceUntil(() => Tractor1.Steps.Count == 0);
         AssertFree(Tractor1);
     }
@@ -191,7 +206,7 @@ public sealed class DirectOrderTests
         Do(new AddJob(Combine, Ripe));
         AdvanceUntil(() => combine.Activity is Working);
         _farm.AdvanceTo(_farm.NowMs + minutes * MinuteMs);
-        DoAll(DirectOrders.FreeUp(combine));
+        DoAll(CombinedOrders.FreeUp(combine));
         AdvanceUntil(() => combine.Steps.Count == 0);
         AssertFree(combine);
         Assert.NotEqual(0, _farm.FarmyardGrain.Grams);

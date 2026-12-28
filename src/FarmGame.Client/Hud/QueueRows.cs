@@ -5,8 +5,9 @@ namespace FarmGame.Client.Hud;
 
 /// <summary>What to show about one entry of a queue.</summary>
 /// <param name="Implements">Those that can be switched off or on for it; none hides the button.</param>
+/// <param name="Timing">Null for something that isn't an order.</param>
 public readonly record struct QueueRow<TId>(
-    TId Id, string Name, string Value, bool IsAlert, bool CanMoveUp, bool CanMoveDown, IReadOnlyList<ImplementSwitch> Implements) where TId : struct;
+    TId Id, string Name, string Value, bool IsAlert, bool CanMoveUp, bool CanMoveDown, IReadOnlyList<ImplementSwitch> Implements, OrderTiming? Timing = null) where TId : struct;
 
 public readonly record struct ImplementSwitch(ImplementId Id, string Name, bool IsOn);
 
@@ -16,7 +17,7 @@ public readonly record struct ImplementSwitch(ImplementId Id, string Name, bool 
 /// </summary>
 public sealed class QueueRows<TId> where TId : struct
 {
-    private sealed record Row(HBoxContainer Box, Label Name, Label Value, MenuButton Implements, Button Up, Button Down)
+    private sealed record Row(HBoxContainer Box, TextureRect Icon, Label Name, Label Value, MenuButton Implements, Button Up, Button Down)
     {
         public QueueRow<TId> Shown { get; set; }
     }
@@ -48,6 +49,8 @@ public sealed class QueueRows<TId> where TId : struct
             row.Box.Visible = i < count;
             if (i >= count) continue;
             var shown = row.Shown = describe(i);
+            row.Icon.Visible = shown.Timing is not null;
+            if (shown.Timing is { } timing) row.Icon.Texture = OrderMark.Icon(timing, row.Icon);
             row.Name.Text = shown.Name;
             row.Value.Text = shown.Value;
             row.Value.AddThemeColorOverride("font_color", shown.IsAlert ? HudTheme.Alert : HudTheme.MutedText);
@@ -61,12 +64,13 @@ public sealed class QueueRows<TId> where TId : struct
     {
         Row row = null!;
         row = new Row(new HBoxContainer(),
+            new TextureRect { StretchMode = TextureRect.StretchModeEnum.KeepCentered },
             new Label { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill },
             new Label { HorizontalAlignment = HorizontalAlignment.Right },
-            HudMenu.Create("⋯", "Implements to use", () => row.Shown.Implements.Select(i => new HudMenuItem(i.Name, () => _switched!(row.Shown.Id, i with { IsOn = !i.IsOn }), i.IsOn))),
+            HudMenu.Create("⋯", "Implements to use", () => row.Shown.Implements.Select(i => new HudMenuItem(i.Name, () => _switched!(row.Shown.Id, i with { IsOn = !i.IsOn }), IsChecked: i.IsOn))),
             NewButton("↑", "Move up", () => _moved(row.Shown.Id, -1)),
             NewButton("↓", "Move down", () => _moved(row.Shown.Id, 1)));
-        foreach (var part in (ReadOnlySpan<Control>)[row.Name, row.Value, row.Implements, row.Up, row.Down, NewButton("×", "Remove", () => _removed(row.Shown.Id))])
+        foreach (var part in (ReadOnlySpan<Control>)[row.Icon, row.Name, row.Value, row.Implements, row.Up, row.Down, NewButton("×", "Remove", () => _removed(row.Shown.Id))])
             row.Box.AddChild(part);
         _box.AddChild(row.Box);
         return row;
