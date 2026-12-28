@@ -5,29 +5,38 @@ using Godot;
 
 namespace FarmGame.Client.Hud;
 
-/// <summary>The open windows, back to front. The front one decides what is marked on the map.</summary>
+/// <summary>
+/// The open windows, back to front. The front one decides what is marked on the map. Those that aren't pinned make way
+/// for the next one.
+/// </summary>
 public sealed partial class InfoWindows : Control
 {
     private const double RefreshSeconds = 0.25;
-    private const float FirstPlacePx = 220;
-    private const float CascadePx = 36;
-    private const int CascadeLength = 6;
+    private const ulong DoublePressMs = 500;
 
     private readonly FarmSimulation _simulation;
     private readonly PlayerOrders _orders;
     private readonly FieldPicking _picking;
     private readonly HeightField _heights;
+    private readonly IReadOnlyList<Control> _keepClearOf;
     private readonly List<(object Subject, InfoWindow Window)> _open = [];
-    private double _untilRefresh;
-    private int _opened;
 
-    public InfoWindows(FarmSimulation simulation, PlayerOrders orders, FieldPicking picking, HeightField heights)
+    /// <summary>New windows, whose size is known once they have been laid out, and the spots clicked for them.</summary>
+    private readonly List<(InfoWindow Window, Vector2? Spot)> _toPlace = [];
+
+    private double _untilRefresh;
+    private ulong _escapedAtMs;
+
+    /// <param name="keepClearOf">What else is shown over the map where windows can be.</param>
+    public InfoWindows(FarmSimulation simulation, PlayerOrders orders, FieldPicking picking, HeightField heights, IReadOnlyList<Control> keepClearOf)
     {
         _simulation = simulation;
         _orders = orders;
         _picking = picking;
         _heights = heights;
+        _keepClearOf = keepClearOf;
         MouseFilter = MouseFilterEnum.Ignore;
+        Resized += () => _open.ForEach(w => w.Window.Fit());
     }
 
     public InfoWindow? Front => _open.Count > 0 ? _open[^1].Window : null;
@@ -35,47 +44,71 @@ public sealed partial class InfoWindows : Control
     /// <summary>The vehicle the front window is about, if it is about one. Its path is shown on the map.</summary>
     public Vehicle? FrontVehicle => _open.Count > 0 ? _open[^1].Subject as Vehicle : null;
 
-    public void Open(Vehicle vehicle) => Open(vehicle, () => new VehicleWindow(vehicle, _simulation, _orders, _picking));
+    /// <param name="spot">Where the player clicked on the map for it, if they did.</param>
+    public InfoWindow Open(Vehicle vehicle, Vector2? spot = null) => Open(vehicle, spot, () => new VehicleWindow(vehicle, _simulation, _orders, _picking));
 
-    public void Open(FarmImplement implement) => Open(implement, () => new ImplementWindow(implement, _simulation, _orders));
+    /// <inheritdoc cref="Open(Vehicle, Vector2?)"/>
+    public InfoWindow Open(FarmImplement implement, Vector2? spot = null) => Open(implement, spot, () => new ImplementWindow(implement, _simulation, _orders));
 
-    public void Open(FieldPixels field) => Open(field, () => new FieldWindow(field, _simulation, _orders, _heights));
+    /// <inheritdoc cref="Open(Vehicle, Vector2?)"/>
+    public InfoWindow Open(FieldPixels field, Vector2? spot = null) => Open(field, spot, () => new FieldWindow(field, _simulation, _orders, _heights));
 
-    public bool CloseFront()
+    /// <summary>Closes the windows that aren't pinned, and the pinned ones too the second time in quick succession. False if there were none to close.</summary>
+    public bool Escape()
     {
-        if (_open.Count == 0) return false;
-        Close(_open[^1].Subject);
-        return true;
+        var nowMs = Godot.Time.GetTicksMsec();
+        var isSecond = nowMs - _escapedAtMs < DoublePressMs;
+        _escapedAtMs = nowMs;
+        return Close(w => isSecond || !w.IsPinned);
     }
 
     public override void _Process(double delta)
     {
+        PlaceNew();
         _untilRefresh -= delta;
         if (_untilRefresh > 0) return;
         _untilRefresh = RefreshSeconds;
         foreach (var (_, window) in _open) window.Refresh();
     }
 
-    private void Open(object subject, Func<InfoWindow> create)
+    private InfoWindow Open(object subject, Vector2? spot, Func<InfoWindow> create)
     {
         if (_open.Exists(w => w.Subject == subject))
         {
             BringToFront(subject);
-            return;
+            return _open[^1].Window;
         }
+        Close(w => !w.IsPinned);
         var window = create();
-        window.Closed += () => Close(subject);
+        window.Closed += () => Close(w => w == window);
         window.Pressed += () => BringToFront(subject);
-        window.Position = new Vector2(HudTheme.Gap, FirstPlacePx) + Vector2.One * (_opened++ % CascadeLength * CascadePx);
+        // Laid out but not seen until it has its place.
+        window.Modulate = Colors.Transparent;
         AddChild(window);
         _open.Add((subject, window));
+        _toPlace.Add((window, spot));
+        return window;
     }
 
-    private void Close(object subject)
+    private void PlaceNew()
     {
-        var at = _open.FindIndex(w => w.Subject == subject);
-        _open[at].Window.QueueFree();
-        _open.RemoveAt(at);
+        while (_toPlace is [var (window, spot), ..])
+        {
+            var taken = _keepClearOf.Where(c => c.IsVisibleInTree())
+                .Concat(_open.Select(w => w.Window).Where(w => !_toPlace.Exists(p => p.Window == w)))
+                .Select(c => c.GetGlobalRect() with { Position = c.GlobalPosition - GlobalPosition }).ToList();
+            window.Position = WindowPlacement.Find(Size, window.Size, taken, spot);
+            window.Modulate = Colors.White;
+            _toPlace.RemoveAt(0);
+        }
+    }
+
+    private bool Close(Predicate<InfoWindow> which)
+    {
+        foreach (var (_, window) in _open)
+            if (which(window)) window.QueueFree();
+        _toPlace.RemoveAll(w => which(w.Window));
+        return _open.RemoveAll(w => which(w.Window)) > 0;
     }
 
     private void BringToFront(object subject)

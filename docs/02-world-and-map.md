@@ -178,7 +178,11 @@ An overlay is information the player turns on: ground cover or height. More foll
 
 - One panel along the bottom: date, game speed and overlays, with the timeline below them. The timeline can be folded away.
 - **Timeline:** a row per vehicle with its job under way and the planned ones. Now stays in place and time slides past it.
-- **Windows:** clicking a field or a vehicle opens a window about it. Several can be open. The front one decides which field outline and path ahead are marked on the map.
+- **Windows:** clicking a field, a vehicle or an implement opens a window about it. The front one decides which field outline and path ahead are marked on the map.
+  - A window closes when another opens, unless it is pinned. Moving a window pins it, and so does its Pin button (decided, 2026-12-28).
+  - Esc closes the windows that aren't pinned. Pressing it twice quickly closes the pinned ones too (decided, 2026-12-28).
+  - A window opens clear of the other windows, the legend and the debug readout if there is room: beside the cursor when something on the map was clicked, otherwise as far left as possible.
+  - Windows stay above the bottom panel. One with more than fits there scrolls.
 - Vehicles have a label with their progress and when they are done.
 - Frame and simulation timing is always shown during development.
 - Things without a simulation behind them (soil, weather) are left out rather than shown empty.

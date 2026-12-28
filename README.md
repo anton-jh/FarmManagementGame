@@ -37,7 +37,8 @@ The game doesn't start if the build fails. Only the Debug configuration can be r
 | Left click | Open the window of the vehicle, implement or field under the cursor. A row in the timeline opens its vehicle |
 | "Fields" in a vehicle's window, then left click | Add work on the clicked fields to the vehicle's queue. If a field has jobs already, a menu asks whether to join one or add a new one |
 | Hold the left button | With an overlay on, see the real ground around the cursor |
-| Esc | Stop picking fields, or close the front window |
+| Drag a window's title | Move the window, which pins it. A pinned window stays open when another opens |
+| Esc | Stop picking fields, or close the windows that aren't pinned. Twice quickly: close the pinned ones too |
 | Home | Show the whole map |
 | F | Go to the next vehicle |
 | Space | Pause and resume |
@@ -59,7 +60,7 @@ Options go after `--`, for example `dotnet run --project src/FarmGame.Client -- 
 | `--at <x,y>`, `--vehicle <n>` | Looks at a map pixel, or at a vehicle counted from 0 |
 | `--overlay <name>` | `None`, `GroundCover` or `Height` |
 | `--lens <x,y>` | Keeps the round window onto the ground open at this screen position (needs an overlay) |
-| `--open-field <number>`, `--open-vehicle <n>` | Opens the window of a field, or of a vehicle counted from 0 |
+| `--open-field <number>`, `--open-vehicle <n>` | Opens the window of a field, or of a vehicle counted from 0, and pins it |
 | `--capture <file.png>` | Saves a picture, then quits |
 | `--benchmark <seconds>` | Measures frame times without vsync, prints them, then quits |
 

@@ -107,13 +107,13 @@ public sealed partial class MapPointer : Control
         switch (_labels.At(at) ?? _vehicles.At(_camera, at))
         {
             case Vehicle vehicle:
-                _windows.Open(vehicle);
+                _windows.Open(vehicle, at);
                 break;
             case FarmImplement implement:
-                _windows.Open(implement);
+                _windows.Open(implement, at);
                 break;
             case null when FieldUnder(at) is { } clicked:
-                _windows.Open(clicked);
+                _windows.Open(clicked, at);
                 break;
         }
     }

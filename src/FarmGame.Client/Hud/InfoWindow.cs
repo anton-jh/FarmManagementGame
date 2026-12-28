@@ -4,25 +4,44 @@ using Godot;
 
 namespace FarmGame.Client.Hud;
 
-/// <summary>A window about one thing on the farm: a title, a close button and rows of information. Dragged by its title.</summary>
+/// <summary>
+/// A window about one thing on the farm: a title, buttons to pin and close it, and rows of information, which scroll if
+/// there is no room for all. Dragged by its title, which pins it.
+/// </summary>
 public abstract partial class InfoWindow : PanelContainer
 {
     private const float WidthPx = 320;
 
-    private readonly VBoxContainer _content = new();
+    /// <summary>A shaky click on the title isn't a drag.</summary>
+    private const float DragStartPx = 4;
+
+    private readonly VBoxContainer _content = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+    private readonly ScrollContainer _scroll = new() { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+    private readonly Button _pin = new() { Text = "Pin", TooltipText = "Keep open when another window opens", ToggleMode = true, FocusMode = FocusModeEnum.None };
     private readonly string _title;
-    private bool _dragging;
+
+    /// <summary>Where the window was when its title was pressed, and how far the mouse has moved since.</summary>
+    private (Vector2 From, Vector2 By)? _drag;
 
     protected InfoWindow(string title)
     {
         _title = title;
         CustomMinimumSize = new Vector2(WidthPx, 0);
+        // The mouse wheel doesn't zoom the map behind it.
+        MouseForcePassScrollEvents = false;
     }
 
     public event Action? Closed;
 
     /// <summary>Raised when the window is pressed anywhere, so it can come to the front.</summary>
     public event Action? Pressed;
+
+    /// <summary>Whether it stays open when another window opens.</summary>
+    public bool IsPinned
+    {
+        get => _pin.ButtonPressed;
+        set => _pin.ButtonPressed = value;
+    }
 
     /// <summary>The fields to mark on the map while this window is in front.</summary>
     public abstract IReadOnlyList<FieldPixels> ShownFields { get; }
@@ -34,14 +53,20 @@ public abstract partial class InfoWindow : PanelContainer
     {
         var header = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass };
         header.AddChild(new Label { Text = _title, ThemeTypeVariation = HudTheme.Title, SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        header.AddChild(_pin);
         var close = new Button { Text = "×", FocusMode = FocusModeEnum.None };
         close.Pressed += () => Closed?.Invoke();
         header.AddChild(close);
-        AddChild(_content);
-        _content.AddChild(header);
-        _content.AddChild(new HSeparator());
+        var frame = new VBoxContainer();
+        frame.AddChild(header);
+        frame.AddChild(new HSeparator());
+        frame.AddChild(_scroll);
+        _scroll.AddChild(_content);
+        AddChild(frame);
         header.GuiInput += Drag;
         Build();
+        // Buttons that wrap change the height only once they are laid out.
+        _content.MinimumSizeChanged += Fit;
         Refresh();
     }
 
@@ -51,8 +76,17 @@ public abstract partial class InfoWindow : PanelContainer
     public void Refresh()
     {
         ShowNow();
-        // A window only grows by itself when rows are added; this lets it shrink again.
+        Fit();
+    }
+
+    /// <summary>Makes it as high as its contents need or as there is room for, and keeps it inside the area for windows.</summary>
+    public void Fit()
+    {
+        var frameHeight = GetCombinedMinimumSize().Y - _scroll.CustomMinimumSize.Y;
+        var room = Math.Max(0, GetParentAreaSize().Y - frameHeight);
+        _scroll.CustomMinimumSize = new Vector2(0, Math.Min(_content.GetCombinedMinimumSize().Y, room));
         ResetSize();
+        Position = Inside(Position);
     }
 
     protected InfoRows AddSection(string? heading = null)
@@ -70,14 +104,22 @@ public abstract partial class InfoWindow : PanelContainer
     public override void _Input(InputEvent @event)
     {
         if (@event is not InputEventMouseButton { ButtonIndex: MouseButton.Left } press) return;
-        if (!press.Pressed) _dragging = false;
+        if (!press.Pressed) _drag = null;
         else if (GetViewport().GuiGetHoveredControl() is { } under && (under == this || IsAncestorOf(under))) Pressed?.Invoke();
     }
 
     private void Drag(InputEvent @event)
     {
-        if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }) _dragging = true;
-        else if (@event is InputEventMouseMotion motion && _dragging)
-            Position = (Position + motion.Relative).Clamp(Vector2.Zero, (GetParentAreaSize() - Size).Max(Vector2.Zero));
+        if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }) _drag = (Position, Vector2.Zero);
+        else if (@event is InputEventMouseMotion motion && _drag is var (from, by))
+        {
+            by += motion.Relative;
+            _drag = (from, by);
+            if (Position == from && by.Length() < DragStartPx) return;
+            IsPinned = true;
+            Position = Inside(from + by);
+        }
     }
+
+    private Vector2 Inside(Vector2 position) => position.Round().Clamp(Vector2.Zero, (GetParentAreaSize() - Size).Max(Vector2.Zero));
 }

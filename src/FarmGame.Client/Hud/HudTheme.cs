@@ -51,6 +51,7 @@ public static class HudTheme
 
         theme.SetConstant("separation", "HBoxContainer", Gap);
         theme.SetConstant("separation", "VBoxContainer", Gap);
+        theme.SetConstant("scrollbar_h_separation", "ScrollContainer", Gap);
         theme.SetStylebox("separator", "HSeparator", new StyleBoxLine { Color = Line, Thickness = 1 });
 
         foreach (var (state, box, text) in new[]

@@ -30,25 +30,27 @@ public sealed partial class HudView : CanvasLayer
         root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(root);
 
-        Windows = new InfoWindows(simulation, orders, _picking, surface.Heights);
+        var legend = new OverlayWindow(overlay, heightScale) { SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd, SizeFlagsVertical = Control.SizeFlags.ShrinkEnd };
+        var readout = new DebugReadout(clock, tiles, camera) { Position = Vector2.One * HudTheme.Gap };
+        Windows = new InfoWindows(simulation, orders, _picking, surface.Heights, [legend, readout]);
         Labels = new VehicleLabels(simulation, vehicles, Windows, orders);
         Pointer = new MapPointer(simulation, fields, overlay, surface, camera, vehicles, Labels, Windows, orders, _picking) { PinnedLens = pinnedLens };
-        foreach (var layer in (ReadOnlySpan<Control>)[Pointer, Labels, Windows])
-        {
-            layer.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-            root.AddChild(layer);
-        }
+        AddLayer(root, Pointer);
+        AddLayer(root, Labels);
 
-        // Keeps the legend right above the bottom panel, whatever the panel's height.
-        var stack = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End };
-        stack.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        var legend = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd };
-        legend.AddThemeConstantOverride("margin_right", HudTheme.Gap);
-        legend.AddChild(new OverlayWindow(overlay, heightScale));
-        stack.AddChild(legend);
+        // The windows and the legend get what the bottom panel leaves, whatever its height.
+        var stack = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        stack.AddThemeConstantOverride("separation", 0);
+        AddLayer(root, stack);
+        var aboveBottom = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        stack.AddChild(aboveBottom);
+        AddLayer(aboveBottom, Windows);
+        var legendMargin = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        foreach (var side in new[] { "right", "bottom" }) legendMargin.AddThemeConstantOverride($"margin_{side}", HudTheme.Gap);
+        legendMargin.AddChild(legend);
+        AddLayer(aboveBottom, legendMargin);
         _bottom = new BottomPanel(simulation, clock, overlay, new Timeline(simulation, orders, Windows));
         stack.AddChild(_bottom);
-        root.AddChild(stack);
 
         var top = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         top.SetAnchorsPreset(Control.LayoutPreset.TopWide);
@@ -56,7 +58,7 @@ public sealed partial class HudView : CanvasLayer
         top.AddChild(new Notice(simulation, orders, _picking));
         root.AddChild(top);
 
-        root.AddChild(new DebugReadout(clock, tiles, camera) { Position = Vector2.One * HudTheme.Gap });
+        root.AddChild(readout);
     }
 
     public InfoWindows Windows { get; }
@@ -74,7 +76,13 @@ public sealed partial class HudView : CanvasLayer
         if (key.PhysicalKeycode == Key.Space) _clock.TogglePause();
         else if (key.PhysicalKeycode is >= Key.Key1 and <= Key.Key6) _clock.Speed = GameClock.Speeds[(int)(key.PhysicalKeycode - Key.Key0)];
         else if (key.PhysicalKeycode == Key.Tab) _overlay.Shown = (Overlay)(((int)_overlay.Shown + 1) % Enum.GetValues<Overlay>().Length);
-        else if (key.PhysicalKeycode != Key.Escape || !(_picking.Stop() || Windows.CloseFront())) return;
+        else if (key.PhysicalKeycode != Key.Escape || !(_picking.Stop() || Windows.Escape())) return;
         GetViewport().SetInputAsHandled();
+    }
+
+    private static void AddLayer(Control to, Control layer)
+    {
+        layer.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        to.AddChild(layer);
     }
 }
