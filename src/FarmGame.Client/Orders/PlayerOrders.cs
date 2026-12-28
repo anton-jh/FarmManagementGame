@@ -31,6 +31,9 @@ public sealed partial class PlayerOrders : Node
     /// <summary>Raised when the forecast shows that something is wrong with work or a wait just queued, or that something will stand in the way of work for good.</summary>
     public event Action<Vehicle, ForecastEntry>? Warned;
 
+    /// <summary>Where a direct order given now goes: at once, or after the other direct ones while Shift is held.</summary>
+    public static QueuePlace.Direct DirectPlace => Input.IsKeyPressed(Key.Shift) ? QueuePlace.AfterDirect : QueuePlace.Now;
+
     /// <summary>What the vehicles will do, or null until the first forecast is ready or if it failed.</summary>
     public Forecast? Forecast { get; private set; }
 

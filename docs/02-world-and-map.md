@@ -189,6 +189,9 @@ An overlay is information the player turns on: ground cover or height. More foll
 - **Farmyard window:** shows the vehicles parked there and the implements kept there as two grids of cards, each with a picture (decided, 2026-12-28).
   - A vehicle's picture includes what is attached to it. Its card also says what it is doing.
   - Clicking a card opens the window of that vehicle or implement.
+- **Vehicle window:** a 3D picture of the vehicle with what is attached now (decided, 2026-12-28).
+  - Pointing at an implement, or clicking it, marks it with everything that comes off with it, and names it and its mounting point.
+  - The X on the marked implement detaches it where the vehicle stands, as a direct order. Holding Shift adds that after the other direct orders.
 - **Hovering:** what a click would select is outlined on the map, and its label is highlighted (decided, 2026-12-28).
   - An attached implement counts as part of its vehicle, and a label as what it is about.
   - While fields are being picked, only fields are outlined.
@@ -210,12 +213,11 @@ An overlay is information the player turns on: ground cover or height. More foll
 - Frame and simulation timing is always shown during development.
 - Things without a simulation behind them (soil, weather) are left out rather than shown empty.
 
-### Giving orders (decided, 2026-12-28; only the vehicle menu is built)
+### Giving orders (decided, 2026-12-28; dragging and the planning view aren't built)
 
 - **The world and the windows are about now.** They show the current state, and orders given there are direct orders (07, Queue and jobs).
   - Vehicles are dragged from the map or a window to a field or farmyard, where a menu offers what they can do there. Shift adds the order after the other direct ones.
   - Implements are dragged onto vehicles to attach them. Ctrl has the vehicle detach everything else in the farmyard first.
-  - The vehicle's window shows it in 3D with what is attached now. An X on an implement detaches it on the spot.
 - **The planning view is about later.** It is the timeline made larger, with scrolling ahead, and it edits the plan. Changes apply at once.
   - Every vehicle has two lanes: its work, and beside it the implements it has at each time, as blocks.
   - Attaching and detaching are short entries in the work lane.

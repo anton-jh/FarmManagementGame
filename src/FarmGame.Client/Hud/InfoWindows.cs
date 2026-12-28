@@ -53,7 +53,7 @@ public sealed partial class InfoWindows : Control
     public Vehicle? FrontVehicle => FrontSubject as Vehicle;
 
     /// <param name="spot">Where the player clicked on the map for it, if they did.</param>
-    public InfoWindow Open(Vehicle vehicle, Vector2? spot = null) => Open(vehicle, spot, () => new VehicleWindow(vehicle, _simulation, _orders, _picking));
+    public InfoWindow Open(Vehicle vehicle, Vector2? spot = null) => Open(vehicle, spot, () => new VehicleWindow(vehicle, _simulation, _orders, _picking, _models));
 
     /// <inheritdoc cref="Open(Vehicle, Vector2?)"/>
     public InfoWindow Open(FarmImplement implement, Vector2? spot = null) => Open(implement, spot, () => new ImplementWindow(implement, _simulation, _orders));

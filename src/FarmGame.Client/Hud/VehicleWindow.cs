@@ -1,4 +1,5 @@
 using FarmGame.Client.Orders;
+using FarmGame.Client.Vehicles;
 using FarmGame.Core.FieldWork;
 using FarmGame.Core.Maps;
 using FarmGame.Core.Maps.Content;
@@ -7,11 +8,10 @@ using Godot;
 
 namespace FarmGame.Client.Hud;
 
-/// <summary>What a vehicle is doing, and its queue, which the player changes here.</summary>
-public sealed partial class VehicleWindow(Vehicle vehicle, FarmSimulation simulation, PlayerOrders orders, FieldPicking picking) : InfoWindow(vehicle.Name)
+/// <summary>What a vehicle has attached, what it is doing, and its queue, which the player changes here.</summary>
+public sealed partial class VehicleWindow(Vehicle vehicle, FarmSimulation simulation, PlayerOrders orders, FieldPicking picking, MachineModels models) : InfoWindow(vehicle.Name)
 {
     private readonly List<FieldPixels> _fields = [];
-    private InfoRows _implements = null!;
     private InfoRows _now = null!;
     private Label _grainHeading = null!;
     private InfoRows _grain = null!;
@@ -34,7 +34,7 @@ public sealed partial class VehicleWindow(Vehicle vehicle, FarmSimulation simula
 
     protected override void Build()
     {
-        _implements = AddSection("Implements");
+        AddContent(new AttachedView(vehicle, simulation, orders, models));
         _now = AddSection("Now");
         _grainHeading = AddHeading("Grain");
         _grain = AddSection();
@@ -67,11 +67,6 @@ public sealed partial class VehicleWindow(Vehicle vehicle, FarmSimulation simula
     protected override void ShowNow()
     {
         var nowMs = simulation.NowMs;
-        _implements.Begin();
-        foreach (var (implement, place) in vehicle.Mounted.Items) _implements.Add(HudText.Name(place, simulation), implement.Name);
-        if (vehicle.Mounted.Items.Count == 0) _implements.Add("None", "");
-        _implements.End();
-
         _now.Begin();
         _now.Add(HudText.Doing(vehicle, simulation), vehicle.Activity is Working or Standing && vehicle.Activity.Pass is { } at ? HudText.Percent(at.Job.WorkedShareAt(nowMs)) : "");
         if (vehicle.Activity is Working { Pass: { } pass }) _now.Add("Speed", HudText.KmPerHour(pass.SpeedKmPerHour));

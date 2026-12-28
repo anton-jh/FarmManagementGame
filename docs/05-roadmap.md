@@ -26,7 +26,7 @@ In this order (design in 03, Clock model, and 07):
 7. Giving orders (02):
    - Direct orders in front of the plan, and leaving any implement on a field, in the simulation. Built (2026-12-28).
    - Field labels, and one right-click menu for vehicles. Built (2026-12-28).
-   - The 3D preview in the vehicle's window.
+   - The 3D preview in the vehicle's window. Built (2026-12-28).
    - Dragging vehicles and implements.
    - The planning view, which then replaces the queue's controls in the vehicle's window.
 
