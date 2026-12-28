@@ -124,6 +124,12 @@ public sealed class TravelGraph
 
     internal int CellVertex(int cell) => NodeCount + Accesses.Length + cell;
 
+    /// <summary>The access a vertex stands for, or -1 if it is something else.</summary>
+    internal int AccessOf(int vertex) => vertex >= NodeCount && vertex < CellVertex(0) ? vertex - NodeCount : -1;
+
+    /// <summary>The cell a vertex stands for, or -1 if it is something else.</summary>
+    internal int CellOf(int vertex) => vertex >= CellVertex(0) ? vertex - CellVertex(0) : -1;
+
     /// <summary>Whether a vehicle can drive on any of the field. Boundaries may cover a tiny one completely.</summary>
     public bool HasGround(FieldId field) => !_ground[_fieldIndex[field]].IsEmpty;
 

@@ -140,6 +140,7 @@ dotnet run --project tools/FarmGame.MapGen -c Release -- --size 4096 --seed 2026
 | `src/FarmGame.Client` | The Godot app, grouped by feature: `Terrain`, `Crops`, `Scenery`, `Vehicles`, `Camera`, `Hud` (panels, windows, timeline and labels), `Orders` (the player's commands and the forecast), `Overlays`, `Marks` (lines on the map), `Time` (game speed), `Shapes` (builds the models), `Style` (colours), `Dev` (development options). `data` holds the prototype farm. The font is IBM Plex Sans Condensed (SIL Open Font License, in `Hud/Fonts`). |
 | `tests/FarmGame.Tests` | xUnit tests for Core and the editor's edits |
 | `tools/FarmGame.MapGen` | Generates the placeholder map (development only) |
+| `tools/FarmGame.Bench` | Measures how fast the simulation is on the placeholder map: `dotnet run --project tools/FarmGame.Bench -c Release`. Goal and results are in docs/05 (development only) |
 
 ```powershell
 dotnet test

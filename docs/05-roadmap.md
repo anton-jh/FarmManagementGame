@@ -8,6 +8,7 @@
 - **3D view (2026-12-26):** the game opens the placeholder map in 3D, with hills, roads, a river, woods, hedges and buildings. The camera pans and zooms, and overlays show ground cover and height. Fields and vehicles have windows, and a timeline shows the forecast.
 - **Field work prototype (2026-12-27):** the player fills the queues of five vehicles: work on a field, attaching or detaching an implement, a wait, or a drive to the farmyard. The farm stands still until then. Several vehicles can work on the same job at once. Vehicles find their own way there, wait at the entrance until the field is ready, and leave it when they are done. They follow timed paths and change the ground pixel by pixel, at any speed from paused to 1 day per second. A drilled field grows by itself. Each pixel holds only a ground cover (stubble, cultivated, drilled, young crop, ripe crop). This stands in for the soil and crop models and will be replaced by them. The vehicles, implements, speeds, driving weights and growing times are placeholders in `src/FarmGame.Client/data/prototype-farm.json`.
 - **Not built yet:** steps 5 and 6 below, the waits listed there, damage to crops that are driven through, splitting and joining fields during play (02), the main menu, choosing a map, and the map editor's user interface.
+- **Known flaw:** the debug readout in the top left corner covers the title of a window that opens there.
 - Progress on the implementation phases is not recorded yet. Update this section as the phases move.
 
 ## Next steps: vehicles and jobs (decided, 2026-12-27)
@@ -25,6 +26,21 @@ With no fixed place in this order:
 
 - Waiting for the state of a field, once there is weather and soil moisture.
 - Time limits on waits, once things can go differently from the forecast.
+
+## Speed
+
+Goal: about 12 in-game hours per real second is enough, also with many vehicles. That is half the highest game speed (03), so a very busy farm may fall behind there.
+
+Measured on 2026-12-28 on the development PC with `tools/FarmGame.Bench`, on the placeholder map without a soil model:
+
+| Farm | 12 in-game hours | Longest frame at 1 day per second | Forecast |
+|---|---|---|---|
+| 5 vehicles, a job each | 0.14 s | 24 ms | 0.5 s |
+| 50 vehicles, a job each | 0.9 s | 220 ms | 0.9 s |
+| 50 vehicles, 5 on each job | 2.0 s | 350 ms | 2.2 s |
+
+- 50 vehicles sharing jobs miss the goal. Most of the time goes to finding routes.
+- Measure again after any change to driving, jobs or routes.
 
 ## Implementation phases (spec §9)
 
