@@ -91,6 +91,27 @@ public sealed class RouteSearchTests
         }
     }
 
+    [Fact]
+    public void Bigger_cells_are_whole_blocks_of_one_field()
+    {
+        var map = Map(new Random(4));
+        var graph = new TravelGraph(map, Rules.HeadlandMetres);
+        var pixels = new int[graph.Cells.Length];
+        foreach (var field in map.Fields.Fields)
+            for (var y = field.Pixels.Top; y < field.Pixels.Bottom; y++)
+            for (var x = 0; x < Width; x++)
+            {
+                if (!field.Pixels.Contains(x, y) || graph.CellAt(x, y) is not (>= 0 and var cell)) continue;
+                pixels[cell]++;
+                Assert.Equal(graph.FieldIndex(field.Field.Id), graph.Cells[cell].Field);
+            }
+        // Single tiles, or parts of them, and both sizes of blocks.
+        Assert.All(pixels, count => Assert.True(count is > 0 and <= 64 or 256 or 1024, $"A cell has {count} pixels."));
+        Assert.Contains(256, pixels);
+        Assert.Contains(1024, pixels);
+        for (var c = 0; c < pixels.Length; c++) Assert.Equal(c, graph.CellAt(graph.Cells[c].X, graph.Cells[c].Y));
+    }
+
     /// <summary>The search counts on this when it estimates what a way still costs at least.</summary>
     [Fact]
     public void No_step_is_shorter_than_the_straight_line()

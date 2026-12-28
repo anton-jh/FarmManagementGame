@@ -15,11 +15,13 @@ public sealed class TravelGraph
 {
     private const int TileSizePx = 8;
 
-    /// <summary>A square of this many tiles each way, all of it inside one field, is a single cell.</summary>
-    private const int BlockSizeTiles = 4;
+    /// <summary>A square of this many tiles each way is a single cell if all of it lies inside one field, and all or none of it on the headland. The biggest that fits counts.</summary>
+    private static readonly int[] BlockSizesTiles = [LargestBlockTiles, 2];
+
+    private const int LargestBlockTiles = 4;
 
     /// <summary>Every cell lies inside one square of this many pixels, on a grid of such squares.</summary>
-    internal const int LargestCellPx = BlockSizeTiles * TileSizePx;
+    internal const int LargestCellPx = LargestBlockTiles * TileSizePx;
 
     private const ulong LeftColumn = 0x0101010101010101;
     private const ulong RightColumn = LeftColumn << 7;
@@ -42,6 +44,9 @@ public sealed class TravelGraph
     /// <summary>The connected pixels of one field inside one tile.</summary>
     /// <param name="Pixels">Row by row from the lowest bit.</param>
     private readonly record struct Patch(int Tile, int Field, ulong Pixels, int X, int Y, bool IsHeadland);
+
+    /// <summary>A square of tiles, with its first column and row.</summary>
+    private readonly record struct Block(int Column, int Row, int SizeTiles);
 
     private readonly int _tileColumns;
     private readonly int _tileRows;
@@ -272,42 +277,48 @@ public sealed class TravelGraph
     {
         var cells = new List<Cell>();
         var cellOfPatch = new int[_patches.Length];
-        var cellOfBlock = new Dictionary<int, int>();
-        var blockColumns = _tileColumns / BlockSizeTiles + 1;
+        var cellOfBlock = new Dictionary<Block, int>();
         for (var p = 0; p < _patches.Length; p++)
         {
             var patch = _patches[p];
-            var (row, column) = Math.DivRem(patch.Tile, _tileColumns);
-            int blockRow = row / BlockSizeTiles, blockColumn = column / BlockSizeTiles;
-            var block = blockRow * blockColumns + blockColumn;
-            if (cellOfBlock.TryGetValue(block, out var shared))
+            var block = BlockOf(patch);
+            if (block is { } known && cellOfBlock.TryGetValue(known, out var shared))
             {
                 cellOfPatch[p] = shared;
                 continue;
             }
             cellOfPatch[p] = cells.Count;
-            if (IsInsideField(blockColumn * BlockSizeTiles, blockRow * BlockSizeTiles, patch.Field))
+            if (block is { } whole)
             {
-                cellOfBlock[block] = cells.Count;
-                const int half = BlockSizeTiles * TileSizePx / 2;
-                cells.Add(new Cell(patch.Field, blockColumn * BlockSizeTiles * TileSizePx + half, blockRow * BlockSizeTiles * TileSizePx + half, false));
+                cellOfBlock[whole] = cells.Count;
+                var half = whole.SizeTiles * TileSizePx / 2;
+                cells.Add(new Cell(patch.Field, whole.Column * TileSizePx + half, whole.Row * TileSizePx + half, patch.IsHeadland));
             }
             else cells.Add(new Cell(patch.Field, patch.X, patch.Y, patch.IsHeadland));
         }
         return ([.. cells], cellOfPatch);
     }
 
-    /// <summary>Whether every tile of a block is full of one field's ground, away from its headland.</summary>
-    private bool IsInsideField(int firstColumn, int firstRow, int field)
+    /// <summary>The biggest block around a patch that can be a single cell, or null if there is none.</summary>
+    private Block? BlockOf(Patch patch)
     {
-        if (firstColumn + BlockSizeTiles > _tileColumns || firstRow + BlockSizeTiles > _tileRows) return false;
-        for (var row = firstRow; row < firstRow + BlockSizeTiles; row++)
-        for (var column = firstColumn; column < firstColumn + BlockSizeTiles; column++)
+        var (row, column) = Math.DivRem(patch.Tile, _tileColumns);
+        foreach (var size in BlockSizesTiles)
+            if (new Block(column / size * size, row / size * size, size) is var block && IsAllLike(block, patch)) return block;
+        return null;
+    }
+
+    /// <summary>Whether every tile of a block is full of the patch's field, and on its headland or not just like the patch.</summary>
+    private bool IsAllLike(Block block, Patch like)
+    {
+        if (block.Column + block.SizeTiles > _tileColumns || block.Row + block.SizeTiles > _tileRows) return false;
+        for (var row = block.Row; row < block.Row + block.SizeTiles; row++)
+        for (var column = block.Column; column < block.Column + block.SizeTiles; column++)
         {
             var tile = row * _tileColumns + column;
             if (_tileStart[tile + 1] - _tileStart[tile] != 1) return false;
             var patch = _patches[_tileStart[tile]];
-            if (patch.Field != field || patch.IsHeadland || patch.Pixels != ulong.MaxValue) return false;
+            if (patch.Field != like.Field || patch.IsHeadland != like.IsHeadland || patch.Pixels != ulong.MaxValue) return false;
         }
         return true;
     }
