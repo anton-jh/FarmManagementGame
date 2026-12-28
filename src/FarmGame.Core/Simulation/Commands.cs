@@ -22,7 +22,7 @@ public sealed record SwitchImplement(VehicleId Vehicle, StepId Step, ImplementId
 /// <summary>Moves a job that hasn't started to another place in its field's order, counted from 0.</summary>
 public sealed record MoveJob(FieldId Field, JobId Job, int Position) : JobCommand(Field, Job);
 
-/// <summary>Removes a job, and the steps for it from every queue. Vehicles working on it break it off where they are.</summary>
+/// <summary>Removes a job, and the steps for it from every queue. Vehicles working on it break it off where they are, and waits for it are over.</summary>
 public sealed record RemoveJob(FieldId Field, JobId Job) : JobCommand(Field, Job);
 
 /// <summary>Adds a drive to the farmyard to the end of a vehicle's queue.</summary>
@@ -33,6 +33,12 @@ public sealed record AddAttachImplement(VehicleId Vehicle, ImplementId Implement
 
 /// <summary>Adds detaching an implement to the end of a vehicle's queue.</summary>
 public sealed record AddDetachImplement(VehicleId Vehicle, ImplementId Implement) : VehicleCommand(Vehicle);
+
+/// <summary>Adds a wait until a time to the end of a vehicle's queue.</summary>
+public sealed record AddWaitUntil(VehicleId Vehicle, long UntilMs) : VehicleCommand(Vehicle);
+
+/// <summary>Adds a wait until a job is done to the end of a vehicle's queue.</summary>
+public sealed record AddWaitForJob(VehicleId Vehicle, FieldId Field, JobId Job) : VehicleCommand(Vehicle);
 
 /// <summary>Takes a step out of a vehicle's queue. If it is under way, the vehicle breaks it off where it is.</summary>
 public sealed record RemoveStep(VehicleId Vehicle, StepId Step) : VehicleCommand(Vehicle);

@@ -46,8 +46,8 @@ public sealed class RoutePlannerTests
     private static RoutePlanner Planner(CheckedMap map, GroundCover nearCover = GroundCover.Stubble)
     {
         var ground = new GroundLayer(map.Fields.WidthPx, map.Fields.HeightPx);
-        ground.Set(FieldCells.Of(map.Fields.Fields[0].Pixels, map.Fields.WidthPx), nearCover);
-        ground.Set(FieldCells.Of(map.Fields.Fields[1].Pixels, map.Fields.WidthPx), GroundCover.Stubble);
+        foreach (var (field, cover) in map.Fields.Fields.Zip([nearCover, GroundCover.Stubble]))
+            ground.Set(new FieldLines(field.Pixels, WorkDirection.For(field.Field), 1, map.Fields.WidthPx).Cells, cover);
         return new RoutePlanner(new TravelGraph(map, Rules.HeadlandMetres), Rules, ground);
     }
 
@@ -174,6 +174,17 @@ public sealed class RoutePlannerTests
 
         // Already there: nothing to drive.
         Assert.Equal(0, planner.ToEntrance(end, entrance.End, Speeds, Far).DurationMs);
+    }
+
+    [Fact]
+    public void A_way_in_that_doesnt_use_a_road_ends_on_the_field()
+    {
+        // From the near field, going round by road to the one behind it is much longer.
+        var planner = Planner(Map(2000, hedgeBetween: false));
+        var route = planner.ToEntrance(new VehiclePose(200.5, 195.5, 0, 1, false), new GroundPlace(200, 195), Speeds, Far);
+        var end = Assert.IsType<GroundPlace>(route.End);
+        Assert.Equal(planner.Graph.FieldIndex(Far), planner.Graph.Cells[planner.Graph.CellAt(end.X, end.Y)].Field);
+        Assert.DoesNotContain(route.Legs, l => l.Surface == RouteSurface.Road);
     }
 
     [Fact]

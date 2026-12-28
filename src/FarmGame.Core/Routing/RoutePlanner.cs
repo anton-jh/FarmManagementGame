@@ -12,12 +12,15 @@ namespace FarmGame.Core.Routing;
 internal sealed class RoutePlanner
 {
     /// <summary>What a search looks for, and the box all of it lies in, in map pixels.</summary>
-    private readonly record struct Goal(Func<int, bool> Is, double Left, double Top, double Right, double Bottom);
+    /// <param name="FromRoadPx">The least way over ground from a road to it, as <see cref="WaysToRoad"/> has it.</param>
+    private readonly record struct Goal(Func<int, bool> Is, double Left, double Top, double Right, double Bottom, double FromRoadPx);
 
     private readonly TravelGraph _graph;
     private readonly DrivingRules _rules;
     private readonly GroundLayer _ground;
     private readonly GroundPath _path;
+
+    private readonly WaysToRoad _toRoad;
 
     // What the current search knows about each vertex. An entry counts only if its search number is the current one.
     private readonly double[] _cost;
@@ -28,7 +31,19 @@ internal sealed class RoutePlanner
     private int _searches;
 
     public RoutePlanner(TravelGraph graph, DrivingRules rules, GroundLayer ground)
+        : this(graph, rules, ground, new WaysToRoad(graph, rules))
     {
+    }
+
+    /// <summary>A planner like another one, for a copy of the ground.</summary>
+    public RoutePlanner(RoutePlanner other, GroundLayer ground)
+        : this(other._graph, other._rules, ground, other._toRoad)
+    {
+    }
+
+    private RoutePlanner(TravelGraph graph, DrivingRules rules, GroundLayer ground, WaysToRoad toRoad)
+    {
+        _toRoad = toRoad;
         _graph = graph;
         _rules = rules;
         _ground = ground;
@@ -60,20 +75,22 @@ internal sealed class RoutePlanner
     }
 
     /// <summary>
-    /// To where the way into a field leaves the road. If the way there doesn't use a road, to where the nearest road is.
+    /// To where the way into a field leaves the road. If the way there doesn't use a road, to where it reaches the field.
     /// </summary>
     public Route ToEntrance(VehiclePose from, Place at, DrivingSpeeds speeds, FieldId field)
     {
         var index = _graph.FieldIndex(field);
         var ground = _graph.GroundOf(field);
-        var vertices = Search(at, speeds, new Goal(v => CellOf(v) is var cell and >= 0 && _graph.Cells[cell].Field == index, ground.Left, ground.Top, ground.Right, ground.Bottom));
+        var vertices = Search(at, speeds, new Goal(v => CellOf(v) is var cell and >= 0 && _graph.Cells[cell].Field == index, ground.Left, ground.Top, ground.Right, ground.Bottom, _toRoad.OfField(index)));
         var last = vertices.FindLastIndex(v => AccessOf(v) >= 0);
-        return last < 0 ? ToRoad(from, at, speeds) : ToAccess(from, at, vertices[..(last + 1)], speeds);
+        if (last >= 0) return ToAccess(from, at, vertices[..(last + 1)], speeds);
+        var cell = _graph.Cells[CellOf(vertices[^1])];
+        return Build(from, at, vertices, new GroundPlace(cell.X, cell.Y), null, speeds);
     }
 
     /// <summary>To the road, by the cheapest way.</summary>
     public Route ToRoad(VehiclePose from, Place at, DrivingSpeeds speeds) =>
-        at is RoadPlace ? new Route([], from, at, speeds, _graph.MetresPerPixel) : ToAccess(from, at, Search(at, speeds, new Goal(v => AccessOf(v) >= 0, double.NegativeInfinity, double.NegativeInfinity, double.PositiveInfinity, double.PositiveInfinity)), speeds);
+        at is RoadPlace ? new Route([], from, at, speeds, _graph.MetresPerPixel) : ToAccess(from, at, Search(at, speeds, new Goal(v => AccessOf(v) >= 0, double.NegativeInfinity, double.NegativeInfinity, double.PositiveInfinity, double.PositiveInfinity, 0)), speeds);
 
     private Route ToAccess(VehiclePose from, Place at, List<int> vertices, DrivingSpeeds speeds)
     {
@@ -88,12 +105,12 @@ internal sealed class RoutePlanner
     private Goal GoalAt(int vertex)
     {
         var (x, y) = _graph.Positions[vertex];
-        return new Goal(v => v == vertex, x, y, x, y);
+        return new Goal(v => v == vertex, x, y, x, y, _toRoad.OfVertex(vertex));
     }
 
     /// <summary>
     /// The vertices of the cheapest way to the nearest goal, both ends included. Looks first where the cost so far plus
-    /// the least it can still cost, a straight road to the goal, is lowest.
+    /// the least it can still cost is lowest.
     /// </summary>
     private List<int> Search(Place from, DrivingSpeeds speeds, Goal goal)
     {
@@ -144,12 +161,12 @@ internal sealed class RoutePlanner
                 var here = Array.FindIndex(stops, s => s.Vertex == vertex);
                 Along(access.Segment, here, 1);
                 Along(access.Segment, here, -1);
-                Reach(_graph.CellVertex(access.Cell), vertex, _cost[vertex] + AccessLength(access) * fieldCost);
+                Reach(_graph.CellVertex(access.Cell), vertex, _cost[vertex] + _graph.LengthOf(access) * fieldCost);
             }
             else
             {
                 var cell = CellOf(vertex);
-                foreach (var b in _graph.AccessesOfCell[cell]) Reach(_graph.AccessVertex(b), vertex, _cost[vertex] + AccessLength(_graph.Accesses[b]) * fieldCost);
+                foreach (var b in _graph.AccessesOf(cell)) Reach(_graph.AccessVertex(b), vertex, _cost[vertex] + _graph.LengthOf(_graph.Accesses[b]) * fieldCost);
                 var weight = Weight(cell);
                 foreach (var (next, lengthPx) in _graph.Neighbours(cell))
                     if (!IsDone(_graph.CellVertex(next))) Reach(_graph.CellVertex(next), vertex, _cost[vertex] + lengthPx * fieldCost * (weight + Weight(next)) / 2);
@@ -177,23 +194,21 @@ internal sealed class RoutePlanner
             _previous[vertex] = previous;
             var (x, y) = _graph.Positions[vertex];
             double dx = Math.Clamp(x, goal.Left, goal.Right) - x, dy = Math.Clamp(y, goal.Top, goal.Bottom) - y;
-            _open.Enqueue(vertex, (cost + Math.Sqrt(dx * dx + dy * dy) * leastCost, vertex));
+            var left = Math.Sqrt(dx * dx + dy * dy);
+            var toRoad = _toRoad.OfVertex(vertex);
+            // Either the way gets to a road and leaves it again, or from ground, all of it is over ground.
+            var leastLeft = left * leastCost + (toRoad + goal.FromRoadPx) * (fieldCost - leastCost);
+            if (CellOf(vertex) >= 0) leastLeft = Math.Min(leastLeft, (goal.FromRoadPx > toRoad ? Math.Max(left, goal.FromRoadPx - toRoad) : left) * fieldCost);
+            _open.Enqueue(vertex, (cost + leastLeft, vertex));
         }
     }
 
     private bool IsDone(int vertex) => _search[vertex] == _searches && _done[vertex];
 
-    private double AccessLength(TravelGraph.Access access)
-    {
-        var (x, y) = _graph.PointOn(access.Segment, access.DistancePx);
-        double dx = access.X + 0.5 - x, dy = access.Y + 0.5 - y;
-        return Math.Sqrt(dx * dx + dy * dy);
-    }
-
     private double Weight(int cell)
     {
         var (x, y, isHeadland) = (_graph.Cells[cell].X, _graph.Cells[cell].Y, _graph.Cells[cell].IsHeadland);
-        return (isHeadland ? 1 : _rules.AwayFromHeadlandWeight) * (_ground[x, y].IsStandingCrop() ? _rules.StandingCropWeight : 1);
+        return _rules.WeightOf(isHeadland) * (_ground[x, y].IsStandingCrop() ? _rules.StandingCropWeight : 1);
     }
 
     private List<int> PathTo(int vertex)

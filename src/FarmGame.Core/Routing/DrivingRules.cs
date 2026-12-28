@@ -7,7 +7,11 @@ namespace FarmGame.Core.Routing;
 /// <param name="FieldWeight">For any driving on a field.</param>
 /// <param name="AwayFromHeadlandWeight">Also for driving further than <paramref name="HeadlandMetres"/> from the field's edge.</param>
 /// <param name="StandingCropWeight">Also for driving through a standing crop.</param>
-public sealed record DrivingRules(double FieldWeight, double AwayFromHeadlandWeight, double StandingCropWeight, double HeadlandMetres);
+public sealed record DrivingRules(double FieldWeight, double AwayFromHeadlandWeight, double StandingCropWeight, double HeadlandMetres)
+{
+    /// <summary>What driving on ground without a crop counts, on top of <see cref="FieldWeight"/>.</summary>
+    internal double WeightOf(bool isHeadland) => isHeadland ? 1 : AwayFromHeadlandWeight;
+}
 
 /// <summary>How fast a vehicle drives when it isn't working.</summary>
 public sealed record DrivingSpeeds(double RoadKmPerHour, double FieldKmPerHour);

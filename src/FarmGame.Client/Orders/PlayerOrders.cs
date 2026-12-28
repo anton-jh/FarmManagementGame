@@ -24,7 +24,10 @@ public sealed partial class PlayerOrders : Node
     /// <summary>Raised after a command, with the reason if it was refused.</summary>
     public event Action<string?>? Given;
 
-    /// <summary>Raised when the forecast shows that work just queued has something wrong with it.</summary>
+    /// <summary>Raised when a command has left a job with ground to work and nobody to work it.</summary>
+    public event Action<FieldJob>? JobAbandoned;
+
+    /// <summary>Raised when the forecast shows that something is wrong with work or a wait just queued.</summary>
     public event Action<Vehicle, ForecastEntry>? Warned;
 
     /// <summary>What the vehicles will do, or null until the first forecast is ready or if it failed.</summary>
@@ -35,13 +38,15 @@ public sealed partial class PlayerOrders : Node
 
     public void Give(Command command)
     {
+        var abandonedBefore = _simulation.AbandonedJobs().ToList();
         var refusal = _simulation.Apply(command);
         if (refusal is null)
         {
-            if (command is AddFieldWork work && _simulation.Vehicles.First(v => v.Id == work.Vehicle) is { Steps: [.., var added] } vehicle) _unchecked.Add((vehicle, added.Id));
+            if (command is VehicleCommand to and (AddFieldWork or AddWaitForJob) && _simulation.Vehicles.First(v => v.Id == to.Vehicle) is { Steps: [.., var added] } vehicle) _unchecked.Add((vehicle, added.Id));
             StartForecast();
         }
         Given?.Invoke(refusal);
+        foreach (var job in _simulation.AbandonedJobs().Except(abandonedBefore)) JobAbandoned?.Invoke(job);
     }
 
     public override void _Process(double delta)

@@ -8,7 +8,7 @@ public readonly record struct WorkDirection(int X, int Y)
     /// <summary>Directions tried are the lines from the middle of a square to this many steps along its sides.</summary>
     private const int Steps = 16;
 
-    /// <summary>The direction in which the field is narrowest across, so it takes the fewest swaths. The first found wins a tie.</summary>
+    /// <summary>The direction in which the field is narrowest across, so it takes the fewest strips. The first found wins a tie.</summary>
     public static WorkDirection For(Field field)
     {
         var best = new WorkDirection(1, 0);

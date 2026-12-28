@@ -166,39 +166,6 @@ public sealed class PixelSpans : IEquatable<PixelSpans>
     }
 
     /// <summary>Builds a set row by row, top to bottom.</summary>
-    /// <summary>The pixels left after taking some of them away.</summary>
-    /// <param name="cells">Pixels as indexes into a map this wide, row by row.</param>
-    public PixelSpans Without(ReadOnlySpan<int> cells, int mapWidthPx)
-    {
-        var width = Right - Left;
-        var isTaken = new bool[width * (Bottom - Top)];
-        foreach (var cell in cells)
-        {
-            var (y, x) = Math.DivRem(cell, mapWidthPx);
-            isTaken[(y - Top) * width + x - Left] = true;
-        }
-        var builder = new Builder(Top);
-        var runs = new List<int>();
-        for (var y = Top; y < Bottom; y++)
-        {
-            runs.Clear();
-            var row = Row(y);
-            for (var i = 0; i < row.Length; i += 2)
-            {
-                var isInRun = false;
-                for (var x = row[i]; x < row[i + 1]; x++)
-                {
-                    if (isTaken[(y - Top) * width + x - Left] != isInRun) continue;
-                    runs.Add(x);
-                    isInRun = !isInRun;
-                }
-                if (isInRun) runs.Add(row[i + 1]);
-            }
-            builder.AddRow(y, runs);
-        }
-        return builder.Build();
-    }
-
     public sealed class Builder(int top)
     {
         private readonly List<int> _rowStart = [0];

@@ -3,6 +3,7 @@ using FarmGame.Client.Orders;
 using FarmGame.Client.Overlays;
 using FarmGame.Core.FieldWork;
 using FarmGame.Core.Ground;
+using FarmGame.Core.Maps.Content;
 using FarmGame.Core.Simulation;
 
 namespace FarmGame.Client.Hud;
@@ -80,10 +81,16 @@ public static class HudText
     /// <summary>A job by the vehicles that are to do it.</summary>
     public static string JobName(FieldJob job, FarmSimulation simulation)
     {
+        var vehicles = simulation.Vehicles.Where(v => v.Steps.Any(s => s is WorkField work && work.Job == job.Id)).Select(v => v.Name).ToList();
+        return $"job {JobNumber(job)} ({(vehicles.Count == 0 ? "nobody" : string.Join(", ", vehicles))})";
+    }
+
+    /// <summary>A job's place in its field's order, counted from 1.</summary>
+    public static int JobNumber(FieldJob job)
+    {
         var place = 1;
         while (job.Field.Jobs[place - 1] != job) place++;
-        var vehicles = simulation.Vehicles.Where(v => v.Steps.Any(s => s is WorkField work && work.Job == job.Id)).Select(v => v.Name).ToList();
-        return $"job {place} ({(vehicles.Count == 0 ? "nobody" : string.Join(", ", vehicles))})";
+        return place;
     }
 
     /// <summary>A step in a vehicle's queue, with the implements it will be done with as the queue is now.</summary>
@@ -100,6 +107,8 @@ public static class HudText
         AttachImplement attach => $"Attach {ImplementName(attach.Implement, simulation)}",
         DetachImplement detach => $"Detach {ImplementName(detach.Implement, simulation)}",
         DriveToFarmyard => "Drive to farmyard",
+        WaitUntil wait => $"Wait until {Until(wait, simulation)}",
+        WaitForJob wait => $"Wait for {JobPlace(wait, simulation)}",
         _ => throw new ArgumentException($"Unknown step {step.GetType().Name}.", nameof(step)),
     };
 
@@ -110,6 +119,15 @@ public static class HudText
         Driving { Step: var step } => DrivingFor(step, simulation),
         Standing { Step: { } step, Reason: { } reason } => WaitingFor(step, reason, simulation),
         Standing => "Nothing to do",
+        var other => throw new ArgumentException($"Unknown activity {other.GetType().Name}.", nameof(vehicle)),
+    };
+
+    /// <summary>How far a vehicle is with a step, in a word or two.</summary>
+    public static string Progress(VehicleStep step, Vehicle vehicle) => vehicle.Activity.Step != step ? "queued" : vehicle.Activity switch
+    {
+        Working => "working",
+        Driving => "on its way",
+        Standing => "waiting",
         var other => throw new ArgumentException($"Unknown activity {other.GetType().Name}.", nameof(vehicle)),
     };
 
@@ -136,20 +154,25 @@ public static class HudText
         { Reason: WaitReason.GroundNotReady } => "Field isn't ready",
         { Reason: WaitReason.ImplementInUse, EndMs: null } => "Implement in use",
         { Reason: WaitReason.OtherWorkFirst, EndMs: null } => "Job before isn't done",
+        { Reason: WaitReason.JobNotDone, EndMs: null } => "Never ends",
         _ => null,
     };
 
-    /// <summary>When an activity will be over, if that is certain by now.</summary>
-    public static long? EndMs(Activity activity) => activity switch
+    /// <summary>When a vehicle has arrived, or is done with the work it does now as things stand. Null if that isn't known.</summary>
+    public static long? EndMs(Vehicle vehicle, PlayerOrders orders)
     {
-        Working working => working.EndMs,
-        Driving driving => driving.EndMs,
-        _ => null,
-    };
+        if (vehicle.Activity is Driving driving) return driving.EndMs;
+        if (vehicle.Activity is not Working working || !orders.IsForecastCurrent) return null;
+        foreach (var entry in orders.Forecast!.Of(vehicle.Id))
+            if (entry.Kind == ForecastKind.Work && entry.Step == working.Step) return entry.EndMs;
+        return null;
+    }
 
     /// <summary>When the forecast has a step start, or finish if it is under way or isn't field work.</summary>
     public static (string Text, bool IsAlert) StepTime(VehicleStep step, Vehicle vehicle, PlayerOrders orders, FarmSimulation simulation)
     {
+        // Its name says when already.
+        if (step is WaitUntil) return ("", false);
         if (!orders.IsForecastCurrent) return ("…", false);
         var entries = orders.Forecast!.Of(vehicle.Id);
         var now = simulation.DateAt(simulation.NowMs);
@@ -175,7 +198,7 @@ public static class HudText
     private static string DrivingFor(VehicleStep? step, FarmSimulation simulation) => step switch
     {
         WorkField work => $"Driving to {FieldName(work, simulation)}",
-        null => "Driving to the road",
+        WaitUntil or WaitForJob or null => "Driving to the road",
         _ => "Driving to the farmyard",
     };
 
@@ -185,10 +208,20 @@ public static class HudText
         (WorkField work, _) => $"Waiting for {FieldName(work, simulation)}",
         (AttachImplement attach, WaitReason.NoMountingPoint) => $"Nowhere to attach {ImplementName(attach.Implement, simulation)}",
         (AttachImplement attach, _) => $"Waiting for {ImplementName(attach.Implement, simulation)}",
+        (WaitUntil wait, _) => $"Waiting until {Until(wait, simulation)}",
+        (WaitForJob wait, _) => $"Waiting for {JobPlace(wait, simulation)}",
         _ => throw new ArgumentException($"Nothing to wait for in {step.GetType().Name}.", nameof(step)),
     };
 
     private static string ImplementName(ImplementId implement, FarmSimulation simulation) => simulation.Implement(implement)!.Implement.Name;
 
-    private static string FieldName(WorkField work, FarmSimulation simulation) => simulation.Field(work.Field)!.Pixels.Field.Name;
+    private static string FieldName(WorkField work, FarmSimulation simulation) => FieldName(work.Field, simulation);
+
+    private static string FieldName(FieldId field, FarmSimulation simulation) => simulation.Field(field)!.Pixels.Field.Name;
+
+    private static string Until(WaitUntil wait, FarmSimulation simulation) => When(simulation.DateAt(wait.UntilMs), simulation.DateAt(simulation.NowMs));
+
+    /// <summary>The job a vehicle waits for, by its field and place there. An old forecast can still have one that is done.</summary>
+    private static string JobPlace(WaitForJob wait, FarmSimulation simulation) =>
+        simulation.Field(wait.Field)!.Job(wait.Job) is { } job ? $"job {JobNumber(job)}, {FieldName(wait.Field, simulation)}" : FieldName(wait.Field, simulation);
 }

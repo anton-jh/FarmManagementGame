@@ -105,20 +105,6 @@ public sealed class VehicleQueueTests
     }
 
     [Fact]
-    public void One_vehicle_works_a_field_at_a_time()
-    {
-        Do(new AddFieldWork(Combine, Ripe));
-        Do(new AddFieldWork(Combine2, Ripe, JobOn(Ripe)));
-        AdvanceUntil(() =>
-        {
-            Assert.False(Vehicle(Combine).Activity is Working && Vehicle(Combine2).Activity is Working);
-            return Vehicle(Combine).Steps.Count == 0;
-        });
-        // The job is done, so the second one is done with it too.
-        Assert.Empty(Vehicle(Combine2).Steps);
-    }
-
-    [Fact]
     public void Removed_work_stops_where_it_is_and_another_vehicle_can_finish_it()
     {
         Do(new AddFieldWork(Combine, Ripe));
@@ -131,11 +117,9 @@ public sealed class VehicleQueueTests
         Assert.Equal((before.XPx, before.YPx), (after.XPx, after.YPx));
         Assert.Equal(left, Count(Ripe, GroundCover.RipeCrop));
         Assert.InRange(left, 1, _farm.Field(Ripe)!.Pixels.Pixels.PixelCount - 1);
-        Assert.Null(_farm.Field(Ripe)!.Pass);
+        Assert.Empty(_farm.Field(Ripe)!.Passes);
 
-        // What is left is all the second one works.
         Do(new AddFieldWork(Combine2, Ripe, JobOn(Ripe)));
-        Assert.Equal(left, _farm.Field(Ripe)!.Pass!.Plan.AllCells.Length);
         AdvanceUntil(() => IsAll(Ripe, GroundCover.Stubble));
     }
 
@@ -306,7 +290,7 @@ public sealed class VehicleQueueTests
         AdvanceUntil(() => Vehicle(Cultivator).Activity is Working);
         var working = (Working)Vehicle(Cultivator).Activity;
         Assert.Equal(WorkWarning.ChangesNothing, working.Pass.Warning);
-        Assert.Equal(_farm.Field(Cultivated)!.Pixels.Pixels.PixelCount, working.Pass.Plan.AllCells.Length);
+        Assert.InRange(working.Pass.Job.WorkedShareAt(_farm.NowMs), 0, 0.1);
         AdvanceUntil(() => Vehicle(Cultivator).Steps.Count == 0);
         Assert.Empty(_farm.Field(Cultivated)!.Jobs);
     }
@@ -431,9 +415,9 @@ public sealed class VehicleQueueTests
         _farm.AdvanceTo(_farm.NowMs + 30_000);
         var forecast = Forecast.Run(_farm.Copy());
 
-        // The second cultivator waits while the first does the job, then goes on.
-        Assert.Contains(forecast.Of(Cultivator2), e => e is { Kind: ForecastKind.Wait, Step: WorkField, EndMs: not null });
-        Assert.DoesNotContain(forecast.Of(Cultivator2), e => e.Kind == ForecastKind.Work);
+        // Both cultivators wait for the combine, then share the job.
+        foreach (var cultivator in new[] { Cultivator, Cultivator2 })
+            Assert.Equal([ForecastKind.Wait, ForecastKind.Drive, ForecastKind.Work], forecast.Of(cultivator).Where(e => e.Step is WorkField).SkipWhile(e => e.Kind != ForecastKind.Wait).Select(e => e.Kind));
         Assert.Contains(forecast.Of(Combine), e => e.Kind == ForecastKind.Wait && e.Step is WorkField work && work.Field == Young);
         Assert.Equal([ForecastKind.Drive, ForecastKind.Work], forecast.Of(Combine).Take(2).Select(e => e.Kind));
 

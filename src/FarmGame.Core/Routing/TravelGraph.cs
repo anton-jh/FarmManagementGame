@@ -48,6 +48,8 @@ public sealed class TravelGraph
     private readonly Patch[] _patches; // By tile.
     private readonly int[] _tileStart; // Tile t's patches are _patches[_tileStart[t] .. _tileStart[t + 1]).
     private readonly int[] _cellOfPatch;
+    private readonly int[] _accessStart;
+    private readonly int[] _accessesByCell;
     private readonly int[] _neighbourStart; // Cell c's neighbours are _neighbours[_neighbourStart[c] .. _neighbourStart[c + 1]).
     private readonly Neighbour[] _neighbours;
     private readonly PixelSpans[] _ground;
@@ -90,7 +92,7 @@ public sealed class TravelGraph
             .. Accesses.Select(a => PointOn(a.Segment, a.DistancePx)),
             .. Cells.Select(c => (c.X + 0.5, c.Y + 0.5)),
         ];
-        AccessesOfCell = Accesses.Select((a, i) => (a.Cell, i)).ToLookup(p => p.Cell, p => p.i);
+        (_accessStart, _accessesByCell) = SortAccesses();
     }
 
     internal double MetresPerPixel { get; }
@@ -105,8 +107,6 @@ public sealed class TravelGraph
     internal int[][] SegmentsAtNode { get; }
 
     internal Access[] Accesses { get; }
-
-    internal ILookup<int, int> AccessesOfCell { get; }
 
     internal Cell[] Cells { get; }
 
@@ -126,6 +126,8 @@ public sealed class TravelGraph
 
     /// <summary>Whether a vehicle can drive on any of the field. Boundaries may cover a tiny one completely.</summary>
     public bool HasGround(FieldId field) => !_ground[_fieldIndex[field]].IsEmpty;
+
+    internal int FieldCount => _ground.Length;
 
     internal int FieldIndex(FieldId field) => _fieldIndex[field];
 
@@ -153,10 +155,31 @@ public sealed class TravelGraph
     /// <summary>The cells whose pixels touch the cell's sides, in a fixed order.</summary>
     internal ReadOnlySpan<Neighbour> Neighbours(int cell) => _neighbours.AsSpan(_neighbourStart[cell], _neighbourStart[cell + 1] - _neighbourStart[cell]);
 
+    /// <summary>The accesses that lead to a cell, by number.</summary>
+    internal ReadOnlySpan<int> AccessesOf(int cell) => _accessesByCell.AsSpan(_accessStart[cell], _accessStart[cell + 1] - _accessStart[cell]);
+
+    /// <summary>How far it is from an access's road by way of its pixel to the middle of its cell, in map pixels.</summary>
+    internal double LengthOf(Access access)
+    {
+        var (roadX, roadY) = PointOn(access.Segment, access.DistancePx);
+        var (cellX, cellY) = Positions[CellVertex(access.Cell)];
+        return Distance(roadX, roadY, access.X + 0.5, access.Y + 0.5) + Distance(access.X + 0.5, access.Y + 0.5, cellX, cellY);
+    }
+
+    private static double Distance(double fromX, double fromY, double toX, double toY) => Math.Sqrt((toX - fromX) * (toX - fromX) + (toY - fromY) * (toY - fromY));
+
     internal (double X, double Y) PointOn(int segment, double distancePx)
     {
         var road = Segments[segment];
         return (road.FromX + road.DirectionX * distancePx, road.FromY + road.DirectionY * distancePx);
+    }
+
+    private (int[] Start, int[] Accesses) SortAccesses()
+    {
+        var start = new int[Cells.Length + 1];
+        foreach (var access in Accesses) start[access.Cell + 1]++;
+        for (var c = 1; c < start.Length; c++) start[c] += start[c - 1];
+        return (start, [.. Enumerable.Range(0, Accesses.Length).OrderBy(a => Accesses[a].Cell).ThenBy(a => a)]);
     }
 
     private RoadPlace PlaceOfNode(int node)

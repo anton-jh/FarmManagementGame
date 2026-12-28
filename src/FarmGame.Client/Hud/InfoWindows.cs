@@ -32,7 +32,7 @@ public sealed partial class InfoWindows : Control
 
     public InfoWindow? Front => _open.Count > 0 ? _open[^1].Window : null;
 
-    /// <summary>The vehicle the front window is about, if it is about one.</summary>
+    /// <summary>The vehicle the front window is about, if it is about one. Its path is shown on the map.</summary>
     public Vehicle? FrontVehicle => _open.Count > 0 ? _open[^1].Subject as Vehicle : null;
 
     public void Open(Vehicle vehicle) => Open(vehicle, () => new VehicleWindow(vehicle, _simulation, _orders, _picking));

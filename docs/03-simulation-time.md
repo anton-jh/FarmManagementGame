@@ -16,9 +16,9 @@ A field pass is calculated as a path with known timing, not by moving the vehicl
 - **Simulation:** applies the pass's soil effects along the path in the same fixed order at any speed.
 - **Renderer:** works out where the vehicle is along the path at the current simulation time and draws it there. It never affects the result.
 
-The prototype has passes of this kind: straight swaths across the field's narrowest direction, with timed turns between them, applied in pieces of 1 m of travel. Time is in integer milliseconds. The tests compare the state after advancing in very different steps.
+The prototype has passes of this kind: straight strips across the field's narrowest direction, with timed turns between them, applied in pieces of about 1 m of travel. Time is in integer milliseconds. The tests compare the state after advancing in very different steps.
 
-Each finished swath is an event that brings the field's ground up to date and schedules the next one. When the player breaks a pass off, the vehicle stops where it is. The ground it has finished stays finished, and a new pass covers only the rest.
+Only one strip is planned ahead, because other vehicles claim ground too (07, Claiming ground). Each finished strip is an event that brings the field's ground up to date, claims the next strip and schedules its end. A turn to a strip further away than the one beside it takes longer: the extra distance is driven at the vehicle's speed on fields. When the player breaks a pass off, the vehicle stops where it is. The ground it has finished stays finished, and the rest of its strip can be claimed again.
 
 ## No checks between moving vehicles (decided, 2026-12-27)
 
@@ -70,7 +70,7 @@ What triggers a soil cell's catch-up, and how event-counted weather fits that mo
 
 ## Clock model (decided, 2026-12-27)
 
-A discrete-event clock. The queue, player commands, driving, cancelling and re-planning are built. Trips have a constant speed on each surface so far, and driving across a field doesn't change its ground yet. Interrupting events, fuel and machines working together aren't built (05, Next steps). Numbers in this section are suggested starting points, not decisions (06, question 1).
+A discrete-event clock. The queue, player commands, driving, cancelling and re-planning are built. Trips have a constant speed on each surface so far, and driving across a field doesn't change its ground yet. Interrupting events, fuel and machines handing things over aren't built (05, Next steps). Numbers in this section are suggested starting points, not decisions (06, question 1).
 
 ### Events and time
 

@@ -1,11 +1,10 @@
 # Vehicles and Jobs
 
-How the player gets field work done: vehicles, implements, jobs and the timeline. Queues, driving and the forecast are built for single vehicles. The rest follows in steps (05, Next steps). Until shared jobs are built:
+How the player gets field work done: vehicles, implements, jobs and the timeline. Queues, driving, shared jobs, waits and the forecast are built. The rest follows in steps (05, Next steps). Until then:
 
-- Only one vehicle at a time works a field, or is on its way to start there. Others wait at the entrance, also those that joined the same job.
 - A new job on a field waits until the ones before it are done. It can't follow them yet.
-- Implements are parked only in the farmyard.
-- Each vehicle that works sets its own strips, over whatever ground the job has left.
+- Implements are parked only in the farmyard, and nothing blocks work.
+- Waits are for a time or for a job, without a time limit.
 - Each implement works certain ground covers, listed in the prototype's config.
 
 ## Principles (decided, 2026-12-27)
@@ -54,7 +53,7 @@ For example, two cultivators share a job, a drill follows them, and a roller wai
 
 | Step | Ends when |
 |---|---|
-| Work | No ground is left to claim, and none can become available |
+| Work | No ground is left to claim. What other vehicles have claimed is theirs to finish |
 | Attach implement | The vehicle has reached the implement, it is free, and it is attached |
 | Detach implement | The implement is back in its place |
 | Leave trailer | The trailer is parked at the chosen spot |
@@ -70,7 +69,8 @@ For example, two cultivators share a job, a drill follows them, and a roller wai
   - add a new job that waits until the earlier one is done
 - **Order:** jobs on a field run in the order they were queued. The player can reorder those that haven't started, and remove any of them.
 - **A job nobody has started** disappears with the last step for it.
-- **Finished early:** if the job is finished before a vehicle arrives, the vehicle goes on to its next step.
+- **Finished early:** if all of the ground is done or claimed before a vehicle arrives, the vehicle goes on to its next step.
+- **Nobody left:** if ground is given back and no vehicle has the job in its queue any more, the player is alerted. The ground stays in the job.
 - **Driving is worked out:** the player queues the work, and the driving it needs follows from the queue. Attaching and detaching are steps of their own that the player queues.
 - **Shared implements:** if two vehicles are to attach the same implement at overlapping times, the later one waits. The timeline shows it while planning.
 - **Quick to use:** selecting a vehicle and clicking several fields fills its queue.
@@ -81,10 +81,12 @@ For example, two cultivators share a job, a drill follows them, and a roller wai
 
 - **Paths are simple:** all work goes back and forth in parallel strips. Headlands aren't worked separately.
 - **Turning presses the soil.** Vehicles turn at the ends of their strips, and that traffic compacts the ground there like any other (04a §5).
+- **A vehicle claims its first strip when it reaches the field,** not when it sets off.
 - **A vehicle claims one strip at a time,** as wide as its own implement, next to the last one claimed. When it finishes, it claims the next. Vehicles can join and leave at any time, and different widths and speeds even out.
+- It starts at the end of the strip that is nearer to it.
 - All vehicles in a job work in the same direction, which belongs to the job.
 - The last strip is worked even if less than a full width is left. Only the ground that is left is affected.
-- If a vehicle leaves in the middle of a strip, the rest of the strip goes back to the job and is claimed before new ground.
+- If a vehicle leaves in the middle of a strip, the rest of the strip goes back to the job and is claimed before new ground. If a narrower vehicle claims it, what is too wide stays in the job.
 - Claims happen at simulation events in a fixed order, so the result is deterministic.
 
 ### Blocking
@@ -140,8 +142,10 @@ Anything standing still on a field blocks work. Anything driving through doesn't
 
 - Conditions can be a time, the state of a field, or a job being finished.
 - A waiting vehicle is blocked, even if other work is queued behind the wait.
+- It waits off the field.
+- A wait for a job is over when the job is done or removed.
 - A wait can have a time limit, and the player is alerted when it runs out.
-- Vehicles can end up waiting for each other. The game warns about this while planning.
+- Vehicles can end up waiting for each other. The game warns about this while planning, like about any wait the forecast never sees ending.
 
 ### Forecast
 

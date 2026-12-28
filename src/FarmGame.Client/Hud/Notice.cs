@@ -4,7 +4,7 @@ using Godot;
 
 namespace FarmGame.Client.Hud;
 
-/// <summary>A line at the top of the view: what a click does while picking fields, why the last command was refused, or what is wrong with work just queued.</summary>
+/// <summary>A line at the top of the view: what a click does while picking fields, why the last command was refused, what is wrong with a step just queued, or that a job has nobody left.</summary>
 public sealed partial class Notice : PanelContainer
 {
     private const double AlertSeconds = 4;
@@ -22,6 +22,8 @@ public sealed partial class Notice : PanelContainer
         picking.Changed += ShowNow;
         orders.Given += Alert;
         orders.Warned += (vehicle, entry) => Alert($"{vehicle.Name}, {HudText.Name(entry.Step!, simulation)}: {HudText.Problem(entry)}");
+        orders.JobAbandoned += job => Alert($"{job.Field.Pixels.Field.Name}: nobody is left on job {HudText.JobNumber(job)}");
+        picking.Refused += Alert;
         ShowNow();
     }
 
@@ -41,7 +43,9 @@ public sealed partial class Notice : PanelContainer
 
     private void ShowNow()
     {
-        var text = _alert ?? (_picking.Vehicle is { } vehicle ? $"{vehicle.Name}: click fields to add. Esc to finish." : null);
+        var text = _alert ?? (_picking.Vehicle is not { } vehicle ? null
+            : _picking.Purpose == PickPurpose.Work ? $"{vehicle.Name}: click fields to add. Esc to finish."
+            : $"{vehicle.Name}: click the field with the job to wait for. Esc to cancel.");
         Visible = text is not null;
         _text.Text = text ?? "";
         _text.AddThemeColorOverride("font_color", _alert is null ? HudTheme.Text : HudTheme.Alert);

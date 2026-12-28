@@ -8,14 +8,12 @@ using Godot;
 namespace FarmGame.Client.Marks;
 
 /// <summary>
-/// Marks what the front window is about: the fields' outlines, and the path ahead of the vehicle. While an
+/// Marks what the front window is about: the fields' outlines, and the path ahead of the vehicle: to where it
+/// drives, or to the end of the strip it has claimed. While an
 /// overlay is on, it also shows the edges of every field.
 /// </summary>
 public sealed partial class MapMarks : Node3D
 {
-    /// <summary>The path of a working vehicle shows the rest of this swath, the turn and the next swath.</summary>
-    private const int MoreSwaths = 1;
-
     /// <summary>A dash and its gap, as a share of the view's height.</summary>
     private const float DashShareOfView = 0.02f;
 
@@ -77,7 +75,7 @@ public sealed partial class MapMarks : Node3D
                 driving.Route.AddPathAhead(nowMs - driving.StartMs, _poses);
                 break;
             case Working working:
-                working.Pass.Plan.AddPathAhead(nowMs - working.StartMs, MoreSwaths, _poses);
+                working.Pass.AddPathAhead(nowMs, _poses);
                 break;
             default:
                 return;

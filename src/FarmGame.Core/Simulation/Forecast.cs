@@ -66,6 +66,14 @@ public sealed class Forecast
                 Working => ForecastKind.Work,
                 _ => throw new InvalidOperationException($"Unknown activity {activity.GetType().Name}."),
             };
+            // A wait for a time ends then, even if that is further ahead than the forecast looks.
+            endedMs ??= (activity as Standing)?.Step is WaitUntil until ? until.UntilMs : null;
+            // The way to a field and then to the first strip there are one drive.
+            if (kind == ForecastKind.Drive && entries[vehicle] is [.., { Kind: ForecastKind.Drive } last] && last.Step == activity.Step)
+            {
+                entries[vehicle][^1] = last with { EndMs = endedMs };
+                return;
+            }
             entries[vehicle].Add(new ForecastEntry(kind, activity.Step, (activity as Standing)?.Reason, (activity as Working)?.Pass.Warning, activity.StartMs, endedMs));
         }
     }

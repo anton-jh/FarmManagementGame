@@ -65,7 +65,7 @@ public sealed class FarmSimulation
         Ground = other.Ground.Copy();
         Events = new EventQueue(other.NowMs);
         TravelGraph = other.TravelGraph;
-        _routes = new RoutePlanner(TravelGraph, _config.Driving, Ground);
+        _routes = new RoutePlanner(other._routes, Ground);
         _commands = [.. other._commands];
         _stepsAdded = other._stepsAdded;
         _jobsAdded = other._jobsAdded;
@@ -118,6 +118,9 @@ public sealed class FarmSimulation
         }
         return null;
     }
+
+    /// <summary>Jobs that were started and have ground left, but aren't in any vehicle's queue.</summary>
+    public IEnumerable<FieldJob> AbandonedJobs() => _fields.SelectMany(f => f.Jobs).Where(j => j is { IsStarted: true, HasGroundToClaim: true } && !IsQueued(j));
 
     /// <summary>The calendar's date and time at a simulation time.</summary>
     public DateTime DateAt(long ms) => _config.StartDate.ToDateTime(TimeOnly.MinValue).AddTicks(ms * TimeSpan.TicksPerMillisecond);
@@ -173,6 +176,14 @@ public sealed class FarmSimulation
             case AddDetachImplement detach:
                 if (Implement(detach.Implement) is null) return $"There is no implement '{detach.Implement}'.";
                 vehicle.Add(new DetachImplement(NextStep(), detach.Implement));
+                return null;
+            case AddWaitUntil wait:
+                if (wait.UntilMs <= NowMs) return "That time has passed.";
+                vehicle.Add(new WaitUntil(NextStep(), wait.UntilMs));
+                return null;
+            case AddWaitForJob wait:
+                if (Field(wait.Field)?.Job(wait.Job) is null) return "The job is already done.";
+                vehicle.Add(new WaitForJob(NextStep(), wait.Field, wait.Job));
                 return null;
             case RemoveStep remove:
                 if (StepWith(remove.Step) is not { } removed) return stepIsGone;
@@ -236,8 +247,10 @@ public sealed class FarmSimulation
     {
         foreach (var field in _fields)
             for (var i = field.Jobs.Count - 1; i >= 0; i--)
-                if (field.Jobs[i] is { IsStarted: false } job && !_vehicles.Any(v => v.Steps.Any(s => s is WorkField work && work.Job == job.Id))) field.RemoveJob(job);
+                if (field.Jobs[i] is { IsStarted: false } job && !IsQueued(job)) field.RemoveJob(job);
     }
+
+    private bool IsQueued(FieldJob job) => _vehicles.Any(v => v.Steps.Any(s => s is WorkField work && work.Job == job.Id));
 
     /// <summary>Lets vehicles that wait look again, if this concerns their step.</summary>
     internal void WakeVehiclesWaitingFor(Func<VehicleStep, bool> concerns)

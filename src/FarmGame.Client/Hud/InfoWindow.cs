@@ -27,9 +27,6 @@ public abstract partial class InfoWindow : PanelContainer
     /// <summary>The fields to mark on the map while this window is in front.</summary>
     public abstract IReadOnlyList<FieldPixels> ShownFields { get; }
 
-    /// <summary>The vehicle whose path to show on the map while this window is in front.</summary>
-    public abstract Vehicle? ShownVehicle { get; }
-
     /// <summary>Brings the contents up to date.</summary>
     protected abstract void ShowNow();
 

@@ -14,10 +14,9 @@ public sealed partial class VehicleWindow(Vehicle vehicle, FarmSimulation simula
     private QueueRows<StepId> _queue = null!;
     private Label _empty = null!;
     private Button _addFields = null!;
+    private TimeChooser _waitUntil = null!;
 
     public override IReadOnlyList<FieldPixels> ShownFields => _fields;
-
-    public override Vehicle? ShownVehicle => vehicle;
 
     public override void _ExitTree()
     {
@@ -43,7 +42,9 @@ public sealed partial class VehicleWindow(Vehicle vehicle, FarmSimulation simula
         buttons.AddChild(HudMenu.Create("Attach", "", ToAttach));
         buttons.AddChild(HudMenu.Create("Detach", "", ToDetach));
         AddButton(buttons, new Button(), "Drive to farmyard", () => orders.Give(new AddDriveToFarmyard(vehicle.Id)));
+        buttons.AddChild(HudMenu.Create("Wait", "", ToWaitFor));
         AddContent(buttons);
+        AddContent(_waitUntil = new TimeChooser(simulation, untilMs => orders.Give(new AddWaitUntil(vehicle.Id, untilMs))));
 
         orders.Given += RefreshAfterCommand;
         picking.Changed += ShowPicking;
@@ -60,9 +61,11 @@ public sealed partial class VehicleWindow(Vehicle vehicle, FarmSimulation simula
 
         _now.Begin();
         _now.Add(HudText.Doing(vehicle, simulation), vehicle.Activity is Working { Pass.Job: var job } ? HudText.Percent(job.WorkedShareAt(nowMs)) : "");
-        if (HudText.EndMs(vehicle.Activity) is { } endMs)
+        if (HudText.EndMs(vehicle, orders) is { } endMs)
             _now.Add(vehicle.Activity is Working ? "Done" : "Arrives", HudText.When(simulation.DateAt(endMs), simulation.DateAt(nowMs)));
         _now.End();
+
+        _waitUntil.Refresh();
 
         _fields.Clear();
         foreach (var step in vehicle.Steps)
@@ -94,12 +97,12 @@ public sealed partial class VehicleWindow(Vehicle vehicle, FarmSimulation simula
 
     private void RefreshAfterCommand(string? refusal) => Refresh();
 
-    private void ShowPicking() => _addFields.SetPressedNoSignal(picking.Vehicle == vehicle);
+    private void ShowPicking() => _addFields.SetPressedNoSignal(picking.IsFor(vehicle, PickPurpose.Work));
 
     private void TogglePicking()
     {
-        if (picking.Vehicle == vehicle) picking.Stop();
-        else picking.Start(vehicle);
+        if (picking.IsFor(vehicle, PickPurpose.Work)) picking.Stop();
+        else picking.Start(vehicle, PickPurpose.Work);
     }
 
     /// <summary>Every implement that can go on the vehicle after its queue, with the vehicle that has it now. One that can go in several places is listed for each.</summary>
@@ -121,6 +124,16 @@ public sealed partial class VehicleWindow(Vehicle vehicle, FarmSimulation simula
 
     private IEnumerable<HudMenuItem> ToDetach() => vehicle.MountedBefore(vehicle.Steps.Count).Items
         .Select(i => new HudMenuItem(i.Implement.Name, () => orders.Give(new AddDetachImplement(vehicle.Id, i.Implement.Id))));
+
+    private IEnumerable<HudMenuItem> ToWaitFor() =>
+    [
+        new("Until a time", () =>
+        {
+            _waitUntil.Open();
+            Refresh();
+        }),
+        new("Until a job is done", () => picking.Start(vehicle, PickPurpose.Wait)),
+    ];
 
     private static Button AddButton(Container to, Button button, string text, Action pressed)
     {

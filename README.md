@@ -37,7 +37,7 @@ The game doesn't start if the build fails. Only the Debug configuration can be r
 | Left click | Open the window of the vehicle, implement or field under the cursor. A row in the timeline opens its vehicle |
 | "Fields" in a vehicle's window, then left click | Add work on the clicked fields to the vehicle's queue. If a field has jobs already, a menu asks whether to join one or add a new one |
 | Hold the left button | With an overlay on, see the real ground around the cursor |
-| Esc | Stop adding fields, or close the front window |
+| Esc | Stop picking fields, or close the front window |
 | Home | Show the whole map |
 | F | Go to the next vehicle |
 | Space | Pause and resume |

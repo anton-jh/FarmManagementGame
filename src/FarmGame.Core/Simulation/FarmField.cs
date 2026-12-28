@@ -9,22 +9,19 @@ namespace FarmGame.Core.Simulation;
 public sealed class FarmField : IEventHandler
 {
     private readonly FarmSimulation _farm;
-    private readonly int[] _cells;
+    private readonly FieldLines _lines;
     private readonly ValueList<GrowthRule> _growthRules;
     private readonly List<FieldJob> _jobs = [];
-
-    /// <summary>The plans over the whole field so far. They never change, so copies share them.</summary>
-    private readonly Dictionary<PassSettings, FieldPassPlan> _wholePlans;
+    private readonly List<FieldPass> _passes = [];
     private GrowthRule? _growth;
 
     internal FarmField(FarmSimulation farm, FieldPixels pixels, GroundCover startCover, ValueList<GrowthRule> growthRules)
     {
         _farm = farm;
         Pixels = pixels;
-        _cells = FieldCells.Of(pixels.Pixels, farm.World.WidthPx);
+        _lines = new FieldLines(pixels.Pixels, WorkDirection.For(pixels.Field), farm.World.MetresPerPixel, farm.World.WidthPx);
         _growthRules = growthRules;
-        _wholePlans = [];
-        _farm.Ground.Set(_cells, startCover);
+        _farm.Ground.Set(_lines.Cells, startCover);
         StartGrowth(0);
     }
 
@@ -32,12 +29,11 @@ public sealed class FarmField : IEventHandler
     {
         _farm = farm;
         Pixels = other.Pixels;
-        _cells = other._cells;
+        _lines = other._lines;
         _growthRules = other._growthRules;
-        _wholePlans = new Dictionary<PassSettings, FieldPassPlan>(other._wholePlans);
         _growth = other._growth;
         _jobs.AddRange(other._jobs.Select(j => new FieldJob(j, this)));
-        if (other.Pass is { } pass) Pass = new FieldPass(pass, _jobs[other._jobs.IndexOf(pass.Job)], farm.Ground);
+        _passes.AddRange(other._passes.Select(p => new FieldPass(p, _jobs[other._jobs.IndexOf(p.Job)], farm.Ground)));
         if (other.GrownMs is { } grownMs) _farm.Events.Schedule(grownMs, this);
     }
 
@@ -46,8 +42,12 @@ public sealed class FarmField : IEventHandler
     /// <summary>What is to be done on the field, one after the other. Only the first is worked on.</summary>
     public IReadOnlyList<FieldJob> Jobs => _jobs;
 
-    /// <summary>The work under way, if any. One vehicle works the field at a time.</summary>
-    public FieldPass? Pass { get; private set; }
+    /// <summary>The work under way, one for each vehicle, in the order they started. All of it is on the first job.</summary>
+    public IReadOnlyList<FieldPass> Passes => _passes;
+
+    internal int PixelCount => _lines.Cells.Length;
+
+    internal double MetresPerPixel => _lines.MetresPerPixel;
 
     /// <summary>What the field is growing into, if it is.</summary>
     public GroundCover? GrowsInto => _growth?.Becomes;
@@ -61,7 +61,7 @@ public sealed class FarmField : IEventHandler
 
     public FieldJob? Job(JobId id) => _jobs.Find(j => j.Id == id);
 
-    internal void AddJob(JobId id) => _jobs.Add(new FieldJob(id, this));
+    internal void AddJob(JobId id) => _jobs.Add(new FieldJob(id, this, _lines));
 
     /// <summary>Moves a job that hasn't started, or returns why it can't be.</summary>
     internal string? MoveJob(FieldJob job, int position)
@@ -75,7 +75,7 @@ public sealed class FarmField : IEventHandler
         return null;
     }
 
-    /// <summary>Takes a job away, whether or not it is done. A pass under way ends when its vehicle is told.</summary>
+    /// <summary>Takes a job away, whether or not it is done. Work under way ends when its vehicles are told.</summary>
     internal void RemoveJob(FieldJob job)
     {
         _jobs.Remove(job);
@@ -83,29 +83,30 @@ public sealed class FarmField : IEventHandler
     }
 
     /// <summary>
-    /// Reserves the field for a vehicle and plans its way, if the job is next and its implements can work all the ground
-    /// that is left. Otherwise returns null and what the vehicle has to wait for.
+    /// Claims a vehicle's first strip of a job, if the job is next and its implements can work all the ground there is to
+    /// claim. Otherwise returns null and what the vehicle has to wait for.
     /// </summary>
-    internal FieldPass? TryClaim(FieldJob job, VehicleId vehicle, WorkingImplements implements, out WaitReason reason)
+    internal FieldPass? TryStart(FieldJob job, Vehicle vehicle, WorkingImplements implements, VehiclePose from, out WaitReason reason)
     {
         reason = WaitReason.OtherWorkFirst;
-        if (Pass is not null || _jobs[0] != job) return null;
+        if (_jobs[0] != job) return null;
 
         reason = WaitReason.GroundNotReady;
         Span<int> counts = stackalloc int[byte.MaxValue + 1];
-        _farm.Ground.CountCovers(job.Left, counts);
-        if (!implements.CanWork(counts)) return null;
-        return Pass = new FieldPass(job, vehicle, implements, PlanFor(job, implements.Settings), implements.WarningFor(counts), _farm.Ground);
+        job.CountCovers(_farm.Ground, counts);
+        if (!implements.CanWork(counts) || job.Claim(implements.Settings, from) is not { } strip) return null;
+        var pass = new FieldPass(job, vehicle.Id, implements, implements.WarningFor(counts), strip, vehicle.FieldSpeedKmPerHour, _farm.Ground);
+        _passes.Add(pass);
+        return pass;
     }
 
-    /// <summary>Ends the pass, finished or not, and lets others have the field.</summary>
-    internal void Release(long nowMs)
+    /// <summary>Ends a vehicle's work on its job, whether or not the strip is finished.</summary>
+    internal void Release(FieldPass pass, long nowMs)
     {
         BringUpToDate(nowMs);
-        var pass = Pass!;
-        pass.Job.Cover(pass, _farm.World.WidthPx);
-        Pass = null;
-        if (pass.Job.Left.IsEmpty) _jobs.Remove(pass.Job);
+        pass.Close();
+        _passes.Remove(pass);
+        if (pass.Job.IsDone) _jobs.Remove(pass.Job);
         StartGrowth(nowMs);
         WakeWaiting();
     }
@@ -113,7 +114,9 @@ public sealed class FarmField : IEventHandler
     /// <summary>Applies the work done by <paramref name="nowMs"/>. Working any of the field ends what grows there.</summary>
     internal void BringUpToDate(long nowMs)
     {
-        if (Pass?.BringUpToDate(nowMs) != true || _growth is null) return;
+        var isWorked = false;
+        foreach (var pass in _passes) isWorked |= pass.BringUpToDate(nowMs);
+        if (!isWorked || _growth is null) return;
         _growth = null;
         _farm.Events.Cancel(this);
     }
@@ -123,37 +126,32 @@ public sealed class FarmField : IEventHandler
     {
         BringUpToDate(nowMs);
         if (_growth is null) return;
-        _farm.Ground.Set(_cells, _growth.Becomes);
+        _farm.Ground.Set(_lines.Cells, _growth.Becomes);
         _growth = null;
         StartGrowth(nowMs);
         WakeWaiting();
     }
 
     internal IEnumerable<long> StateToHash() =>
-        new[] { Pixels.Field.Id.Value, GrownMs ?? -1, Pass?.Job.Id.Value ?? 0, Pass?.Vehicle.Value ?? 0, Pass?.StartMs ?? -1, Pass?.PiecesDone ?? -1 }
-            .Concat(_jobs.SelectMany(j => j.StateToHash()));
+        [Pixels.Field.Id.Value, GrownMs ?? -1, .. _jobs.SelectMany(j => j.StateToHash()), .. _passes.SelectMany(p => p.StateToHash())];
 
-    private void WakeWaiting() => _farm.WakeVehiclesWaitingFor(step => step is WorkField work && work.Field == Pixels.Field.Id);
+    private void WakeWaiting() => _farm.WakeVehiclesWaitingFor(step => step switch
+    {
+        WorkField work => work.Field == Pixels.Field.Id,
+        WaitForJob wait => wait.Field == Pixels.Field.Id,
+        _ => false,
+    });
 
     /// <summary>Growth starts once the whole field has the same cover.</summary>
     private void StartGrowth(long nowMs)
     {
-        if (_growth is not null || _cells.Length == 0) return;
+        if (_growth is not null || PixelCount == 0) return;
         var ground = _farm.Ground.Cells;
-        var cover = ground[_cells[0]];
+        var cover = ground[_lines.Cells[0]];
         if (_growthRules.FirstOrDefault(r => r.From == cover) is not { } rule) return;
-        foreach (var cell in _cells)
+        foreach (var cell in _lines.Cells)
             if (ground[cell] != cover) return;
         _growth = rule;
         _farm.Events.Schedule(nowMs + (long)Math.Ceiling(rule.Hours * 3_600_000), this);
-    }
-
-    private FieldPassPlan PlanFor(FieldJob job, PassSettings settings)
-    {
-        if (job.IsStarted) return Plan();
-        if (!_wholePlans.TryGetValue(settings, out var whole)) _wholePlans[settings] = whole = Plan();
-        return whole;
-
-        FieldPassPlan Plan() => new(job.Left, WorkDirection.For(Pixels.Field), settings, _farm.World.MetresPerPixel, _farm.World.WidthPx);
     }
 }

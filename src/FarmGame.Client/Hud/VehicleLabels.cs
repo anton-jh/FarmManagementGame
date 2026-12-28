@@ -1,3 +1,4 @@
+using FarmGame.Client.Orders;
 using FarmGame.Client.Vehicles;
 using FarmGame.Core.Simulation;
 using Godot;
@@ -25,19 +26,22 @@ public sealed partial class VehicleLabels : Control
         public int Place { get; set; }
         public int ShownPercent { get; set; }
         public Activity? Shown { get; set; }
+        public Forecast? ShownForecast { get; set; }
         public bool? IsFront { get; set; }
     }
 
     private readonly FarmSimulation _simulation;
     private readonly VehicleView _view;
     private readonly InfoWindows _windows;
+    private readonly PlayerOrders _orders;
     private readonly Entry[] _entries;
 
-    public VehicleLabels(FarmSimulation simulation, VehicleView view, InfoWindows windows)
+    public VehicleLabels(FarmSimulation simulation, VehicleView view, InfoWindows windows, PlayerOrders orders)
     {
         _simulation = simulation;
         _view = view;
         _windows = windows;
+        _orders = orders;
         MouseFilter = MouseFilterEnum.Ignore;
         _entries = simulation.Vehicles.Select(NewEntry).ToArray();
         foreach (var entry in _entries) AddChild(entry.Panel);
@@ -86,12 +90,13 @@ public sealed partial class VehicleLabels : Control
         var activity = entry.Vehicle.Activity;
         var working = activity as Working;
         var percent = working is null ? 0 : (int)(working.Pass.Job.WorkedShareAt(_simulation.NowMs) * 100);
-        if (!ReferenceEquals(activity, entry.Shown) || percent != entry.ShownPercent)
+        var forecast = _orders.IsForecastCurrent ? _orders.Forecast : null;
+        if (!ReferenceEquals(activity, entry.Shown) || percent != entry.ShownPercent || (working is not null && forecast != entry.ShownForecast))
         {
-            (entry.Shown, entry.ShownPercent) = (activity, percent);
-            entry.State.Text = working is null
-                ? HudText.Doing(entry.Vehicle, _simulation)
-                : $"{percent} %, done {HudText.When(_simulation.DateAt(working.EndMs), _simulation.DateAt(_simulation.NowMs))}";
+            (entry.Shown, entry.ShownPercent, entry.ShownForecast) = (activity, percent, forecast);
+            entry.State.Text = working is null ? HudText.Doing(entry.Vehicle, _simulation)
+                : HudText.EndMs(entry.Vehicle, _orders) is { } endMs ? $"{percent} %, done {HudText.When(_simulation.DateAt(endMs), _simulation.DateAt(_simulation.NowMs))}"
+                : $"{percent} %";
         }
 
         var isFront = entry.Vehicle == _windows.FrontVehicle;

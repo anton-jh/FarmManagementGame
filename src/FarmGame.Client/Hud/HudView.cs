@@ -31,7 +31,7 @@ public sealed partial class HudView : CanvasLayer
         AddChild(root);
 
         Windows = new InfoWindows(simulation, orders, _picking, surface.Heights);
-        Labels = new VehicleLabels(simulation, vehicles, Windows);
+        Labels = new VehicleLabels(simulation, vehicles, Windows, orders);
         Pointer = new MapPointer(simulation, fields, overlay, surface, camera, vehicles, Labels, Windows, orders, _picking) { PinnedLens = pinnedLens };
         foreach (var layer in (ReadOnlySpan<Control>)[Pointer, Labels, Windows])
         {

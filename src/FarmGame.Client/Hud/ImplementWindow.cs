@@ -12,8 +12,6 @@ public sealed partial class ImplementWindow(FarmImplement subject, FarmSimulatio
 
     public override IReadOnlyList<FieldPixels> ShownFields => [];
 
-    public override Vehicle? ShownVehicle => null;
-
     protected override void Build()
     {
         var facts = AddSection();

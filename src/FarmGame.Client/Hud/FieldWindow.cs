@@ -7,7 +7,7 @@ using Godot;
 
 namespace FarmGame.Client.Hud;
 
-/// <summary>What is on a field, what grows there, and its jobs, which the player reorders or removes here.</summary>
+/// <summary>What is on a field, what grows there, and its jobs, which the player reorders or removes here, and the vehicles for them.</summary>
 public sealed partial class FieldWindow(FieldPixels subject, FarmSimulation simulation, PlayerOrders orders, HeightField heights) : InfoWindow(subject.Field.Name)
 {
     private readonly FarmField _field = simulation.Field(subject.Field.Id)!;
@@ -15,10 +15,9 @@ public sealed partial class FieldWindow(FieldPixels subject, FarmSimulation simu
     private InfoRows _cover = null!;
     private QueueRows<JobId> _jobs = null!;
     private Label _noJobs = null!;
+    private InfoRows _vehicles = null!;
 
     public override IReadOnlyList<FieldPixels> ShownFields { get; } = [subject];
-
-    public override Vehicle? ShownVehicle => _field.Pass is { StartMs: not null } pass ? simulation.Vehicles.First(v => v.Id == pass.Vehicle) : null;
 
     public override void _ExitTree() => orders.Given -= RefreshAfterCommand;
 
@@ -37,6 +36,7 @@ public sealed partial class FieldWindow(FieldPixels subject, FarmSimulation simu
         _jobs = new QueueRows<JobId>(Move, job => orders.Give(new RemoveJob(_field.Pixels.Field.Id, job)));
         AddContent(_jobs.Control);
         AddContent(_noJobs = new Label { Text = "None", ThemeTypeVariation = HudTheme.Muted });
+        _vehicles = AddSection("Vehicles");
         orders.Given += RefreshAfterCommand;
     }
 
@@ -52,13 +52,27 @@ public sealed partial class FieldWindow(FieldPixels subject, FarmSimulation simu
         _cover.End();
 
         _noJobs.Visible = _field.Jobs.Count == 0;
+        var abandoned = simulation.AbandonedJobs().ToList();
         _jobs.Show(_field.Jobs.Count, i =>
         {
             var job = _field.Jobs[i];
-            var name = HudText.JobName(job, simulation);
-            return new QueueRow<JobId>(job.Id, char.ToUpperInvariant(name[0]) + name[1..], job.IsStarted ? HudText.Percent(job.WorkedShareAt(simulation.NowMs)) : "", false,
+            var isAbandoned = abandoned.Contains(job);
+            var share = job.IsStarted ? HudText.Percent(job.WorkedShareAt(simulation.NowMs)) : "";
+            return new QueueRow<JobId>(job.Id, $"Job {i + 1}", isAbandoned ? $"Nobody on it, {share}" : share, isAbandoned,
                 !job.IsStarted && i > 0 && !_field.Jobs[i - 1].IsStarted, !job.IsStarted && i < _field.Jobs.Count - 1, []);
         });
+
+        _vehicles.Begin();
+        var hasVehicles = false;
+        foreach (var vehicle in simulation.Vehicles)
+        foreach (var step in vehicle.Steps)
+        {
+            if (step is not WorkField work || _field.Job(work.Job) is not { } job) continue;
+            hasVehicles = true;
+            _vehicles.Add(vehicle.Name, $"Job {HudText.JobNumber(job)}, {HudText.Progress(step, vehicle)}");
+        }
+        if (!hasVehicles) _vehicles.Add("None", "");
+        _vehicles.End();
     }
 
     private void Move(JobId job, int places)

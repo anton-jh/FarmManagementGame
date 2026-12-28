@@ -78,7 +78,7 @@ public sealed partial class FarmView : Node3D
         var lens = _hud.Pointer.Lens;
         _crops.Show(_camera.Distance, _overlay.Shown == Overlay.None || lens.Z > 0);
         _vehicles.Show(_camera.ViewHeightMetres);
-        _marks.Show(_hud.Windows.Front?.ShownFields ?? [], _hud.Windows.Front?.ShownVehicle, _simulation.NowMs, _camera.ViewHeightMetres, _overlay.Shown != Overlay.None);
+        _marks.Show(_hud.Windows.Front?.ShownFields ?? [], _hud.Windows.FrontVehicle, _simulation.NowMs, _camera.ViewHeightMetres, _overlay.Shown != Overlay.None);
         _hud.ShowLabels();
         RenderingServer.GlobalShaderParameterSet(OverlayParameter, (int)_overlay.Shown);
         RenderingServer.GlobalShaderParameterSet(LensParameter, lens);

@@ -11,7 +11,7 @@ namespace FarmGame.Client.Hud;
 
 /// <summary>
 /// The left mouse button on the map. A click opens the window of the vehicle, implement or field under it, or
-/// adds the field to a vehicle's queue while fields are being picked. Holding the button
+/// uses the field for a vehicle's queue while fields are being picked. Holding the button
 /// while an overlay is on opens a round window onto the real ground.
 /// </summary>
 public sealed partial class MapPointer : Control
@@ -98,7 +98,10 @@ public sealed partial class MapPointer : Control
     {
         if (_picking.Vehicle is { } picksFor)
         {
-            if (FieldUnder(at) is { } picked) AddWork(picksFor, _simulation.Field(picked.Field.Id)!, at);
+            if (FieldUnder(at) is not { } picked) return;
+            var field = _simulation.Field(picked.Field.Id)!;
+            if (_picking.Purpose == PickPurpose.Work) AddWork(picksFor, field, at);
+            else AddWait(picksFor, field, at);
             return;
         }
         switch (_labels.At(at) ?? _vehicles.At(_camera, at))
@@ -109,8 +112,8 @@ public sealed partial class MapPointer : Control
             case FarmImplement implement:
                 _windows.Open(implement);
                 break;
-            case null when FieldUnder(at) is { } field:
-                _windows.Open(field);
+            case null when FieldUnder(at) is { } clicked:
+                _windows.Open(clicked);
                 break;
         }
     }
@@ -127,6 +130,28 @@ public sealed partial class MapPointer : Control
         var items = field.Jobs.Select(job => new HudMenuItem($"Join {HudText.JobName(job, _simulation)}", () => Add(job.Id)))
             .Append(new HudMenuItem(field.Jobs.Count == 1 ? "New job when that is done" : "New job when those are done", () => Add(null)));
         HudMenu.Open(this, at, items.ToList());
+    }
+
+    /// <summary>One wait is enough, so this ends the picking.</summary>
+    private void AddWait(Vehicle vehicle, FarmField field, Vector2 at)
+    {
+        void Add(JobId job)
+        {
+            _picking.Stop();
+            _orders.Give(new AddWaitForJob(vehicle.Id, field.Pixels.Field.Id, job));
+        }
+        switch (field.Jobs)
+        {
+            case []:
+                _picking.Refuse($"{field.Pixels.Field.Name} has no job to wait for.");
+                break;
+            case [var only]:
+                Add(only.Id);
+                break;
+            default:
+                HudMenu.Open(this, at, field.Jobs.Select(job => new HudMenuItem($"Wait for {HudText.JobName(job, _simulation)}", () => Add(job.Id))).ToList());
+                break;
+        }
     }
 
     private FieldPixels? FieldUnder(Vector2 at)
