@@ -16,7 +16,10 @@ public abstract partial class InfoWindow : PanelContainer
     private const float DragStartPx = 4;
 
     private readonly VBoxContainer _content = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-    private readonly ScrollContainer _scroll = new() { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+
+    /// <summary>Always keeps room for its bar. Otherwise the bar's coming and going would change how the contents wrap, and so their height, which can go on forever.</summary>
+    private readonly ScrollContainer _scroll = new() { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = ScrollContainer.ScrollMode.Reserve };
+
     private readonly Button _pin = new() { Text = "Pin", TooltipText = "Keep open when another window opens", ToggleMode = true, FocusMode = FocusModeEnum.None };
     private readonly string _title;
 
