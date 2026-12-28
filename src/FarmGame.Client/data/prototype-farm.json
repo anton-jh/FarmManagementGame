@@ -57,6 +57,8 @@
     { "name": "Tractor 2", "kind": "tractor", "roadSpeedKmPerHour": 40, "fieldSpeedKmPerHour": 15, "mountPoints": ["rearThreePoint", "hitch"] },
     { "name": "Tractor 3", "kind": "tractor", "roadSpeedKmPerHour": 40, "fieldSpeedKmPerHour": 15, "mountPoints": ["rearThreePoint", "hitch"] }
   ],
+  // How long attaching or detaching an implement takes in the farmyard.
+  "implementChangeMinutes": 5,
   // What the fields start with, in turn by field number.
   "startCovers": ["stubble", "cultivated", "drilled", "youngCrop", "ripeCrop"],
   // How long something may stand in a vehicle's way before the player is alerted.

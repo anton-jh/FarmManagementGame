@@ -6,7 +6,7 @@ using Godot;
 
 namespace FarmGame.Client.Marks;
 
-/// <summary>Outlines what a click would select: a field's edges, or a box on the ground around a vehicle or implement.</summary>
+/// <summary>Outlines what a click would select: the edges of a field or farmyard, or a box on the ground around a vehicle or implement.</summary>
 public sealed partial class HoverMark : Node3D
 {
     /// <summary>The least width and length of the box on screen, so that it can be seen around the smallest machine.</summary>
@@ -25,7 +25,7 @@ public sealed partial class HoverMark : Node3D
         AddChild(_line);
     }
 
-    /// <param name="hovered">The <see cref="Core.Simulation.Vehicle"/>, <see cref="Core.Simulation.FarmImplement"/> or <see cref="FieldPixels"/> under the pointer, if any.</param>
+    /// <param name="hovered">The <see cref="Core.Simulation.Vehicle"/>, <see cref="Core.Simulation.FarmImplement"/>, <see cref="FarmyardArea"/> or <see cref="FieldPixels"/> under the pointer, if any.</param>
     public void Show(object? hovered, float metresPerScreenPx)
     {
         var isNew = hovered != _shown;
@@ -39,6 +39,11 @@ public sealed partial class HoverMark : Node3D
                 if (!isNew) break;
                 _line.Clear();
                 FieldOutline.AddTo(_line, field.Field);
+                break;
+            case FarmyardArea farmyard:
+                if (!isNew) break;
+                _line.Clear();
+                _line.Add(farmyard.Farmyard.Outline.Select(p => new Vector2(p.X, p.Y)).ToArray(), closed: true);
                 break;
             default:
                 _vehicles.BoxAround(hovered, MinBoxPx * metresPerScreenPx, _corners);

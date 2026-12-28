@@ -126,7 +126,7 @@ public sealed partial class Timeline : Control
         }
 
         var now = XAt(_simulation.NowMs);
-        var isRunning = entry.Kind is ForecastKind.Work or ForecastKind.Support && entry.StartMs <= _simulation.NowMs;
+        var isRunning = entry.Kind is ForecastKind.Work or ForecastKind.Support or ForecastKind.ChangeImplement && entry.StartMs <= _simulation.NowMs;
         Color text;
         if (entry.Kind == ForecastKind.Wait)
         {

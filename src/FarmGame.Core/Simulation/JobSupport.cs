@@ -49,7 +49,7 @@ internal sealed class JobSupport(FarmSimulation farm)
     public SupportNeed? NeedOf(Vehicle combine, JobId job) => combine.Activity switch
     {
         Standing { Step: WorkField work, Reason: WaitReason.TankFull or WaitReason.TrailerComing } standing when work.Job == job =>
-            new SupportNeed(combine.Id, work.Field, standing.StartMs, combine.PoseAt(farm.NowMs), true),
+            new SupportNeed(combine.Id, work.Field, standing.GrainWaitsSinceMs!.Value, combine.PoseAt(farm.NowMs), true),
         Working { Step: WorkField work, Pass: { StopsFor: StopCause.TankFull } pass } when work.Job == job =>
             new SupportNeed(combine.Id, work.Field, pass.StopMs, pass.StopPose, false),
         Driving { ToTrailer: null, Step: WorkField work, Pass: { StopsFor: StopCause.TankFull } pass } when work.Job == job =>

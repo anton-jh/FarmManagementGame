@@ -1,0 +1,70 @@
+using FarmGame.Client.Vehicles;
+using FarmGame.Core.Maps;
+using FarmGame.Core.Simulation;
+using Godot;
+
+namespace FarmGame.Client.Hud;
+
+/// <summary>The vehicles parked in a farmyard and the implements kept there. Clicking one opens its window.</summary>
+public sealed partial class FarmyardWindow(FarmyardArea farmyard, FarmSimulation simulation, MachineModels models, InfoWindows windows) : InfoWindow(farmyard.Farmyard.Name, WidthPx)
+{
+    private const float WidthPx = 548;
+    private const int Columns = 3;
+
+    private readonly Dictionary<Vehicle, MachineCard> _vehicles = [];
+    private readonly Dictionary<FarmImplement, MachineCard> _implements = [];
+    private Label _noVehicles = null!;
+    private Label _noImplements = null!;
+
+    public override IReadOnlyList<FieldPixels> ShownFields => [];
+
+    protected override void Build()
+    {
+        var vehicles = AddGrid("Vehicles", out _noVehicles);
+        foreach (var vehicle in simulation.Vehicles) _vehicles.Add(vehicle, AddCard(vehicles, vehicle.Name, spot => windows.Open(vehicle, spot)));
+        var implements = AddGrid("Implements", out _noImplements);
+        foreach (var implement in simulation.Implements)
+        {
+            var card = AddCard(implements, implement.Implement.Name, spot => windows.Open(implement, spot));
+            card.About = HudText.Name(implement.Implement.Kind);
+            card.Picture.Show(implement.Implement);
+            _implements.Add(implement, card);
+        }
+    }
+
+    protected override void ShowNow()
+    {
+        _noVehicles.Visible = _noImplements.Visible = true;
+        foreach (var (vehicle, card) in _vehicles)
+        {
+            card.Visible = vehicle.ParkedIn == farmyard;
+            if (!card.Visible) continue;
+            _noVehicles.Visible = false;
+            card.About = HudText.Doing(vehicle, simulation);
+            card.Picture.Show(vehicle);
+        }
+        foreach (var (implement, card) in _implements)
+        {
+            card.Visible = simulation.FarmyardOf(implement) == farmyard;
+            if (card.Visible) _noImplements.Visible = false;
+        }
+    }
+
+    private GridContainer AddGrid(string heading, out Label none)
+    {
+        AddHeading(heading);
+        AddContent(none = new Label { Text = "None", ThemeTypeVariation = HudTheme.Muted });
+        var grid = new GridContainer { Columns = Columns };
+        foreach (var direction in new[] { "h", "v" }) grid.AddThemeConstantOverride($"{direction}_separation", HudTheme.Gap);
+        AddContent(grid);
+        return grid;
+    }
+
+    private MachineCard AddCard(GridContainer grid, string name, Action<Vector2> open)
+    {
+        var card = new MachineCard(models, name);
+        card.Pressed += () => open(windows.GetLocalMousePosition());
+        grid.AddChild(card);
+        return card;
+    }
+}

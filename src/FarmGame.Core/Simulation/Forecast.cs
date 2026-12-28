@@ -9,6 +9,7 @@ public enum ForecastKind
     Work,
     Empty,
     Support,
+    ChangeImplement,
 }
 
 /// <summary>Something a vehicle will do. Emptying into trailers on the field is part of the work, and so are stops between two strips of a job that follows another, unless the forecast doesn't see them end.</summary>
@@ -74,6 +75,7 @@ public sealed class Forecast
                 Driving => ForecastKind.Drive,
                 Working => ForecastKind.Work,
                 Emptying => ForecastKind.Empty,
+                ChangingImplement => ForecastKind.ChangeImplement,
                 Standing { Pass: not null, Reason: WaitReason.OtherWorkFirst } when endedMs is not null => ForecastKind.Work,
                 Standing => ForecastKind.Wait,
                 _ => throw new InvalidOperationException($"Unknown activity {activity.GetType().Name}."),

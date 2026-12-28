@@ -12,7 +12,7 @@ public sealed class FarmSimulationTests
 {
     private const long HourMs = 3_600_000;
 
-    private static readonly string ConfigPath = Path.Combine(AppContext.BaseDirectory, "prototype-farm.json");
+    internal static readonly string ConfigPath = Path.Combine(AppContext.BaseDirectory, "prototype-farm.json");
 
     internal static PrototypeConfig ShippedConfig => PrototypeConfig.Parse(File.ReadAllText(ConfigPath), "prototype-farm.json");
 
@@ -33,7 +33,7 @@ public sealed class FarmSimulationTests
             Fields = Enumerable.Range(0, 4).Select(i => Field(i + 1, $"Field {i + 1}", Rect(10 + i * 160, 20, 160 + i * 160, 220))).ToValueList(),
             RoadNodes = ValueList.Of(Node(1, 5, 20), Node(2, 640, 20)),
             RoadSegments = ValueList.Of(Segment(1, 1, 2)),
-            Farmyards = ValueList.Of(Farmyard(1, "Yard", 1)),
+            Farmyards = ValueList.Of(Farmyard(1, "Yard", 1, 5, 20)),
         };
         var map = Check(definition, 650, 240);
         Assert.Empty(map.Problems);

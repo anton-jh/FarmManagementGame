@@ -11,6 +11,9 @@ namespace FarmGame.Core.Maps.Content;
 [JsonConverter(typeof(PixelPointJsonConverter))]
 public readonly record struct PixelPoint(int X, int Y)
 {
+    /// <summary>The point moved, but kept inside a <paramref name="widthPx"/> × <paramref name="heightPx"/> map.</summary>
+    public PixelPoint MovedInside(int dx, int dy, int widthPx, int heightPx) => new(Math.Clamp(X + dx, 0, widthPx), Math.Clamp(Y + dy, 0, heightPx));
+
     public override string ToString() => $"({X}, {Y})";
 }
 

@@ -7,7 +7,7 @@ using Godot;
 
 namespace FarmGame.Client.Scenery;
 
-/// <summary>Everything that stands still on the map: roads, water, buildings, and trees in woods and hedges.</summary>
+/// <summary>Everything that stands still on the map: farmyards, roads, water, buildings, and trees in woods and hedges.</summary>
 public sealed partial class SceneryView : Node3D
 {
     /// <summary>Roads have no width on the map (02, Map files); this is only how they are drawn.</summary>
@@ -16,7 +16,6 @@ public sealed partial class SceneryView : Node3D
     private const float RoadLiftMetres = 0.25f;
     private const float BridgeLiftMetres = 1.2f;
     private const float BridgeRampMetres = 25;
-    private const float YardMarginMetres = 10;
 
     private readonly MapSurface _surface;
 
@@ -26,7 +25,7 @@ public sealed partial class SceneryView : Node3D
         var definition = map.Definition;
         var water = new WaterSurface(surface, definition.Watercourses);
 
-        AddChild(Yard(definition));
+        AddChild(Farmyards(definition));
         AddChild(Roads(definition, water));
         AddChild(Water(water));
         AddChild(Buildings(definition));
@@ -88,16 +87,11 @@ public sealed partial class SceneryView : Node3D
         return shape.ToNode();
     }
 
-    /// <summary>Gravel around the buildings, which stand on level ground.</summary>
-    private MeshInstance3D Yard(MapDefinition definition)
+    private MeshInstance3D Farmyards(MapDefinition definition)
     {
         var shape = new ShapeBuilder();
-        foreach (var building in definition.Buildings)
-        {
-            var (centre, size) = Footprint(building);
-            var line = size.X >= size.Y ? new Vector3(size.X / 2, 0, 0) : new Vector3(0, 0, size.Y / 2);
-            Ribbon.Add(shape, [centre - line, centre + line], Math.Min(size.X, size.Y) + 2 * YardMarginMetres, Palette.Yard, (x, z) => _surface.HeightAt(x, z) + RoadLiftMetres / 2);
-        }
+        foreach (var farmyard in definition.Farmyards)
+            GroundArea.Add(shape, farmyard.Outline.Select(p => new Vector2(p.X, p.Y) * _surface.MetresPerPixel).ToList(), Palette.Yard, (x, z) => _surface.HeightAt(x, z) + RoadLiftMetres / 4);
         return shape.ToNode(castShadow: false);
     }
 

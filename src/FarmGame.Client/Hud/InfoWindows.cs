@@ -1,4 +1,5 @@
 using FarmGame.Client.Orders;
+using FarmGame.Client.Vehicles;
 using FarmGame.Core.Maps;
 using FarmGame.Core.Simulation;
 using Godot;
@@ -18,6 +19,7 @@ public sealed partial class InfoWindows : Control
     private readonly PlayerOrders _orders;
     private readonly FieldPicking _picking;
     private readonly HeightField _heights;
+    private readonly MachineModels _models;
     private readonly IReadOnlyList<Control> _keepClearOf;
     private readonly List<(object Subject, InfoWindow Window)> _open = [];
 
@@ -28,12 +30,13 @@ public sealed partial class InfoWindows : Control
     private ulong _escapedAtMs;
 
     /// <param name="keepClearOf">What else is shown over the map where windows can be.</param>
-    public InfoWindows(FarmSimulation simulation, PlayerOrders orders, FieldPicking picking, HeightField heights, IReadOnlyList<Control> keepClearOf)
+    public InfoWindows(FarmSimulation simulation, PlayerOrders orders, FieldPicking picking, HeightField heights, MachineModels models, IReadOnlyList<Control> keepClearOf)
     {
         _simulation = simulation;
         _orders = orders;
         _picking = picking;
         _heights = heights;
+        _models = models;
         _keepClearOf = keepClearOf;
         MouseFilter = MouseFilterEnum.Ignore;
         Resized += () => _open.ForEach(w => w.Window.Fit());
@@ -41,7 +44,7 @@ public sealed partial class InfoWindows : Control
 
     public InfoWindow? Front => _open.Count > 0 ? _open[^1].Window : null;
 
-    /// <summary>The <see cref="Vehicle"/>, <see cref="FarmImplement"/> or <see cref="FieldPixels"/> the front window is about.</summary>
+    /// <summary>The <see cref="Vehicle"/>, <see cref="FarmImplement"/>, <see cref="FarmyardArea"/> or <see cref="FieldPixels"/> the front window is about.</summary>
     public object? FrontSubject => _open.Count > 0 ? _open[^1].Subject : null;
 
     /// <summary>The vehicle the front window is about, if it is about one. Its path is shown on the map.</summary>
@@ -55,6 +58,9 @@ public sealed partial class InfoWindows : Control
 
     /// <inheritdoc cref="Open(Vehicle, Vector2?)"/>
     public InfoWindow Open(FieldPixels field, Vector2? spot = null) => Open(field, spot, () => new FieldWindow(field, _simulation, _orders, _heights));
+
+    /// <inheritdoc cref="Open(Vehicle, Vector2?)"/>
+    public InfoWindow Open(FarmyardArea farmyard, Vector2? spot = null) => Open(farmyard, spot, () => new FarmyardWindow(farmyard, _simulation, _models, this));
 
     /// <summary>Closes the windows that aren't pinned, and the pinned ones too the second time in quick succession. False if there were none to close.</summary>
     public bool Escape()

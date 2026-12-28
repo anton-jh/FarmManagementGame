@@ -155,6 +155,9 @@ public sealed record MapDefinition
         foreach (var boundary in Boundaries)
         foreach (var p in boundary.Points)
             if (Outside(p)) return Message(boundary.Id, p);
+        foreach (var farmyard in Farmyards)
+        foreach (var p in farmyard.Outline)
+            if (Outside(p)) return Message(farmyard.Id, p);
         foreach (var wood in Woods)
         foreach (var p in wood.Outline)
             if (Outside(p)) return Message(wood.Id, p);
@@ -245,6 +248,7 @@ public sealed record MapDefinition
         {
             if (string.IsNullOrWhiteSpace(farmyard.Name)) return $"{Capitalise(farmyard.Id)} has no name.";
             if (!nodes.Contains(farmyard.Node)) return $"{Capitalise(farmyard.Id)} refers to a road node that doesn't exist.";
+            if (farmyard.Outline.Count < 3) return $"{Capitalise(farmyard.Id)} has fewer than 3 corners.";
         }
         return null;
     }

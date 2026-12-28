@@ -11,7 +11,7 @@ public sealed record MapProblem(string Message, PixelPoint? Location);
 public sealed record MapCheckResult(IReadOnlyList<MapProblem> Problems, PixelSpans Unreachable);
 
 /// <summary>
-/// Finds what makes a valid map unplayable: no scale, no farmyard, broken fields, entrances off their road, and
+/// Finds what makes a valid map unplayable: no scale, no farmyard, broken fields or farmyards, entrances off their road, and
 /// fields a vehicle can't reach from a farmyard.
 /// <para>
 /// Access rules (02-world-and-map): from a road into a field only through an entrance, or where the road's centre
@@ -33,9 +33,7 @@ public static class MapCheck
 
         if (map.MetresPerPixel is null) problems.Add(new MapProblem("The map's scale isn't set.", null));
         if (map.Farmyards.Count == 0) problems.Add(new MapProblem("The map has no farmyard.", null));
-        foreach (var farmyard in map.Farmyards)
-            if (roads.SegmentsAtNode(farmyard.Node).Count == 0)
-                problems.Add(new MapProblem($"Farmyard '{farmyard.Name}' isn't on a road.", roads.Node(farmyard.Node).Position));
+        foreach (var farmyard in map.Farmyards) CheckFarmyard(farmyard, roads, widthPx, heightPx, problems);
 
         CheckFields(fields, problems);
         CheckOverlaps(fields, problems);
@@ -51,6 +49,15 @@ public static class MapCheck
 
         var unreachable = new AccessCheck(map, fields, roads, widthPx, heightPx, metresPerPixel).Run(problems);
         return new MapCheckResult(problems, unreachable);
+    }
+
+    private static void CheckFarmyard(Farmyard farmyard, RoadNetwork roads, int widthPx, int heightPx, List<MapProblem> problems)
+    {
+        var area = new FarmyardArea(farmyard, roads, widthPx, heightPx);
+        var at = area.Position;
+        if (roads.SegmentsAtNode(farmyard.Node).Count == 0) problems.Add(new MapProblem($"Farmyard '{farmyard.Name}' isn't on a road.", at));
+        if (RingChecks.FindSelfIntersection(farmyard.Outline) is { } crossing) problems.Add(new MapProblem($"The edge of farmyard '{farmyard.Name}' crosses itself.", crossing));
+        else if (!area.Contains(at.X, at.Y)) problems.Add(new MapProblem($"The end of its road isn't inside farmyard '{farmyard.Name}'.", at));
     }
 
     private static void CheckFields(FieldLayer fields, List<MapProblem> problems)

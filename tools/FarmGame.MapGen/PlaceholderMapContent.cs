@@ -58,7 +58,7 @@ internal sealed class PlaceholderMapContent
             Fields = _parts.Select(p => p.Field).ToValueList(),
             RoadNodes = nodes.ToValueList(),
             RoadSegments = segments.ToValueList(),
-            Farmyards = ValueList.Of(new Farmyard(new FarmyardId(1), "Home farm", yardNode)),
+            Farmyards = ValueList.Of(new Farmyard(new FarmyardId(1), "Home farm", yardNode, YardOutline())),
             Woods = _woods.ToValueList(),
             Watercourses = ValueList.Of(BuildRiver()),
             Buildings = BuildBuildings().ToValueList(),
@@ -69,6 +69,12 @@ internal sealed class PlaceholderMapContent
             Boundaries = BuildHedges().ToValueList(),
         };
         return OpenHedgesUntilReachable(definition, _size, log);
+    }
+
+    private ValueList<PixelPoint> YardOutline()
+    {
+        var (x0, y0, x1, y1) = _layout.Yard;
+        return [new PixelPoint(x0, y0), new PixelPoint(x1, y0), new PixelPoint(x1, y1), new PixelPoint(x0, y1)];
     }
 
     // ---------------------------------------------------------------- fields

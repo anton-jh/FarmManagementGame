@@ -2,7 +2,8 @@
 
 How the player gets field work done: vehicles, implements, jobs and the timeline. Queues, driving, shared jobs, following, waits, trailers, support jobs, blocking and the forecast are built. For now:
 
-- Only trailers can be left on a field. Other implements are parked in the farmyard.
+- Only trailers can be left on a field. Other implements are kept in the farmyard.
+- Vehicles drive to the first farmyard only, and all implements are kept there.
 - Waits are for a time, a job or a full trailer, without a time limit.
 - Headers can't be moved on trailers.
 - Every pixel of ripe crop gives the same amount of grain, set in the prototype's config.
@@ -14,16 +15,24 @@ How the player gets field work done: vehicles, implements, jobs and the timeline
 - **There are no drivers.** Nobody has to be hired, assigned or rested.
 - **Implements are separate from tractors.** While attached, an implement counts as part of its tractor, both on the map and in the timeline.
 - **Vehicles do exactly what the player says, within reason.** A tractor never fetches or swaps an implement on its own, and never takes one from another vehicle. Having the right one for each job is up to the player.
-- **Attaching and detaching** are instant. Driving to the implement takes time.
+- **Attaching and detaching** take a fixed time in the farmyard: 5 minutes for each step, set in the config (decided, 2026-12-28). On a field, picking up or leaving a trailer is instant. Driving to the implement takes time.
 - **Self-propelled machines,** such as combines, are the same kind of vehicle and are planned the same way.
 - **The timeline is a forecast,** not a guarantee. What actually happens is still deterministic.
 - **Waiting is an entry in the timeline,** like any other work. Only short stops that belong to the work, such as emptying into a trailer, count as part of it (Forecast).
 - **Field-level conditions,** such as "dry enough", are met when a certain share of the field's area meets them.
 
+## Farmyards (decided, 2026-12-28)
+
+- **Nothing has a parking spot.** Vehicles arrive at the farmyard's road node and leave from it, and don't get in each other's way there.
+- **A vehicle is parked** when it stands on a road inside the farmyard's outline (02, Access), whether it has nothing to do, waits, empties its grain or changes implements.
+- What is parked isn't on the map. The player finds it in the farmyard's window (02, Interface).
+
 ## Implements (decided, 2026-12-27)
 
-- **The player chooses which implement a tractor attaches.** If another vehicle has it, the tractor waits beside its place until it is free.
-- **Swapping:** if something is on the mounting point already, it goes back to its own place, as long as the tractor is in the farmyard. So does anything attached to it. On a field, the mounting point has to be free; otherwise the tractor waits and the timeline shows a warning.
+- **The player chooses which implement a tractor attaches.** If another vehicle has it or is just attaching it, the tractor waits in the farmyard until it is free.
+- **Swapping:** if something is on the mounting point already, it comes off, as long as the tractor is in the farmyard. So does anything attached to it. The whole swap is one step and takes as long as attaching.
+- **Breaking off:** if the step is removed or no longer first before the time is up, nothing has changed.
+- **On a field,** the mounting point has to be free; otherwise the tractor waits and the timeline shows a warning.
 - **Kinds are broad,** such as tillage, seeding and harvesting. Tractors with different tillage implements can work on the same job, and the game doesn't mind.
 - **Combines** attach and detach their headers like any other implement. A header can also be moved on a trailer, towed by the combine or by a tractor.
 - **Every attached implement works** unless the player switches it off for a step, for example to harrow without seeding.
@@ -56,7 +65,7 @@ For example, two cultivators share a job, a drill follows them, and a roller wai
 |---|---|
 | Work | No ground is left to claim. What other vehicles have claimed is theirs to finish |
 | Attach implement | The vehicle has reached the implement, in the farmyard or on a field, it is free, and it is attached |
-| Detach implement | The implement is back in its place |
+| Detach implement | The implement is off, in the farmyard |
 | Leave trailer | The trailer is parked at the chosen spot |
 | Drive to spot | The vehicle has reached the chosen spot on a field |
 | Wait | Its condition is met |
@@ -132,7 +141,7 @@ Anything standing still on a field blocks work. Anything driving through doesn't
 - **A trailer serves one job at a time.** All combines on that job can empty into it at once.
 - **Grain is counted by mass,** in whole grams. A crop's density gives the volume. A tank has a limit for each and is full at whichever comes first.
 - Only ripe crop that is harvested gives grain. A crop that is destroyed gives none.
-- **The bin site** is in the farmyard and has no limit. For now it is the first farmyard's.
+- **The bin site** is part of the farmyard and has no limit. For now it is the first farmyard's.
 - A combine stops after the last piece of its strip whose grain still fits (03, Interrupting events), and keeps the strip.
 - When its tank is full, it drives to a trailer that stands on the field if one has room, empties beside it, and then goes on where it stopped. If the trailer fills up or leaves first, the combine tries the next.
 - With no trailer to empty into, it pauses its work until there is one, and the player is alerted.
@@ -180,6 +189,7 @@ Anything standing still on a field blocks work. Anything driving through doesn't
 - The queues and the work under way are simulation state. Future start and finish times are worked out from them and never stored as truth.
 - The forecast uses only what the player could know: the weather forecast, not the coming weather, and no breakdowns the simulation has already rolled.
 - Making the forecast never changes simulation state. A copy of the simulation is run ahead, so the forecast follows exactly the same rules. It is made again after every change to a queue.
+- Attaching or detaching in the farmyard is an entry of its own.
 - A support step is one entry in the timeline, from its start to its end.
 - Driving to a trailer on the field, emptying into it and driving back are part of a combine's work in the timeline. Waiting for a trailer or being blocked is an entry of its own.
 - Stops of a following vehicle between two strips are part of its work in the timeline. A stop that the forecast never sees ending is an entry of its own, with a warning.

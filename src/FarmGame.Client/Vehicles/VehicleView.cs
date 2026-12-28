@@ -1,11 +1,12 @@
 using FarmGame.Client.Terrain;
 using FarmGame.Core.FieldWork;
+using FarmGame.Core.Maps;
 using FarmGame.Core.Simulation;
 using Godot;
 
 namespace FarmGame.Client.Vehicles;
 
-/// <summary>Draws every vehicle and implement where the simulation says it is now, at their true size.</summary>
+/// <summary>Draws every vehicle and implement where the simulation says it is now, at their true size. What is in a farmyard isn't drawn.</summary>
 public sealed partial class VehicleView : Node3D
 {
     /// <summary>A click this close to the middle of something small still selects it.</summary>
@@ -21,21 +22,31 @@ public sealed partial class VehicleView : Node3D
     {
         _simulation = simulation;
         _surface = surface;
-        _vehicles = simulation.Vehicles.Select(v => new MeshInstance3D { Mesh = VehicleModels.Create(v) }).ToArray();
-        _implements = simulation.Implements.Select(i => new MeshInstance3D { Mesh = VehicleModels.Create(i.Implement) }).ToArray();
+        Models = new MachineModels(simulation);
+        _vehicles = simulation.Vehicles.Select(v => new MeshInstance3D { Mesh = Models.Of(v) }).ToArray();
+        _implements = simulation.Implements.Select(i => new MeshInstance3D { Mesh = Models.Of(i.Implement.Id) }).ToArray();
         foreach (var node in _vehicles.Concat(_implements)) AddChild(node);
     }
+
+    public MachineModels Models { get; }
 
     /// <summary>Places everything for the simulation's current time.</summary>
     public void Update()
     {
-        for (var i = 0; i < _vehicles.Length; i++) _vehicles[i].Transform = Place(_simulation.Vehicles[i].PoseAt(_simulation.NowMs));
+        for (var i = 0; i < _vehicles.Length; i++)
+        {
+            var vehicle = _simulation.Vehicles[i];
+            _vehicles[i].Visible = vehicle.ParkedIn is null;
+            if (_vehicles[i].Visible) _vehicles[i].Transform = Place(vehicle.PoseAt(_simulation.NowMs));
+        }
         for (var i = 0; i < _implements.Length; i++)
         {
             var implement = _simulation.Implements[i];
             var holder = _simulation.HolderOf(implement.Implement.Id);
-            var place = Place(holder?.PoseAt(_simulation.NowMs) ?? implement.Pose);
-            _implements[i].Transform = holder is null ? place : place.TranslatedLocal(new Vector3(0, 0, BehindMetres(holder.Mounted, implement.Implement.Id)));
+            _implements[i].Visible = holder is null ? implement.LeftAt is not null : holder.ParkedIn is null;
+            if (!_implements[i].Visible) continue;
+            var place = Place(PoseOf((object?)holder ?? implement));
+            _implements[i].Transform = holder is null ? place : place.TranslatedLocal(new Vector3(0, 0, MachineModels.BehindMetres(holder.Mounted, implement.Implement.Id)));
         }
     }
 
@@ -57,6 +68,7 @@ public sealed partial class VehicleView : Node3D
         // What is right under the position comes before what is only close to it.
         void Consider(MeshInstance3D node, object subject)
         {
+            if (!node.Visible) return;
             var box = node.GetAabb();
             var distancePx = camera.UnprojectPosition(node.Transform * box.GetCenter()).DistanceTo(screen);
             var toNode = node.Transform.AffineInverse();
@@ -67,7 +79,7 @@ public sealed partial class VehicleView : Node3D
         }
     }
 
-    /// <summary>The corners, in map pixels, of a box on the ground around a vehicle with everything attached to it, or around a standing implement.</summary>
+    /// <summary>The corners, in map pixels, of a box on the ground around a vehicle with everything attached to it, or around an implement that stands on a field.</summary>
     /// <param name="minMetres">The box is at least this long and wide.</param>
     public void BoxAround(object vehicleOrImplement, float minMetres, Span<Vector2> cornersPx)
     {
@@ -85,10 +97,17 @@ public sealed partial class VehicleView : Node3D
         Vector2 Corner(float x, float z) => centre + right * x + back * z;
     }
 
-    /// <summary>The ground under the middle of what <see cref="BoxAround"/> goes around.</summary>
-    public Vector3 MiddleOf(object vehicleOrImplement)
+    /// <summary>The ground under the middle of a vehicle or an implement that stands by itself, or where a <see cref="FarmyardArea"/> is. For what is in a farmyard, that is where the farmyard is.</summary>
+    public Vector3 MiddleOf(object subject)
     {
-        var middle = MiddlePx(vehicleOrImplement, ShapeOf(vehicleOrImplement));
+        var farmyard = subject switch
+        {
+            Vehicle vehicle => vehicle.ParkedIn,
+            FarmImplement implement => _simulation.FarmyardOf(implement),
+            _ => subject as FarmyardArea,
+        };
+        if (farmyard is not null) return _surface.At(farmyard.Position.X, farmyard.Position.Y);
+        var middle = MiddlePx(subject, ShapeOf(subject));
         return _surface.At(middle.X, middle.Y);
     }
 
@@ -105,42 +124,18 @@ public sealed partial class VehicleView : Node3D
     private VehiclePose PoseOf(object vehicleOrImplement) => vehicleOrImplement switch
     {
         Vehicle vehicle => vehicle.PoseAt(_simulation.NowMs),
-        FarmImplement implement => implement.Pose,
-        _ => throw new ArgumentException("Neither a vehicle nor an implement.", nameof(vehicleOrImplement)),
+        FarmImplement { LeftAt: { } spot } => spot.Pose,
+        _ => throw NotAMachine(vehicleOrImplement),
     };
 
-    /// <summary>The space it takes up, in metres from the working line, with what is attached to it.</summary>
-    private Aabb ShapeOf(object vehicleOrImplement)
+    private Aabb ShapeOf(object vehicleOrImplement) => vehicleOrImplement switch
     {
-        var vehicle = vehicleOrImplement as Vehicle;
-        Aabb? shape = null;
-        for (var i = 0; vehicle is not null && shape is null && i < _vehicles.Length; i++)
-            if (_simulation.Vehicles[i] == vehicle) shape = _vehicles[i].GetAabb();
-        for (var i = 0; i < _implements.Length; i++)
-        {
-            var implement = _simulation.Implements[i];
-            if (implement == vehicleOrImplement) return _implements[i].GetAabb();
-            if (vehicle is null || _simulation.HolderOf(implement.Implement.Id) != vehicle) continue;
-            var box = _implements[i].GetAabb();
-            box.Position += Vector3.Back * BehindMetres(vehicle.Mounted, implement.Implement.Id);
-            shape = shape?.Merge(box) ?? box;
-        }
-        return shape ?? throw new ArgumentException("Not on this farm.", nameof(vehicleOrImplement));
-    }
+        Vehicle vehicle => Models.ShapeOf(vehicle),
+        FarmImplement implement => Models.Of(implement.Implement.Id).GetAabb(),
+        _ => throw NotAMachine(vehicleOrImplement),
+    };
 
-    /// <summary>How far behind the working line an attached implement is.</summary>
-    private static float BehindMetres(MountedImplements mounted, ImplementId implement)
-    {
-        var behind = 0f;
-        for (var i = 0; i < mounted.Items.Count; i++)
-        {
-            var (item, place) = mounted.Items[i];
-            var isInFront = place.Point == MountPoint.FrontThreePoint;
-            if (item.Id == implement) return isInFront ? -VehicleModels.FrontMetres : behind;
-            if (!isInFront) behind += VehicleModels.ImplementSpacingMetres;
-        }
-        throw new ArgumentException($"'{implement}' isn't attached.", nameof(implement));
-    }
+    private static ArgumentException NotAMachine(object subject) => new($"{subject} is neither a vehicle nor an implement.", nameof(subject));
 
     /// <summary>Stands on the ground, tilted to its slope.</summary>
     private Transform3D Place(VehiclePose pose)

@@ -69,7 +69,7 @@ public static class PointEdits
     /// </summary>
     public static MapDefinition Move(MapDefinition map, IReadOnlyCollection<MapItem> points, int dx, int dy, int widthPx, int heightPx)
     {
-        PixelPoint Moved(PixelPoint p) => new(Math.Clamp(p.X + dx, 0, widthPx), Math.Clamp(p.Y + dy, 0, heightPx));
+        PixelPoint Moved(PixelPoint p) => p.MovedInside(dx, dy, widthPx, heightPx);
 
         var corners = points.OfType<CornerItem>().ToHashSet();
         var boundaryPoints = points.OfType<BoundaryPointItem>().ToHashSet();

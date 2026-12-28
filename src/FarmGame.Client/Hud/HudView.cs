@@ -32,7 +32,7 @@ public sealed partial class HudView : CanvasLayer
 
         var legend = new OverlayWindow(overlay, heightScale) { SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd, SizeFlagsVertical = Control.SizeFlags.ShrinkEnd };
         var readout = new DebugReadout(clock, tiles, camera) { Position = Vector2.One * HudTheme.Gap };
-        Windows = new InfoWindows(simulation, orders, _picking, surface.Heights, [legend, readout]);
+        Windows = new InfoWindows(simulation, orders, _picking, surface.Heights, vehicles.Models, [legend, readout]);
         Labels = new MapLabels(simulation, vehicles, Windows, orders);
         Pointer = new MapPointer(simulation, fields, overlay, surface, camera, vehicles, Labels, Windows, orders, _picking) { PinnedLens = pinnedLens, PinnedHover = pinnedHover };
         AddLayer(root, Pointer);

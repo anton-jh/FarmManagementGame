@@ -42,7 +42,7 @@ public sealed class RouteSearchTests
             RoadSegments = ValueList.Of(Segment(1, 1, 5), Segment(2, 5, 2), Segment(3, 1, 3), Segment(4, 2, 4), Segment(5, 5, 6)),
             Entrances = entrances.ToValueList(),
             Boundaries = ValueList<Boundary>.Empty,
-            Farmyards = ValueList.Of(Farmyard(1, "Yard", 1)),
+            Farmyards = ValueList.Of(Farmyard(1, "Yard", 1, 20, 20)),
         };
         var map = Check(definition, Width, Height);
         Assert.Empty(map.Problems);

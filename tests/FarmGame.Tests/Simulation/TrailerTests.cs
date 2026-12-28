@@ -70,7 +70,7 @@ public sealed class TrailerTests
         Assert.All(farm.Vehicles.Take(2), v => Assert.Equal(0, v.Tank!.Grams));
         Assert.Equal(CutPixels(farm) * GramsPerPixel, Load(farm, Trailer1).Grams + Load(farm, Trailer2).Grams);
         Assert.Empty(farm.Alerts);
-        Assert.Equal(spot, (farm.Implement(Trailer1)!.Pose.XPx, farm.Implement(Trailer1)!.Pose.YPx));
+        Assert.Equal(spot, (farm.Implement(Trailer1)!.LeftAt!.Pose.XPx, farm.Implement(Trailer1)!.LeftAt!.Pose.YPx));
     }
 
     [Fact]

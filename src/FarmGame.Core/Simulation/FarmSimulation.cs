@@ -16,8 +16,6 @@ namespace FarmGame.Core.Simulation;
 /// </summary>
 public sealed class FarmSimulation
 {
-    private const double SpacingMetres = 14;
-
     private readonly FarmField[] _fields;
     private readonly Dictionary<FieldId, FarmField> _fieldsById;
     private readonly Vehicle[] _vehicles;
@@ -50,19 +48,19 @@ public sealed class FarmSimulation
             .ToArray();
         _fieldsById = _fields.ToDictionary(f => f.Pixels.Field.Id);
 
-        // The vehicles are parked in a row at the first farmyard, with the implements in a row of their own. The bin site is behind them.
-        var yard = map.Definition.Roads().Node(map.Definition.Farmyards[0].Node).Position;
-        VehiclePose Spot(int row, int place) => new(yard.X + place * SpacingMetres / World.MetresPerPixel, yard.Y + row * SpacingMetres / World.MetresPerPixel, 0, -1, false);
+        // Everything starts in the first farmyard.
+        Farmyards = map.Farmyards;
+        var yard = Farmyards[0].Position;
+        YardPose = new VehiclePose(yard.X, yard.Y, 0, -1, false);
         MountedImplements AtStart(VehicleConfig vehicle) => (vehicle.Attached ?? []).Aggregate(
             new MountedImplements(vehicle.MountPoints), (mounted, a) => mounted.With(config.Implements.First(i => i.Id == a.Implement), new MountPlace(a.Point)));
         _vehicles = config.Vehicles
-            .Select((v, i) => new Vehicle(this, new VehicleId(i + 1), v.Name, v.Kind, AtStart(v), new DrivingSpeeds(v.RoadSpeedKmPerHour, v.FieldSpeedKmPerHour), Spot(0, i), graph.Yard,
+            .Select((v, i) => new Vehicle(this, new VehicleId(i + 1), v.Name, v.Kind, AtStart(v), new DrivingSpeeds(v.RoadSpeedKmPerHour, v.FieldSpeedKmPerHour), YardPose, graph.Yard,
                 v.Tank is { } tank ? new VehicleTank(new GrainContainer(tank.CapacityGrams(config.Grain)), tank.UnloadGramsPerSecond) : null))
             .ToArray();
         Implements = config.Implements
-            .Select((implement, i) => new FarmImplement(implement, Spot(1, i), implement.Tank is { } tank ? new GrainContainer(tank.CapacityGrams(config.Grain)) : null))
+            .Select(implement => new FarmImplement(implement, implement.Tank is { } tank ? new GrainContainer(tank.CapacityGrams(config.Grain)) : null))
             .ToArray();
-        BinSite = Spot(2, 0);
         Trailers = new FieldTrailers(this);
         Support = new JobSupport(this);
     }
@@ -77,7 +75,8 @@ public sealed class FarmSimulation
         _routes = new RoutePlanner(other._routes, Ground);
         _commands = [.. other._commands];
         FarmyardGrain = new GrainContainer(other.FarmyardGrain);
-        BinSite = other.BinSite;
+        Farmyards = other.Farmyards;
+        YardPose = other.YardPose;
         _stepsAdded = other._stepsAdded;
         _jobsAdded = other._jobsAdded;
         _fields = other._fields.Select(f => new FarmField(f, this)).ToArray();
@@ -115,8 +114,11 @@ public sealed class FarmSimulation
     /// <summary>What a crop gives.</summary>
     public GrainConfig Grain => _config.Grain;
 
-    /// <summary>Where vehicles stand to empty their grain at the farmyard.</summary>
-    internal VehiclePose BinSite { get; }
+    /// <summary>In the map file's order. Vehicles drive to the first one, which also has the bin site and the implements.</summary>
+    public IReadOnlyList<FarmyardArea> Farmyards { get; }
+
+    /// <summary>Where vehicles arrive at the first farmyard and leave it.</summary>
+    internal VehiclePose YardPose { get; }
 
     /// <summary>What stands on the fields.</summary>
     internal FieldTrailers Trailers { get; }
@@ -128,6 +130,13 @@ public sealed class FarmSimulation
 
     /// <summary>Who supports whom.</summary>
     internal JobSupport Support { get; }
+
+    /// <summary>How long attaching or detaching an implement takes in the farmyard.</summary>
+    internal long ImplementChangeMs => (long)(_config.ImplementChangeMinutes * 60_000);
+
+    /// <summary>Whether a vehicle has or is just attaching an implement.</summary>
+    internal bool IsInUse(ImplementId id, Vehicle except) =>
+        HolderOf(id) is { } holder && holder != except || _vehicles.Any(v => v != except && v.Activity is ChangingImplement { Step: AttachImplement attach } && attach.Implement == id);
 
     /// <summary>How long a vehicle may be blocked without an alert for the player.</summary>
     internal long BlockedAlertMs => (long)(_config.BlockedAlertMinutes * 60_000);
@@ -157,6 +166,17 @@ public sealed class FarmSimulation
         }
         return null;
     }
+
+    /// <summary>The farmyard that covers a point in map pixels, or null if there is none.</summary>
+    public FarmyardArea? FarmyardAt(double xPx, double yPx)
+    {
+        for (var i = 0; i < Farmyards.Count; i++)
+            if (Farmyards[i].Contains(xPx, yPx)) return Farmyards[i];
+        return null;
+    }
+
+    /// <summary>The farmyard an implement is kept in, or null while it is attached or stands on a field.</summary>
+    public FarmyardArea? FarmyardOf(FarmImplement implement) => implement.LeftAt is null && HolderOf(implement.Implement.Id) is null ? Farmyards[0] : null;
 
     /// <summary>Jobs that were started and have ground left, but aren't in any vehicle's queue.</summary>
     public IEnumerable<FieldJob> AbandonedJobs() => _fields.SelectMany(f => f.Jobs).Where(j => j is { IsStarted: true, HasGroundToClaim: true } && !IsQueued(j));

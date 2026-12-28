@@ -86,7 +86,7 @@ public sealed class MapEditingSupportTests : IDisposable
             Fields = [Field(1, "Road side", Rect(0, 0, 20, 10)), Field(2, "Cut off", Rect(40, 0, 50, 10))],
             RoadNodes = [Node(1, 0, 15), Node(2, 30, 15)],
             RoadSegments = [Segment(1, 1, 2)],
-            Farmyards = [Farmyard(1, "Home", 1)],
+            Farmyards = [Farmyard(1, "Home", 1, 0, 15)],
             Entrances = [PointEntrance(1, 1, 2)],
         };
 

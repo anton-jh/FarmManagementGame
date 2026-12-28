@@ -70,6 +70,8 @@ public sealed partial class FarmView : Node3D
         if (options.OpenField is { } number && map.Fields.Fields.FirstOrDefault(f => f.Field.Id.Value == number) is { } field) _hud.Windows.Open(field).IsPinned = true;
         if (options.OpenVehicle is { } index && index < _vehicleCount) _hud.Windows.Open(simulation.Vehicles[index]).IsPinned = true;
 
+        if (options.OpenFarmyard is { } yardNumber && simulation.Farmyards.FirstOrDefault(y => y.Farmyard.Id.Value == yardNumber) is { } farmyard) _hud.Windows.Open(farmyard).IsPinned = true;
+
         if (options.CapturePath is not null || options.BenchmarkSeconds > 0) AddChild(_devRun = new DevRun(options, _clock, _tiles));
     }
 

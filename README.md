@@ -36,13 +36,13 @@ It opens in windowed full screen: a window without borders that fills the screen
 | WASD / arrow keys | Pan (hold Shift to pan faster) |
 | Right- or middle-drag | Pan |
 | Mouse wheel | Zoom at the cursor; over the timeline, change how much time it shows |
-| Left click | Open the window of the vehicle, implement or field under the cursor, which is outlined. A row in the timeline opens its vehicle |
+| Left click | Open the window of the vehicle, implement, farmyard or field under the cursor, which is outlined. A row in the timeline opens its vehicle |
 | "Fields" in a vehicle's window, then left click | Add work on the clicked fields to the vehicle's queue. If a field has jobs already, a menu asks whether to join one or add a new one |
 | Hold the left button | With an overlay on, see the real ground around the cursor |
 | Drag a window's title | Move the window, which pins it. A pinned window stays open when another opens |
 | Esc | Stop picking fields, or close the windows that aren't pinned. Twice quickly: close the pinned ones too |
 | Home | Show the whole map |
-| F | Go to the next vehicle |
+| F | Go to the next vehicle, or to the farmyard it is parked in |
 | Space | Pause and resume |
 | 1 to 6 | Game speed: 1×, 1 min/s, 10 min/s, 1 h/s, 6 h/s, 1 day/s |
 | Tab | Next overlay: none, ground cover, height |
@@ -63,7 +63,7 @@ Options go after `--`, for example `dotnet run --project src/FarmGame.Client -- 
 | `--overlay <name>` | `None`, `GroundCover` or `Height` |
 | `--lens <x,y>` | Keeps the round window onto the ground open at this screen position (needs an overlay) |
 | `--hover <x,y>` | Marks what is at this screen position, as if the pointer were there |
-| `--open-field <number>`, `--open-vehicle <n>` | Opens the window of a field, or of a vehicle counted from 0, and pins it |
+| `--open-field <number>`, `--open-farmyard <number>`, `--open-vehicle <n>` | Opens the window of a field, of a farmyard, or of a vehicle counted from 0, and pins it |
 | `--capture <file.png>` | Saves a picture, then quits |
 | `--benchmark <seconds>` | Measures frame times without vsync, prints them, then quits |
 
@@ -95,7 +95,7 @@ meet are in docs/02. The format:
     { "kind": "point", "id": 2, "field": 1, "node": 2 }
   ],
   "boundaries": [ { "id": 1, "points": [[100, 100], [400, 100]] } ],
-  "farmyards": [ { "id": 1, "name": "Home farm", "node": 1 } ],
+  "farmyards": [ { "id": 1, "name": "Home farm", "node": 1, "outline": [[20, 302], [90, 302], [90, 350], [20, 350]] } ],
   "woods": [ { "id": 1, "outline": [[420, 20], [480, 20], [480, 90]] } ],
   "watercourses": [ { "id": 1, "points": [[500, 0], [520, 400]], "widthMetres": 20 } ],
   "buildings": [ { "id": 1, "kind": "barn", "corner": [40, 320], "widthPx": 31, "depthPx": 18, "heightMetres": 7 } ],
@@ -106,6 +106,7 @@ meet are in docs/02. The format:
 - `formatVersion` must be the version the game reads (now 1); any other map is refused with a message.
 - Points are `[x, y]` on pixel corners: `[0, 0]` is the image's top-left corner, `[width, height]` its bottom-right.
 - IDs are positive and unique per kind. Every reference must exist.
+- A farmyard's `outline` is a closed ring of at least 3 points around its road node.
 - A section entrance runs along a chain of connected `segments`, from `startMetres` to `endMetres` measured from the
   chain's start: the end of the first segment that isn't shared with the second (for one segment, its `from` node).
 - `image` is relative to `map.json`. It is decoded with StbImageSharp; PNG and BMP have been tested, JPEG hasn't.

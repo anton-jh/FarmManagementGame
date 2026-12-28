@@ -43,13 +43,13 @@ internal sealed class RoutePlanner
         return Build(from, at, vertices, goal, (x, y), speeds);
     }
 
-    /// <summary>To the first farmyard and a parking spot there.</summary>
-    public Route ToFarmyard(VehiclePose from, Place at, DrivingSpeeds speeds, double x, double y)
+    /// <summary>To the first farmyard.</summary>
+    public Route ToFarmyard(VehiclePose from, Place at, DrivingSpeeds speeds)
     {
         var yard = _graph.Yard;
         var segment = _graph.Segments[yard.Segment];
         var node = yard.DistancePx == 0 ? segment.From : segment.To;
-        return Build(from, at, _search.Find(at, speeds, _search.At(node)), yard, (x, y), speeds);
+        return Build(from, at, _search.Find(at, speeds, _search.At(node)), yard, null, speeds);
     }
 
     /// <summary>

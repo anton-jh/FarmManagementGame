@@ -113,6 +113,6 @@ internal sealed class SupportWorker(Vehicle vehicle, FarmSimulation farm)
             return;
         }
         IsHauling = true;
-        vehicle.DriveToBinSite(step, nowMs);
+        vehicle.DriveToYard(step, nowMs);
     }
 }

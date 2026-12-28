@@ -428,7 +428,7 @@ public sealed class VehicleQueueTests
             _farm.AdvanceTo(entry.StartMs);
             Assert.Equal(entry.StartMs, vehicle.Activity.StartMs);
             Assert.Equal(entry.Step, vehicle.Activity.Step);
-            Assert.Equal(entry.Kind, vehicle.Activity switch { Driving => ForecastKind.Drive, Working => ForecastKind.Work, _ => ForecastKind.Wait });
+            Assert.Equal(entry.Kind, vehicle.Activity switch { Driving => ForecastKind.Drive, Working => ForecastKind.Work, ChangingImplement => ForecastKind.ChangeImplement, _ => ForecastKind.Wait });
         }
     }
 }

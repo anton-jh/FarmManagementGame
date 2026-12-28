@@ -24,7 +24,9 @@ public static class TestMaps
 
     public static Boundary Boundary(int id, params (int X, int Y)[] points) => new(new BoundaryId(id), Ring(points));
 
-    public static Farmyard Farmyard(int id, string name, int node) => new(new FarmyardId(id), name, new RoadNodeId(node));
+    /// <summary>A small square around (x, y), where its node is.</summary>
+    public static Farmyard Farmyard(int id, string name, int node, int x, int y) =>
+        new(new FarmyardId(id), name, new RoadNodeId(node), Rect(Math.Max(0, x - 5), Math.Max(0, y - 5), x + 5, y + 5));
 
     public static PointEntrance PointEntrance(int id, int field, int node) => new(new EntranceId(id), new FieldId(field), new RoadNodeId(node));
 

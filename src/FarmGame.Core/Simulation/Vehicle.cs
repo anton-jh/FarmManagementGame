@@ -1,6 +1,7 @@
 using FarmGame.Core.Routing;
 using FarmGame.Core.FieldWork;
 using FarmGame.Core.Grain;
+using FarmGame.Core.Maps;
 using FarmGame.Core.Maps.Content;
 
 namespace FarmGame.Core.Simulation;
@@ -21,7 +22,6 @@ public sealed class Vehicle : IEventHandler
     private readonly FarmSimulation _farm;
     private readonly List<VehicleStep> _steps = [];
     private readonly DrivingSpeeds _speeds;
-    private readonly VehiclePose _parking;
     private readonly VehicleTank? _tank;
 
     // Where it stands or last stood. While it drives or works, the activity says where it is.
@@ -31,7 +31,7 @@ public sealed class Vehicle : IEventHandler
     /// <summary>Whether the player sent it to where it stands.</summary>
     private bool _isAtChosenSpot;
 
-    internal Vehicle(FarmSimulation farm, VehicleId id, string name, VehicleKind kind, MountedImplements mounted, DrivingSpeeds speeds, VehiclePose parking, Place yard, VehicleTank? tank)
+    internal Vehicle(FarmSimulation farm, VehicleId id, string name, VehicleKind kind, MountedImplements mounted, DrivingSpeeds speeds, VehiclePose pose, Place place, VehicleTank? tank)
     {
         _farm = farm;
         Id = id;
@@ -39,8 +39,8 @@ public sealed class Vehicle : IEventHandler
         Kind = kind;
         Mounted = mounted;
         _speeds = speeds;
-        _parking = _pose = parking;
-        _place = yard;
+        _pose = pose;
+        _place = place;
         _tank = tank;
         FieldWork = new FieldWorker(this, farm);
         Support = new SupportWorker(this, farm);
@@ -48,10 +48,9 @@ public sealed class Vehicle : IEventHandler
     }
 
     internal Vehicle(Vehicle other, FarmSimulation farm)
-        : this(farm, other.Id, other.Name, other.Kind, other.Mounted, other._speeds, other._parking, other._place, other._tank is { } tank ? tank with { Grain = new GrainContainer(tank.Grain) } : null)
+        : this(farm, other.Id, other.Name, other.Kind, other.Mounted, other._speeds, other._pose, other._place, other._tank is { } tank ? tank with { Grain = new GrainContainer(tank.Grain) } : null)
     {
         _steps.AddRange(other._steps);
-        _pose = other._pose;
         _isAtChosenSpot = other._isAtChosenSpot;
         Support = new SupportWorker(other.Support, this, farm);
         Activity = other.Activity switch
@@ -98,6 +97,9 @@ public sealed class Vehicle : IEventHandler
     /// <summary>Where it stands on a field, or null if it drives, works or isn't on one.</summary>
     public FieldSpot? StandsAt =>
         Activity is Standing or Emptying && _place is GroundPlace ground && _farm.TravelGraph.FieldAt(ground) is var id ? new FieldSpot(id, _pose) : null;
+
+    /// <summary>The farmyard it is parked in, or null if it drives, works or stands elsewhere.</summary>
+    public FarmyardArea? ParkedIn => Activity is not (Driving or Working) && _place is RoadPlace ? _farm.FarmyardAt(_pose.XPx, _pose.YPx) : null;
 
     /// <summary>Whether it stands on a field because the player sent it there.</summary>
     internal bool IsAtChosenSpot => _isAtChosenSpot && StandsAt is not null;
@@ -187,6 +189,10 @@ public sealed class Vehicle : IEventHandler
                 Stop(nowMs);
                 Arrive(step, nowMs);
                 break;
+            case ChangingImplement change:
+                Stop(nowMs);
+                FinishChange(change, nowMs);
+                break;
             case { Pass: { } pass, Step: WorkField work }:
                 FieldWork.GoOn(work, pass, nowMs);
                 break;
@@ -200,11 +206,12 @@ public sealed class Vehicle : IEventHandler
     {
         var pose = PoseAt(_farm.NowMs);
         yield return Id.Value;
-        yield return Activity switch { Standing => 0, Driving => 1, Working => 2, Emptying => 3, _ => throw new InvalidOperationException($"Unknown activity {Activity}.") };
+        yield return Activity switch { Standing => 0, Driving => 1, Working => 2, Emptying => 3, ChangingImplement => 4, _ => throw new InvalidOperationException($"Unknown activity {Activity}.") };
         yield return Activity.StartMs;
         yield return _farm.Events.NextMs(this) ?? -1;
         yield return Tank?.Grams ?? -1;
         yield return _isAtChosenSpot ? 1 : 0;
+        yield return (Activity as Standing)?.GrainWaitsSinceMs ?? -1;
         foreach (var value in Support.StateToHash()) yield return value;
         yield return BitConverter.DoubleToInt64Bits(pose.XPx);
         yield return BitConverter.DoubleToInt64Bits(pose.YPx);
@@ -273,10 +280,10 @@ public sealed class Vehicle : IEventHandler
                 FinishStep(nowMs);
                 break;
             case EmptyAtFarmyard step:
-                DriveToBinSite(step, nowMs);
+                DriveToYard(step, nowMs);
                 break;
             case DriveToFarmyard step:
-                DriveToYard(step, _parking, nowMs);
+                DriveToYard(step, nowMs);
                 break;
             case AttachImplement step when Mounted.At(step.Place)?.Implement.Id == step.Implement:
             case DetachImplement other when !Mounted.Has(other.Implement):
@@ -301,20 +308,20 @@ public sealed class Vehicle : IEventHandler
         }
     }
 
-    internal void DriveToBinSite(VehicleStep step, long nowMs) => DriveToYard(step, _farm.BinSite, nowMs);
-
-    private void DriveToYard(VehicleStep step, VehiclePose spot, long nowMs) =>
-        DriveOrArrive(step, _farm.Routes(nowMs).ToFarmyard(_pose, _place, Speeds, spot.XPx, spot.YPx), nowMs);
+    internal void DriveToYard(VehicleStep step, long nowMs)
+    {
+        if (IsAt(_farm.YardPose)) Arrive(step, nowMs);
+        else Drive(step, _farm.Routes(nowMs).ToFarmyard(_pose, _place, Speeds), null, nowMs);
+    }
 
     internal void DriveToEntrance(VehicleStep step, FieldId field, long nowMs) =>
         DriveOrArrive(step, _farm.Routes(nowMs).ToEntrance(_pose, _place, Speeds, field), nowMs);
 
-    /// <summary>To where an implement stands, or to its place in the farmyard if a vehicle has it.</summary>
+    /// <summary>To where an implement stands, or to the farmyard if it is there or a vehicle has it.</summary>
     private void DriveToImplement(VehicleStep step, ImplementId id, long nowMs)
     {
-        var implement = _farm.Implement(id)!;
-        if (implement.LeftAt is { } spot) DriveToSpotOn(step, spot, nowMs);
-        else DriveToYard(step, implement.Pose, nowMs);
+        if (_farm.Implement(id)!.LeftAt is { } spot) DriveToSpotOn(step, spot, nowMs);
+        else DriveToYard(step, nowMs);
     }
 
     private void DriveToSpotOn(VehicleStep step, FieldSpot spot, long nowMs) => Drive(step, RouteTo(spot, nowMs), null, nowMs);
@@ -345,9 +352,8 @@ public sealed class Vehicle : IEventHandler
             case AttachImplement attach:
                 Attach(attach, nowMs);
                 break;
-            case DetachImplement detach:
-                Change(Mounted.Without(detach.Implement), nowMs);
-                FinishStep(nowMs);
+            case DetachImplement:
+                StartChange(step, nowMs);
                 break;
             case LeaveTrailer leave:
                 _farm.Implement(leave.Trailer)!.LeftAt = new FieldSpot(leave.Field, _pose);
@@ -390,27 +396,44 @@ public sealed class Vehicle : IEventHandler
         }
     }
 
-    /// <summary>Attaches an implement if it is here and free. If it has moved meanwhile, the vehicle drives after it.</summary>
+    /// <summary>Attaches an implement if it is here and free, which takes a while in the farmyard. If it has moved meanwhile, the vehicle drives after it.</summary>
     private void Attach(AttachImplement step, long nowMs)
     {
         var implement = _farm.Implement(step.Implement)!;
-        if (_farm.HolderOf(step.Implement) is { } holder && holder != this)
+        if (_farm.IsInUse(step.Implement, except: this))
         {
             if (StandsOnField) StandOffField(step, WaitReason.ImplementInUse, nowMs);
             else Stand(step, WaitReason.ImplementInUse, nowMs);
         }
-        else if (!Mounted.Has(step.Implement) && !IsAt(implement.Pose)) DriveToImplement(step, step.Implement, nowMs);
+        else if (!Mounted.Has(step.Implement) && !IsAt(implement.LeftAt?.Pose ?? _farm.YardPose)) DriveToImplement(step, step.Implement, nowMs);
         else if (_farm.Trailers.IsBeingFilled(implement)) Stand(step, WaitReason.ImplementInUse, nowMs);
         else if (!Mounted.PlacesFor(implement.Implement).Contains(step.Place)) Stand(step, WaitReason.NoMountingPoint, nowMs);
-        else if (implement.LeftAt is not null && Mounted.At(step.Place) is not null) Stand(step, WaitReason.MountingPointTaken, nowMs);
+        else if (implement.LeftAt is not { } spot) StartChange(step, nowMs);
+        else if (Mounted.At(step.Place) is not null) Stand(step, WaitReason.MountingPointTaken, nowMs);
         else
         {
-            var spot = implement.LeftAt;
             implement.LeftAt = null;
             Change(Mounted.With(implement.Implement, step.Place), nowMs);
-            if (spot is not null) _farm.Field(spot.Field)!.ReplanStops(nowMs);
+            _farm.Field(spot.Field)!.ReplanStops(nowMs);
             FinishStep(nowMs);
         }
+    }
+
+    private void StartChange(VehicleStep step, long nowMs)
+    {
+        var endMs = nowMs + _farm.ImplementChangeMs;
+        Begin(new ChangingImplement(nowMs, step, endMs), endMs);
+    }
+
+    private void FinishChange(ChangingImplement change, long nowMs)
+    {
+        Change(change.Step switch
+        {
+            AttachImplement attach => Mounted.With(_farm.Implement(attach.Implement)!.Implement, attach.Place),
+            DetachImplement detach => Mounted.Without(detach.Implement),
+            _ => throw new InvalidOperationException($"{change.Step} doesn't change implements."),
+        }, nowMs);
+        FinishStep(nowMs);
     }
 
     /// <summary>What isn't attached any more is where it was put, for others to attach. Combines may find a trailer there.</summary>
@@ -485,7 +508,8 @@ public sealed class Vehicle : IEventHandler
     {
         // Still waiting for the same thing.
         if (Activity is Standing standing && standing.Step == step && standing.Reason == reason) return;
-        Begin(new Standing(nowMs, step, reason, pass), (step as WaitUntil)?.UntilMs);
+        long? grainWaitsSinceMs = reason is WaitReason.TankFull or WaitReason.TrailerComing ? (Activity as Standing)?.GrainWaitsSinceMs ?? nowMs : null;
+        Begin(new Standing(nowMs, step, reason, pass) { GrainWaitsSinceMs = grainWaitsSinceMs }, (step as WaitUntil)?.UntilMs);
     }
 
     /// <summary>Alerts the player if it will be blocked for more than a few minutes or nobody knows how long. Otherwise looks again if it still is by then.</summary>
@@ -523,6 +547,10 @@ public sealed class Vehicle : IEventHandler
         var (used, uses) = (TrailerFor(before), TrailerFor(activity));
         if (used is { } old) _farm.Trailers.PlanFilling(_farm.Implement(old)!, _farm.NowMs);
         if (uses is { } now && now != used) _farm.Trailers.PlanFilling(_farm.Implement(now)!, _farm.NowMs);
+
+        // An implement it didn't get attached is free for others.
+        if (before is ChangingImplement { Step: AttachImplement tried } && !Mounted.Has(tried.Implement))
+            _farm.WakeVehiclesWaitingFor((_, step) => step is AttachImplement attach && attach.Implement == tried.Implement);
 
         // Combines with grain find out whether there is anybody to come for it.
         var (supported, supports) = ((before.Step as SupportJob)?.Job, (activity.Step as SupportJob)?.Job);

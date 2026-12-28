@@ -259,7 +259,7 @@ public sealed class SharedJobTests
             if (entry.EndMs - 1 < farm.NowMs) continue;
             farm.AdvanceTo(entry.EndMs.Value - 1);
             Assert.Equal(entry.Step, vehicle.Activity.Step);
-            Assert.Equal(entry.Kind, vehicle.Activity switch { Driving => ForecastKind.Drive, Working => ForecastKind.Work, _ => ForecastKind.Wait });
+            Assert.Equal(entry.Kind, vehicle.Activity switch { Driving => ForecastKind.Drive, Working => ForecastKind.Work, ChangingImplement => ForecastKind.ChangeImplement, _ => ForecastKind.Wait });
         }
         farm.AdvanceTo(farm.NowMs + 1);
         Assert.All(farm.Vehicles, v => Assert.Empty(v.Steps));

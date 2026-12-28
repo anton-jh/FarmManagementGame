@@ -28,7 +28,7 @@ public sealed class MapCheckTests
         RoadNodes = ValueList.Of(Node(1, 10, 50), Node(2, 190, 50), Node(3, 40, 50)),
         RoadSegments = ValueList.Of(Segment(1, 1, 3), Segment(2, 3, 2)),
         Entrances = ValueList.Of<Entrance>(PointEntrance(1, 1, 3), SectionEntrance(2, 2, 30, 70, 2)),
-        Farmyards = ValueList.Of(Farmyard(1, "Home", 1)),
+        Farmyards = ValueList.Of(Farmyard(1, "Home", 1, 10, 50)),
     };
 
     private static List<string> Problems(MapDefinition definition) =>
@@ -102,10 +102,19 @@ public sealed class MapCheckTests
         var definition = Playable with
         {
             RoadNodes = Playable.RoadNodes.Add(Node(9, 5, 5)),
-            Farmyards = Playable.Farmyards.Add(Farmyard(2, "Shed", 9)),
+            Farmyards = Playable.Farmyards.Add(Farmyard(2, "Shed", 9, 5, 5)),
         };
 
         Assert.Equal(["Farmyard 'Shed' isn't on a road."], Problems(definition));
+    }
+
+    [Fact]
+    public void A_farmyard_must_lie_around_its_node()
+    {
+        var home = Playable.Farmyards[0];
+
+        Assert.Equal(["The end of its road isn't inside farmyard 'Home'."], Problems(Playable with { Farmyards = [home with { Outline = Rect(20, 45, 30, 55) }] }));
+        Assert.Equal(["The edge of farmyard 'Home' crosses itself."], Problems(Playable with { Farmyards = [home with { Outline = Ring((5, 45), (15, 55), (15, 45), (5, 55)) }] }));
     }
 
     [Fact]

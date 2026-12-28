@@ -103,7 +103,8 @@ Format details are in the README.
 
 Vehicles reach fields from a farmyard along the road network.
 
-- **Farmyards:** one or more per map. Each has a name and sits on a road node, which is also its position. Only roads connected to a farmyard count.
+- **Farmyards:** one or more per map. Each has a name and sits on a road node, which is also its position and where vehicles come and go. Only roads connected to a farmyard count.
+  - Its outline says what ground it covers: one polygon around the node (decided, 2026-12-28). Vehicles standing on a road inside it are parked there (07, Farmyards).
 - **Entrances** are explicit, and come in two kinds:
   - a **point**: a road node, linked to a field
   - a **section**: a stretch of road, linked to a field
@@ -122,6 +123,7 @@ A map is checked when it is listed and when it is loaded. There are two levels:
 - **Problems** make the map unplayable, but it can still be opened in the editor and saved:
   - the scale isn't set
   - there is no farmyard, or a farmyard isn't on a road
+  - a farmyard's edge crosses itself or leaves out its road node
   - an entrance isn't on a road, or runs past the end of its road
   - two fields overlap, a field's edge crosses itself, or a field covers no pixels
   - a field, or part of one, can't be reached from a farmyard (see Access)
@@ -153,7 +155,7 @@ The editor is part of the game app. The main menu opens it on an existing map, o
 - **Split:** the larger piece keeps the field's ID and name; the other becomes a new field. Each entrance goes to the piece nearer to it.
 - **Join:** the first selected field keeps its ID and name and takes over the others' entrances.
 - **Deleting** takes what depends on it: a field's entrances, a junction's roads, and the entrances and farmyards on those roads. A farmyard's junction goes with it when nothing else uses the junction.
-- **A farmyard moves with its junction.**
+- **A farmyard moves with its junction,** outline included. A new one is a square around its junction.
 
 ## Look (decided, 2026-12-26)
 
@@ -162,6 +164,7 @@ The editor is part of the game app. The main menu opens it on an existing map, o
 - Ground colours blend between pixels, so the pixel grid doesn't show.
 - Vehicles and implements are simple 3D icons, drawn at their true size at every zoom (decided, 2026-12-28).
 - The land has hills.
+- A farmyard is a gravel area. What is parked there isn't drawn (decided, 2026-12-28).
 - The ground's fine detail (soil texture, rows, patches, grassy field edges, headlands) is drawn from noise and the field's shape. It doesn't show simulation state; only the ground cover does.
 
 ## Overlays (decided, 2026-12-26)
@@ -178,16 +181,19 @@ An overlay is information the player turns on: ground cover or height. More foll
 
 - One panel along the bottom: date, game speed and overlays, with the timeline below them. The timeline can be folded away.
 - **Timeline:** a row per vehicle with its job under way and the planned ones. Now stays in place and time slides past it.
-- **Windows:** clicking a field, a vehicle or an implement opens a window about it. The front one decides which field outline and path ahead are marked on the map.
+- **Windows:** clicking a field, a farmyard, a vehicle or an implement opens a window about it. The front one decides which field outline and path ahead are marked on the map.
   - A window closes when another opens, unless it is pinned. Moving a window pins it, and so does its Pin button (decided, 2026-12-28).
   - Esc closes the windows that aren't pinned. Pressing it twice quickly closes the pinned ones too (decided, 2026-12-28).
   - A window opens clear of the other windows, the legend and the debug readout if there is room: beside the cursor when something on the map was clicked, otherwise as far left as possible.
   - Windows stay above the bottom panel. One with more than fits there scrolls.
+- **Farmyard window:** shows the vehicles parked there and the implements kept there as two grids of cards, each with a picture (decided, 2026-12-28).
+  - A vehicle's picture includes what is attached to it. Its card also says what it is doing.
+  - Clicking a card opens the window of that vehicle or implement.
 - **Hovering:** what a click would select is outlined on the map, and its label is highlighted (decided, 2026-12-28).
   - An attached implement counts as part of its vehicle, and a label as what it is about.
   - While fields are being picked, only fields are outlined.
   - The outline is equally wide on screen at any zoom, and never too small to see.
-- Vehicles have a label with their progress and when they are done. Implements that aren't attached have a small one with their name.
+- Vehicles have a label with their progress and when they are done. Trailers left on fields have a small one with their name. A farmyard has one with its name and how many vehicles are parked there; what is parked has none.
 - Frame and simulation timing is always shown during development.
 - Things without a simulation behind them (soil, weather) are left out rather than shown empty.
 

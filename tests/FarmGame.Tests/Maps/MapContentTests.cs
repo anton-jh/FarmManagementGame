@@ -21,7 +21,7 @@ public sealed class MapContentTests
         RoadSegments = ValueList.Of(Segment(1, 1, 2), Segment(2, 2, 3)),
         Entrances = ValueList.Of<Entrance>(PointEntrance(1, 1, 2), SectionEntrance(2, 2, 1, 4.5, 2, 1)),
         Boundaries = ValueList.Of(Boundary(1, (0, 10), (10, 10))),
-        Farmyards = ValueList.Of(Farmyard(1, "Home", 1)),
+        Farmyards = ValueList.Of(Farmyard(1, "Home", 1, 0, 15)),
     };
 
     [Fact]
@@ -60,8 +60,9 @@ public sealed class MapContentTests
         { Full with { Entrances = ValueList.Of<Entrance>(SectionEntrance(1, 1, 0, 1, 1, 1)) }, "Entrance 1 runs along road segments that don't exist or don't form one connected stretch." },
         { Full with { Entrances = ValueList.Of<Entrance>(SectionEntrance(1, 1, 3, 2, 1)) }, "Entrance 1 must end after it starts, got 3 to 2 m." },
         { Full with { Boundaries = ValueList.Of(Boundary(1, (0, 0))) }, "Boundary 1 has fewer than 2 points." },
-        { Full with { Farmyards = ValueList.Of(Farmyard(1, "Home", 9)) }, "Farmyard 1 refers to a road node that doesn't exist." },
-        { Full with { Farmyards = ValueList.Of(Farmyard(1, "", 1)) }, "Farmyard 1 has no name." },
+        { Full with { Farmyards = ValueList.Of(Farmyard(1, "Home", 9, 0, 15)) }, "Farmyard 1 refers to a road node that doesn't exist." },
+        { Full with { Farmyards = ValueList.Of(Farmyard(1, "", 1, 0, 15)) }, "Farmyard 1 has no name." },
+        { Full with { Farmyards = ValueList.Of(Farmyard(1, "Home", 1, 0, 15) with { Outline = Ring((0, 0), (5, 5)) }) }, "Farmyard 1 has fewer than 3 corners." },
     };
 
     [Theory]

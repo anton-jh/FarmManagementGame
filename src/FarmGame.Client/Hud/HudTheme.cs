@@ -13,6 +13,9 @@ public static class HudTheme
     /// <summary>Panel styles, set as a control's theme type variation.</summary>
     public static readonly StringName BottomBar = "BottomBar", Tag = "Tag", HoverTag = "HoverTag", FrontTag = "FrontTag", Readout = "Readout";
 
+    /// <summary>A button with a picture and text of its own, set as its theme type variation.</summary>
+    public static readonly StringName Card = "Card";
+
     public static readonly Color Text = new("e6e9e4");
     public static readonly Color MutedText = new("9aa19d");
     public static readonly Color DarkText = new("1b1e1f");
@@ -76,6 +79,12 @@ public static class HudTheme
             theme.SetColor("font_disabled_color", type, StrongLine);
             theme.SetStylebox("focus", type, new StyleBoxEmpty());
         }
+
+        var card = Box(Hover, HudTheme.Gap, border: true);
+        card.BorderColor = Light;
+        theme.SetTypeVariation(Card, "Button");
+        theme.SetStylebox("normal", Card, Box(Raised, HudTheme.Gap, border: true));
+        foreach (var state in new[] { "hover", "pressed", "hover_pressed" }) theme.SetStylebox(state, Card, card);
 
         theme.SetStylebox("panel", "PopupMenu", Box(Surface, 8, border: true));
         theme.SetStylebox("hover", "PopupMenu", Box(Hover, 0, border: false));

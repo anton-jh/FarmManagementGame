@@ -75,19 +75,26 @@ public static class RoadEdits
         }, node);
     }
 
-    public static MapDefinition MoveNode(MapDefinition map, RoadNodeId id, PixelPoint position)
+    /// <summary>Moves a node and the farmyard on it, whose outline is kept inside a <paramref name="widthPx"/> × <paramref name="heightPx"/> map.</summary>
+    public static MapDefinition MoveNode(MapDefinition map, RoadNodeId id, PixelPoint position, int widthPx, int heightPx)
     {
         var index = IndexOf(map.RoadNodes, n => n.Id == id);
+        var before = map.RoadNodes[index].Position;
+        map = FarmyardEdits.MoveOutlines(map, id, position.X - before.X, position.Y - before.Y, widthPx, heightPx);
         return map with { RoadNodes = map.RoadNodes.SetItem(index, map.RoadNodes[index] with { Position = position }) };
     }
 
     /// <summary>
     /// Makes <paramref name="from"/> part of <paramref name="into"/>: its segments, entrances and farmyards move
     /// over. Segments that would join a node to itself or repeat another segment go, with entrances along them.
+    /// Farmyards keep inside a <paramref name="widthPx"/> × <paramref name="heightPx"/> map.
     /// </summary>
-    public static MapDefinition MergeNodes(MapDefinition map, RoadNodeId from, RoadNodeId into)
+    public static MapDefinition MergeNodes(MapDefinition map, RoadNodeId from, RoadNodeId into, int widthPx, int heightPx)
     {
         if (from == into) return map;
+        var roads = map.Roads();
+        var (start, end) = (roads.Node(from).Position, roads.Node(into).Position);
+        map = FarmyardEdits.MoveOutlines(map, from, end.X - start.X, end.Y - start.Y, widthPx, heightPx);
         RoadNodeId Map(RoadNodeId n) => n == from ? into : n;
 
         var segments = new List<RoadSegment>();

@@ -34,9 +34,10 @@ public sealed record AttachedConfig(ImplementId Implement, MountPoint Point);
 /// <param name="Implements">Every implement the farm has. Those no vehicle starts with are in the farmyard.</param>
 /// <param name="BlockedAlertMinutes">How long something may stand in a vehicle's way before the player is alerted.</param>
 /// <param name="Support">How combines and trailers meet.</param>
+/// <param name="ImplementChangeMinutes">How long attaching or detaching an implement takes in the farmyard.</param>
 /// <param name="StartCovers">What the fields start with, taken in turn by field number.</param>
 public sealed record PrototypeConfig(
-    DateOnly StartDate, int ForecastDays, DrivingRules Driving, GrainConfig Grain, ValueList<Implement> Implements, ValueList<VehicleConfig> Vehicles, ValueList<GroundCover> StartCovers, ValueList<GrowthRule> Growth, double BlockedAlertMinutes, SupportConfig Support)
+    DateOnly StartDate, int ForecastDays, DrivingRules Driving, GrainConfig Grain, ValueList<Implement> Implements, ValueList<VehicleConfig> Vehicles, ValueList<GroundCover> StartCovers, ValueList<GrowthRule> Growth, double BlockedAlertMinutes, SupportConfig Support, double ImplementChangeMinutes)
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
@@ -123,6 +124,7 @@ public sealed record PrototypeConfig(
         if (!IsPositive(Support.BehindMetres)) return $"'support' must have a positive 'behindMetres', got {Support.BehindMetres.ToString(Inv)}.";
         if (!(Support.FullShare > 0.5) || Support.FullShare > 1) return $"'support' must have a 'fullShare' above 0.5 and up to 1, got {Support.FullShare.ToString(Inv)}.";
         if (!(BlockedAlertMinutes >= 0) || !double.IsFinite(BlockedAlertMinutes)) return $"'blockedAlertMinutes' can't be negative, got {BlockedAlertMinutes.ToString(Inv)}.";
+        if (!(ImplementChangeMinutes >= 0) || !double.IsFinite(ImplementChangeMinutes)) return $"'implementChangeMinutes' can't be negative, got {ImplementChangeMinutes.ToString(Inv)}.";
         if (StartCovers.Count == 0) return "'startCovers' is empty.";
         if (StartCovers.Contains(GroundCover.Unfarmed)) return "'startCovers' can't have a field start 'unfarmed'.";
         foreach (var rule in Growth)

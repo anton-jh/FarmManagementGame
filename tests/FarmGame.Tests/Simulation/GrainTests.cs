@@ -258,6 +258,7 @@ public sealed class GrainTests
             {
                 Driving => ForecastKind.Drive,
                 Emptying => ForecastKind.Empty,
+                ChangingImplement => ForecastKind.ChangeImplement,
                 Standing { Reason: WaitReason.TankFull } => ForecastKind.Wait,
                 Working or { Pass: not null } => ForecastKind.Work,
                 _ => ForecastKind.Wait,

@@ -36,7 +36,7 @@ public sealed class RoutePlannerTests
             RoadSegments = ValueList.Of(Segment(1, 1, 2), Segment(2, 1, 3), Segment(3, 3, 4)),
             Entrances = ValueList.Of<Entrance>(PointEntrance(1, 2, 4)),
             Boundaries = hedgeBetween ? ValueList.Of(Boundary(1, (90, 210), (310, 210))) : ValueList<Boundary>.Empty,
-            Farmyards = ValueList.Of(Farmyard(1, "Yard", 1)),
+            Farmyards = ValueList.Of(Farmyard(1, "Yard", 1, 10, 10)),
         };
         var map = Check(definition, Width, height);
         Assert.Empty(map.Problems);

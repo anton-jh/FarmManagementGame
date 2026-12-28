@@ -54,13 +54,13 @@ public sealed class WaitStepTests
         Do(new AddJob(Combine, Ripe));
         var job = _farm.Field(Ripe)!.Jobs[0].Id;
         Do(new AddWaitForJob(Combine2, Ripe, job));
-        Do(new AddDriveToFarmyard(Combine2));
-        while (_farm.Field(Ripe)!.Jobs.Count > 0)
+        Do(new AddJob(Combine2, Ripe));
+        while (_farm.Field(Ripe)!.Job(job) is not null)
         {
             Assert.Equal(WaitReason.JobNotDone, Assert.IsType<Standing>(Vehicle(Combine2).Activity).Reason);
             _farm.AdvanceTo(_farm.NowMs + 1000);
         }
-        Assert.IsType<DriveToFarmyard>(Vehicle(Combine2).Activity.Step);
+        Assert.IsType<WorkField>(Vehicle(Combine2).Activity.Step);
     }
 
     [Fact]

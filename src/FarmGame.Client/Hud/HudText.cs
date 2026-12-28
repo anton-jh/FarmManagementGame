@@ -137,6 +137,7 @@ public static class HudText
         Driving { Step: var step } => DrivingFor(step, simulation),
         Emptying { Into: { } trailer } => $"Emptying into {ImplementName(trailer, simulation)}",
         Emptying => "Emptying at the farmyard",
+        ChangingImplement { Step: { } step } => Changing(step, simulation),
         Standing { Step: WorkField, Reason: WaitReason.TankFull } => "Stopped, tank full",
         Standing { Step: WorkField, Reason: WaitReason.Blocked } => "Stopped, something in the way",
         Standing { Step: WorkField, Reason: WaitReason.TrailerComing } => "Waiting for a trailer",
@@ -152,6 +153,7 @@ public static class HudText
         Working => "working",
         Driving { ToTrailer: not null } or Emptying => "emptying",
         Driving => "on its way",
+        ChangingImplement => step is DetachImplement ? "detaching" : "attaching",
         Standing { Reason: WaitReason.TankFull } => "tank full",
         Standing { Reason: WaitReason.Blocked } => "blocked",
         Standing { Reason: WaitReason.Collecting } => "collecting",
@@ -164,6 +166,7 @@ public static class HudText
         { Kind: ForecastKind.Work, Step: { } step } => Problem(entry) is { } problem ? $"{Name(step, simulation)}: {problem}" : Name(step, simulation),
         { Kind: ForecastKind.Wait, Step: { } step, Reason: { } reason } => WaitingFor(step, reason, simulation),
         { Kind: ForecastKind.Empty } => "Emptying at the farmyard",
+        { Kind: ForecastKind.ChangeImplement, Step: { } step } => Changing(step, simulation),
         { Kind: ForecastKind.Support, Step: SupportJob support } => $"Supporting {FieldName(support.Field, simulation)}",
         { Kind: ForecastKind.Drive } => DrivingFor(entry.Step, simulation),
         _ => throw new ArgumentException($"Unknown entry {entry}.", nameof(entry)),
@@ -211,6 +214,7 @@ public static class HudText
     {
         if (vehicle.Activity is Driving driving) return driving.EndMs;
         if (vehicle.Activity is Emptying emptying) return emptying.Transfer.EndMs;
+        if (vehicle.Activity is ChangingImplement change) return change.EndMs;
         if (vehicle.Activity is not { Pass: not null, Step: var step } || !orders.IsForecastCurrent) return null;
         var entries = orders.Forecast!.Of(vehicle.Id);
         return EndlessStop(entries, step!) is null ? entries.LastOrDefault(e => e.Kind == ForecastKind.Work && e.Step == step)?.EndMs : null;
@@ -260,6 +264,13 @@ public static class HudText
         AttachImplement attach => $"Driving to {ImplementName(attach.Implement, simulation)}",
         WaitUntil or WaitForJob or WaitForTrailer or null => "Driving to the road",
         _ => "Driving to the farmyard",
+    };
+
+    private static string Changing(VehicleStep step, FarmSimulation simulation) => step switch
+    {
+        AttachImplement attach => $"Attaching {ImplementName(attach.Implement, simulation)}",
+        DetachImplement detach => $"Detaching {ImplementName(detach.Implement, simulation)}",
+        _ => throw new ArgumentException($"{step.GetType().Name} doesn't change implements.", nameof(step)),
     };
 
     private static string WaitingFor(VehicleStep step, WaitReason reason, FarmSimulation simulation) => (step, reason) switch

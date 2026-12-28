@@ -21,7 +21,7 @@ public enum WaitReason
     /// <summary>It has nothing attached that is switched on. Only a change to its queue helps.</summary>
     NoImplement,
 
-    /// <summary>The implement is attached to another vehicle.</summary>
+    /// <summary>Another vehicle has the implement or is just attaching it.</summary>
     ImplementInUse,
 
     /// <summary>What the implement was to be attached to isn't there. Only a change to its queue helps.</summary>
@@ -59,7 +59,11 @@ public enum WaitReason
 /// <param name="Reason">Null only if it is idle.</param>
 /// <param name="Pass">Set if it waits on the field to go on with its work.</param>
 /// <param name="PlayerKnows">Whether the player has been alerted that it is blocked.</param>
-public sealed record Standing(long StartMs, VehicleStep? Step, WaitReason? Reason, FieldPass? Pass = null, bool PlayerKnows = false) : Activity(StartMs, Step, Pass);
+public sealed record Standing(long StartMs, VehicleStep? Step, WaitReason? Reason, FieldPass? Pass = null, bool PlayerKnows = false) : Activity(StartMs, Step, Pass)
+{
+    /// <summary>Since when its grain waits for a trailer, or null if that isn't what it waits for. A new reason to wait for one doesn't change it.</summary>
+    internal long? GrainWaitsSinceMs { get; init; }
+}
 
 /// <summary>Driving somewhere without working.</summary>
 /// <param name="Pass">The work it starts or goes on with when it arrives, or null if there is none.</param>
@@ -71,6 +75,10 @@ public sealed record Driving(long StartMs, VehicleStep? Step, Route Route, Field
 
 /// <summary>Working on a job, one strip after another.</summary>
 public sealed record Working(long StartMs, VehicleStep Step, FieldPass Pass) : Activity(StartMs, Step, Pass);
+
+/// <summary>Standing in the farmyard while an implement is attached or detached. The change is made at the end.</summary>
+/// <param name="Step">An <see cref="AttachImplement"/> or a <see cref="DetachImplement"/>.</param>
+public sealed record ChangingImplement(long StartMs, VehicleStep Step, long EndMs) : Activity(StartMs, Step, null);
 
 /// <summary>Standing while its grain runs out.</summary>
 /// <param name="Pass">The work it goes on with after that, if there is any.</param>

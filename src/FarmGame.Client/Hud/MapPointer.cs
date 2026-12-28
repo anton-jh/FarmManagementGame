@@ -10,7 +10,7 @@ using Godot;
 namespace FarmGame.Client.Hud;
 
 /// <summary>
-/// The left mouse button on the map. A click opens the window of the vehicle, implement or field under it, or
+/// The left mouse button on the map. A click opens the window of the vehicle, implement, farmyard or field under it, or
 /// uses the field for a vehicle's queue while fields are being picked. What a click would select is marked. Holding the button
 /// while an overlay is on opens a round window onto the real ground.
 /// </summary>
@@ -56,7 +56,7 @@ public sealed partial class MapPointer : Control
     /// <summary>Marks what is here instead of what is under the pointer, for development pictures.</summary>
     public Vector2? PinnedHover { get; init; }
 
-    /// <summary>What a click would select now: a <see cref="Vehicle"/>, <see cref="FarmImplement"/> or <see cref="FieldPixels"/>, or null for nothing.</summary>
+    /// <summary>What a click would select now: a <see cref="Vehicle"/>, <see cref="FarmImplement"/>, <see cref="FarmyardArea"/> or <see cref="FieldPixels"/>, or null for nothing.</summary>
     public object? Hovered { get; private set; }
 
     /// <summary>The round window's centre and radius in screen pixels; radius 0 while it is closed.</summary>
@@ -139,6 +139,9 @@ public sealed partial class MapPointer : Control
             case FarmImplement implement:
                 _windows.Open(implement, at);
                 break;
+            case FarmyardArea farmyard:
+                _windows.Open(farmyard, at);
+                break;
             case FieldPixels field:
                 _windows.Open(field, at);
                 break;
@@ -146,7 +149,7 @@ public sealed partial class MapPointer : Control
     }
 
     /// <summary>What a click selects at a screen position. While fields are being picked, that is only fields.</summary>
-    private object? TargetAt(Vector2 at) => _picking.Current is null ? _labels.At(at) ?? _vehicles.At(_camera, at) ?? FieldUnder(at) : FieldUnder(at);
+    private object? TargetAt(Vector2 at) => _picking.Current is null ? _labels.At(at) ?? _vehicles.At(_camera, at) ?? (object?)FarmyardUnder(at) ?? FieldUnder(at) : FieldUnder(at);
 
     /// <summary>Where the pointer is, or null while it is over the interface or used for something other than selecting.</summary>
     private Vector2? PointerOnMap()
@@ -199,6 +202,8 @@ public sealed partial class MapPointer : Control
     }
 
     private (double X, double Y)? MapPixelAt(Vector2 at) => _camera.MapPointAt(at) is { } ground ? (ground.X / _surface.MetresPerPixel, ground.Z / _surface.MetresPerPixel) : null;
+
+    private FarmyardArea? FarmyardUnder(Vector2 at) => MapPixelAt(at) is var (x, y) ? _simulation.FarmyardAt(x, y) : null;
 
     private FieldPixels? FieldUnder(Vector2 at)
     {

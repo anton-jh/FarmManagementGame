@@ -13,7 +13,7 @@ public sealed class RoadEditTests
     {
         RoadNodes = [Node(1, 0, 100), Node(2, 100, 100), Node(3, 200, 100)],
         RoadSegments = [Segment(1, 1, 2), Segment(2, 2, 3)],
-        Farmyards = [Farmyard(1, "Home", 1)],
+        Farmyards = [Farmyard(1, "Home", 1, 0, 100)],
         Entrances = [SectionEntrance(1, 1, 50, 150, 1, 2), SectionEntrance(2, 1, 10, 60, 2)],
     };
 
@@ -66,7 +66,7 @@ public sealed class RoadEditTests
     [Fact]
     public void Merging_nodes_drops_segments_that_would_loop()
     {
-        var map = RoadEdits.MergeNodes(Road, new RoadNodeId(2), new RoadNodeId(1));
+        var map = RoadEdits.MergeNodes(Road, new RoadNodeId(2), new RoadNodeId(1), Size, Size);
 
         Assert.Null(map.Validate());
         Assert.Equal([new RoadSegmentId(2)], map.RoadSegments.Select(s => s.Id));
@@ -103,11 +103,29 @@ public sealed class RoadEditTests
     [Fact]
     public void Deleting_a_farmyard_on_a_lone_node_removes_the_node()
     {
-        var map = Road with { RoadNodes = Road.RoadNodes.Add(Node(9, 150, 150)), Farmyards = Road.Farmyards.Add(Farmyard(2, "Barn", 9)) };
+        var map = Road with { RoadNodes = Road.RoadNodes.Add(Node(9, 150, 150)), Farmyards = Road.Farmyards.Add(Farmyard(2, "Barn", 9, 150, 150)) };
 
         var result = FarmyardEdits.Delete(map, [new FarmyardId(2)]);
 
         Assert.DoesNotContain(result.RoadNodes, n => n.Id == new RoadNodeId(9));
+    }
+
+    [Fact]
+    public void A_farmyard_moves_with_its_node_and_stays_on_the_map()
+    {
+        var home = Road with { Farmyards = [Farmyard(1, "Home", 2, 100, 100)] };
+
+        Assert.Equal(Rect(105, 85, 115, 95), RoadEdits.MoveNode(home, new RoadNodeId(2), new PixelPoint(110, 90), Size, Size).Farmyards[0].Outline);
+        Assert.Equal(Rect(0, 95, 5, 105), RoadEdits.MergeNodes(home, new RoadNodeId(2), new RoadNodeId(1), Size, Size).Farmyards[0].Outline);
+    }
+
+    [Fact]
+    public void A_new_farmyard_lies_around_its_node()
+    {
+        var added = Assert.IsType<Applied>(FarmyardEdits.Add(Road, new RoadNodeId(3), Size, Size)).Map;
+
+        Assert.Null(added.Validate() ?? added.ValidateAgainstImage(Size, Size));
+        Assert.Empty(TestMaps.Check(added, Size, Size).Problems);
     }
 
     [Fact]

@@ -10,8 +10,6 @@ namespace FarmGame.Client.Hud;
 /// </summary>
 public abstract partial class InfoWindow : PanelContainer
 {
-    private const float WidthPx = 320;
-
     /// <summary>A shaky click on the title isn't a drag.</summary>
     private const float DragStartPx = 4;
 
@@ -26,10 +24,10 @@ public abstract partial class InfoWindow : PanelContainer
     /// <summary>Where the window was when its title was pressed, and how far the mouse has moved since.</summary>
     private (Vector2 From, Vector2 By)? _drag;
 
-    protected InfoWindow(string title)
+    protected InfoWindow(string title, float widthPx = 320)
     {
         _title = title;
-        CustomMinimumSize = new Vector2(WidthPx, 0);
+        CustomMinimumSize = new Vector2(widthPx, 0);
         // The mouse wheel doesn't zoom the map behind it.
         MouseForcePassScrollEvents = false;
     }

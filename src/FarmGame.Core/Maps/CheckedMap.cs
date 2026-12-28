@@ -10,6 +10,8 @@ public sealed class CheckedMap
     {
         Header = header;
         Fields = fields;
+        var roads = Definition.Roads();
+        Farmyards = Definition.Farmyards.Select(y => new FarmyardArea(y, roads, header.WidthPx, header.HeightPx)).ToArray();
         Problems = check.Problems;
         Unreachable = check.Unreachable;
     }
@@ -30,6 +32,9 @@ public sealed class CheckedMap
     public MapDefinition Definition => Header.Definition;
 
     public FieldLayer Fields { get; }
+
+    /// <summary>In the map file's order.</summary>
+    public IReadOnlyList<FarmyardArea> Farmyards { get; }
 
     public IReadOnlyList<MapProblem> Problems { get; }
 
