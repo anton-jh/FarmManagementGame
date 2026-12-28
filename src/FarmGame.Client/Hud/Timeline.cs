@@ -6,13 +6,16 @@ namespace FarmGame.Client.Hud;
 
 /// <summary>
 /// What every vehicle will do as things stand (07, Forecast), one row each: work as named bars, drives as thin ones,
-/// waits as empty ones. Time slides past a line that marks now; the mouse wheel changes
-/// how much time is shown.
+/// waits as empty ones. Time slides past a line that marks now; the mouse wheel changes how much time is shown. In the
+/// planning view, a second lane shows what is attached, the player can look further ahead, and planned steps can be
+/// dragged.
 /// </summary>
 public sealed partial class Timeline : Control
 {
     private const float NamesWidth = 170;
     private const float RowHeight = 24;
+    private const float ImplementsHeight = 22;
+    private const float RowGap = 6;
     private const float BarInset = 3;
     private const float DriveInset = 10;
     private const float MinTickPx = 90;
@@ -23,96 +26,159 @@ public sealed partial class Timeline : Control
     private const double DayMs = 24 * HourMs;
     private const double MinSpanMs = 6 * HourMs;
 
+    /// <summary>Dropping something this close after the last step adds no wait.</summary>
+    private const float SnapPx = 40;
+
     private static readonly double[] TickSteps = [HourMs, 3 * HourMs, 6 * HourMs, 12 * HourMs, DayMs, 2 * DayMs, 7 * DayMs, 14 * DayMs];
 
     private readonly FarmSimulation _simulation;
     private readonly PlayerOrders _orders;
     private readonly InfoWindows _windows;
     private readonly VehicleMenu _menu;
-    private readonly MachineDrag _drag;
+    private readonly Planning _planning;
+    private readonly OrderDrag _drag;
     private readonly double _maxSpanMs;
+    private readonly List<(long Ms, bool IsMidnight)> _ticks = [];
     private readonly Dictionary<long, string> _tickText = [];
     private readonly Dictionary<string, float> _nameWidths = [];
+    private readonly List<ImplementPeriod>[] _periods;
     private double _spanMs = 2 * DayMs;
+
+    /// <summary>How far ahead and down the planning view is scrolled.</summary>
+    private double _aheadMs;
+    private float _downPx;
+
+    /// <summary>Where the right button was pressed, until it is let go, and whether that has become a drag.</summary>
+    private (Vector2 At, bool IsDrag)? _rightPress;
+
+    /// <summary>Whether the times were pressed with the left button, which pulls them along.</summary>
+    private bool _isPullingTimes;
+    private PlanSpot? _drawnSpot;
     private long _drawnMs = -1;
     private Vehicle? _drawnFront;
     private Forecast? _drawnForecast;
 
-    public Timeline(FarmSimulation simulation, PlayerOrders orders, InfoWindows windows, VehicleMenu menu, MachineDrag drag)
+    public Timeline(FarmSimulation simulation, PlayerOrders orders, InfoWindows windows, VehicleMenu menu, OrderDrag drag, Planning planning)
     {
         _simulation = simulation;
         _orders = orders;
         _windows = windows;
         _menu = menu;
         _drag = drag;
+        _planning = planning;
         _maxSpanMs = Math.Max(MinSpanMs, simulation.ForecastMs);
         ClipContents = true;
+        _periods = simulation.Vehicles.Select(_ => new List<ImplementPeriod>()).ToArray();
+        SizeFlagsHorizontal = SizeFlags.ExpandFill;
         CustomMinimumSize = new Vector2(0, RowHeight * (simulation.Vehicles.Count + 1) + BarInset);
-        Resized += QueueRedraw;
+        Resized += () => Look(_aheadMs, _downPx);
+        planning.Changed += () => Look(_aheadMs, _downPx);
     }
 
     private double PxPerMs => (Size.X - NamesWidth) / _spanMs;
 
-    private double StartMs => _simulation.NowMs - _spanMs * NowShare;
+    private double StartMs => _simulation.NowMs - _spanMs * NowShare + _aheadMs;
+
+    /// <summary>The height of all lanes of a vehicle.</summary>
+    private float RowPx => _planning.IsOpen ? RowHeight + ImplementsHeight + RowGap : RowHeight;
+
+    private float TopOf(int row) => RowHeight + RowPx * row - _downPx;
+
+    private Vehicle? Highlighted => _planning.IsOpen ? _planning.Vehicle : _windows.FrontVehicle;
 
     private float XAt(double ms) => NamesWidth + (float)((ms - StartMs) * PxPerMs);
+
+    private double MsAt(float x) => StartMs + (x - NamesWidth) / PxPerMs;
 
     public override void _Process(double delta)
     {
         // Less than half a pixel can't be seen.
         var hasMoved = _simulation.NowMs != _drawnMs && (_drawnMs < 0 || (_simulation.NowMs - _drawnMs) * PxPerMs >= 0.5);
-        if (!hasMoved && _drawnFront == _windows.FrontVehicle && _drawnForecast == _orders.Forecast) return;
+        if (!hasMoved && _drawnFront == Highlighted && _drawnForecast == _orders.Forecast && _drawnSpot == _drag.Target as PlanSpot) return;
         QueueRedraw();
     }
 
     public override void _Draw()
     {
         _drawnMs = _simulation.NowMs;
-        _drawnFront = _windows.FrontVehicle;
-        _drawnForecast = _orders.Forecast;
+        _drawnFront = Highlighted;
+        _drawnSpot = _drag.Target as PlanSpot;
+        if (_drawnForecast != _orders.Forecast)
+        {
+            _drawnForecast = _orders.Forecast;
+            for (var i = 0; i < _periods.Length; i++) _periods[i] = _drawnForecast is null ? [] : ImplementPeriod.Of(_simulation.Vehicles[i].Id, _drawnForecast);
+        }
         var font = GetThemeDefaultFont();
         DrawLine(Vector2.Zero, new Vector2(Size.X, 0), HudTheme.Line);
-        DrawTicks(font);
+        PlaceTicks();
+        foreach (var (ms, isMidnight) in _ticks) DrawLine(new Vector2(XAt(ms), 0), new Vector2(XAt(ms), Size.Y), isMidnight ? HudTheme.StrongLine : HudTheme.Line);
 
         for (var i = 0; i < _simulation.Vehicles.Count; i++)
         {
             var vehicle = _simulation.Vehicles[i];
-            var top = RowHeight * (i + 1);
+            var top = TopOf(i);
+            if (_planning.IsOpen) DrawLine(new Vector2(0, top - RowGap / 2), new Vector2(Size.X, top - RowGap / 2), HudTheme.Line);
             if (_drawnForecast is null) continue;
             foreach (var entry in _drawnForecast.Of(vehicle.Id))
             {
                 if (XAt(entry.StartMs) > Size.X) break;
                 DrawEntry(entry, top, font);
             }
+            if (_planning.IsOpen)
+                foreach (var period in _periods[i]) DrawPeriod(period, top + RowHeight, font);
         }
 
         var now = XAt(_simulation.NowMs);
         DrawLine(new Vector2(now, 0), new Vector2(now, Size.Y), HudTheme.Light, 2);
+
+        if (_drawnSpot is { } spot && _drawnForecast is not null) DrawSpot(spot, _drawnForecast);
 
         // Over the bars, which run out of sight behind the names.
         DrawRect(new Rect2(0, 1, NamesWidth, Size.Y), HudTheme.Surface with { A = 1 });
         for (var i = 0; i < _simulation.Vehicles.Count; i++)
         {
             var vehicle = _simulation.Vehicles[i];
-            Write(font, vehicle.Name, 2 * HudTheme.Gap, RowHeight * (i + 1), vehicle == _drawnFront ? HudTheme.Text : HudTheme.MutedText);
+            Write(font, vehicle.Name, 2 * HudTheme.Gap, TopOf(i), vehicle == _drawnFront ? HudTheme.Text : HudTheme.MutedText);
+            if (_planning.IsOpen) Write(font, "Implements", 4 * HudTheme.Gap, TopOf(i) + RowHeight, HudTheme.StrongLine);
+        }
+
+        // Over the rows, which can be scrolled up behind the times.
+        DrawRect(new Rect2(0, 1, Size.X, RowHeight - 1), HudTheme.Surface with { A = 1 });
+        if (_tickText.Count > 200) _tickText.Clear();
+        foreach (var (ms, isMidnight) in _ticks)
+        {
+            if (XAt(ms) < NamesWidth) continue;
+            if (!_tickText.TryGetValue(ms, out var text))
+                _tickText[ms] = text = isMidnight ? HudText.Date(_simulation.DateAt(ms)) : HudText.Time(_simulation.DateAt(ms));
+            Write(font, text, XAt(ms) + HudTheme.Gap, 0, HudTheme.MutedText);
         }
     }
 
-    private void DrawTicks(Font font)
+    private void PlaceTicks()
     {
+        _ticks.Clear();
         var step = (long)Array.Find(TickSteps, s => s * PxPerMs >= MinTickPx);
         if (step == 0) step = (long)TickSteps[^1];
-        if (_tickText.Count > 200) _tickText.Clear();
         var end = StartMs + _spanMs;
-        for (var ms = (long)Math.Max(0, Math.Floor(StartMs / step)) * step; ms <= end; ms += step)
-        {
-            var x = XAt(ms);
-            var midnight = ms % (long)DayMs == 0;
-            DrawLine(new Vector2(x, 0), new Vector2(x, Size.Y), midnight ? HudTheme.StrongLine : HudTheme.Line);
-            if (!_tickText.TryGetValue(ms, out var text))
-                _tickText[ms] = text = midnight ? HudText.Date(_simulation.DateAt(ms)) : HudText.Time(_simulation.DateAt(ms));
-            Write(font, text, x + HudTheme.Gap, 0, HudTheme.MutedText);
-        }
+        for (var ms = (long)Math.Max(0, Math.Floor(StartMs / step)) * step; ms <= end; ms += step) _ticks.Add((ms, ms % (long)DayMs == 0));
+    }
+
+    private void DrawPeriod(ImplementPeriod period, float top, Font font)
+    {
+        float from = Math.Max(XAt(period.StartMs), 0), to = Math.Min(period.EndMs is { } endMs ? XAt(endMs) - 1 : Size.X, Size.X);
+        if (to <= from) return;
+        DrawRect(new Rect2(from, top, to - from, ImplementsHeight - BarInset), HudTheme.Implements);
+        WriteInside(font, period.Names, from, to, top - BarInset / 2, HudTheme.Text);
+    }
+
+    /// <summary>Marks where what is in hand would go.</summary>
+    private void DrawSpot(PlanSpot spot, Forecast forecast)
+    {
+        var entries = forecast.Of(spot.Vehicle.Id);
+        double ms = spot.WaitUntilMs ?? (spot.Before is { } step && PlanSpot.TimesOf(step.Id, spot.Vehicle, forecast) is { } times ? times.StartMs : entries.Count > 0 ? entries[^1].EndMs ?? forecast.EndMs : _simulation.NowMs);
+        var x = Math.Clamp(XAt(ms), NamesWidth + 1, Size.X - 1);
+        var top = TopOf(_simulation.Vehicles.TakeWhile(v => v != spot.Vehicle).Count());
+        DrawLine(new Vector2(x, top - RowGap / 2), new Vector2(x, top + RowPx - RowGap / 2), HudTheme.Light, 3);
     }
 
     private void DrawEntry(ForecastEntry entry, float top, Font font)
@@ -145,14 +211,19 @@ public sealed partial class Timeline : Control
             if (entry.Warning is not null) DrawRect(bar, HudTheme.Alert, filled: false);
         }
 
-        // A bar that starts behind the vehicles' names keeps its text in sight. Names that don't fit are left out, as
-        // a cut-off number would be another field's.
-        var textFrom = Math.Max(from, NamesWidth) + HudTheme.Gap;
-        var name = entry.Step is WorkField work && HudText.Problem(entry) is null
+        if (_planning.IsOpen && _planning.Step is { } selected && entry.Step?.Id == selected) DrawRect(bar, HudTheme.Light, filled: false, 2);
+        var name = entry is { Kind: ForecastKind.Work, Step: WorkField work } && HudText.Problem(entry) is null
             ? _simulation.Field(work.Field)!.Pixels.Field.Name
             : HudText.Describe(entry, _simulation);
+        WriteInside(font, name, from, to, top, text);
+    }
+
+    /// <summary>A bar that starts behind the vehicles' names keeps its text in sight. Names that don't fit are left out, as a cut-off number would be another field's.</summary>
+    private void WriteInside(Font font, string name, float from, float to, float top, Color colour)
+    {
+        var textFrom = Math.Max(from, NamesWidth) + HudTheme.Gap;
         if (!_nameWidths.TryGetValue(name, out var width)) _nameWidths[name] = width = font.GetStringSize(name, fontSize: FontSize).X;
-        if (width <= to - textFrom) Write(font, name, textFrom, top, text);
+        if (width <= to - textFrom) Write(font, name, textFrom, top, colour);
     }
 
     private void Write(Font font, string text, float x, float top, Color colour)
@@ -165,20 +236,37 @@ public sealed partial class Timeline : Control
     {
         switch (@event)
         {
-            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp }:
-                Zoom(1 / ZoomStep);
+            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp } wheel:
+                Zoom(1 / ZoomStep, wheel.Position.X);
                 break;
-            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown }:
-                Zoom(ZoomStep);
+            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown } wheel:
+                Zoom(ZoomStep, wheel.Position.X);
+                break;
+            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } press when press.Position.Y < RowHeight:
+                _isPullingTimes = true;
+                break;
+            case InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Left } when _isPullingTimes:
+                _isPullingTimes = false;
+                break;
+            case InputEventMouseMotion motion when _isPullingTimes:
+                Look(_aheadMs - motion.Relative.X / PxPerMs, _downPx);
                 break;
             case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click when VehicleAt(click.Position) is { } vehicle:
                 if (click.Position.X < NamesWidth) _drag.Press(vehicle, click.GlobalPosition);
+                // Direct orders aren't part of the plan, so they stay where they are.
+                else if (_planning.IsOpen && EntryAt(vehicle, click.Position)?.Step is { } step && vehicle.Steps.Skip(vehicle.DirectCount).Any(s => s.Id == step.Id)) _drag.Press(new PlannedStep(vehicle, step), click.GlobalPosition);
                 break;
             case InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Left } click when !_drag.WasDragged && VehicleAt(click.Position) is { } vehicle:
-                _windows.Open(vehicle);
+                if (_planning.IsOpen) _planning.Select(vehicle, click.Position.X < NamesWidth ? null : EntryAt(vehicle, click.Position)?.Step?.Id);
+                else _windows.Open(vehicle);
                 break;
-            case InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Right } click when VehicleAt(click.Position) is { } vehicle:
-                _menu.Open(vehicle, click.GlobalPosition);
+            case InputEventMouseButton { ButtonIndex: MouseButton.Right } right:
+                if (!right.Pressed && _rightPress is { IsDrag: false } && VehicleAt(right.Position) is { } clicked) _menu.Open(clicked, right.GlobalPosition);
+                _rightPress = right.Pressed ? (right.Position, false) : null;
+                break;
+            case InputEventMouseMotion motion when _planning.IsOpen && _rightPress is var (at, isDrag) && (isDrag || at.DistanceTo(motion.Position) >= HudTheme.DragStartPx):
+                _rightPress = (at, true);
+                Look(_aheadMs - motion.Relative.X / PxPerMs, _downPx - motion.Relative.Y);
                 break;
             default:
                 return;
@@ -189,25 +277,57 @@ public sealed partial class Timeline : Control
     public override string _GetTooltip(Vector2 atPosition)
     {
         if (VehicleAt(atPosition) is not { } vehicle || atPosition.X < NamesWidth) return "";
-        var ms = StartMs + (atPosition.X - NamesWidth) / PxPerMs;
-        foreach (var entry in _orders.Forecast?.Of(vehicle.Id) ?? [])
-            if (entry.StartMs <= ms && !(ms >= entry.EndMs))
-                return $"{HudText.Describe(entry, _simulation)}\n{HudText.DateTime(_simulation.DateAt(entry.StartMs))} {(entry.EndMs is { } endMs ? $"to {HudText.When(_simulation.DateAt(endMs), _simulation.DateAt(entry.StartMs))}" : "and no end in sight")}";
-        return "";
+        if (_planning.IsOpen && IsInImplements(atPosition))
+        {
+            var ms = MsAt(atPosition.X);
+            return _periods[RowAt(atPosition)].Find(p => p.StartMs <= ms && !(ms >= p.EndMs))?.Names ?? "";
+        }
+        if (EntryAt(vehicle, atPosition) is not { } entry) return "";
+        return $"{HudText.Describe(entry, _simulation)}\n{HudText.DateTime(_simulation.DateAt(entry.StartMs))} {(entry.EndMs is { } endMs ? $"to {HudText.When(_simulation.DateAt(endMs), _simulation.DateAt(entry.StartMs))}" : "and no end in sight")}";
     }
 
-    private void Zoom(double factor)
+    /// <summary>What a vehicle does at the time at a position.</summary>
+    private ForecastEntry? EntryAt(Vehicle vehicle, Vector2 at)
     {
+        var ms = MsAt(at.X);
+        foreach (var entry in _orders.Forecast?.Of(vehicle.Id) ?? [])
+            if (entry.StartMs <= ms && !(ms >= entry.EndMs)) return entry;
+        return null;
+    }
+
+    /// <summary>In the planning view, the time under the pointer stays there.</summary>
+    private void Zoom(double factor, float x)
+    {
+        var ms = MsAt(Math.Max(x, NamesWidth));
         _spanMs = Math.Clamp(_spanMs * factor, MinSpanMs, _maxSpanMs);
+        Look(_aheadMs + ms - MsAt(Math.Max(x, NamesWidth)), _downPx);
+    }
+
+    /// <summary>Scrolls the planning view, at most to where the forecast ends and to the last row. Otherwise, now stays in its place.</summary>
+    private void Look(double aheadMs, float downPx)
+    {
+        _aheadMs = _planning.IsOpen ? Math.Clamp(aheadMs, 0, Math.Max(0, _simulation.ForecastMs - _spanMs * (1 - NowShare))) : 0;
+        _downPx = _planning.IsOpen ? Math.Clamp(downPx, 0, Math.Max(0, RowHeight + RowPx * _simulation.Vehicles.Count - Size.Y)) : 0;
         QueueRedraw();
     }
 
-    /// <summary>The vehicle whose name is at a screen position, if any.</summary>
-    public Vehicle? NameAt(Vector2 screen) => screen.X - GlobalPosition.X < NamesWidth ? VehicleAt(screen - GlobalPosition) : null;
+    /// <summary>What something can be dropped on at a screen position: the vehicle whose name it is, or a place in its plan while planning.</summary>
+    public object? TargetAt(Vector2 screen)
+    {
+        var at = screen - GlobalPosition;
+        if (!GetGlobalRect().HasPoint(screen) || VehicleAt(at) is not { } vehicle) return null;
+        if (at.X < NamesWidth) return vehicle;
+        if (!_planning.IsOpen || _orders.Forecast is not { } forecast) return null;
+        return PlanSpot.At(vehicle, forecast, MsAt(at.X), (_drag.InHand as PlannedStep)?.Step.Id, _simulation.NowMs, SnapPx / PxPerMs);
+    }
 
     private Vehicle? VehicleAt(Vector2 at)
     {
-        var row = (int)MathF.Floor(at.Y / RowHeight) - 1;
+        var row = RowAt(at);
         return row >= 0 && row < _simulation.Vehicles.Count ? _simulation.Vehicles[row] : null;
     }
+
+    private int RowAt(Vector2 at) => at.Y < RowHeight ? -1 : (int)MathF.Floor((at.Y - TopOf(0)) / RowPx);
+
+    private bool IsInImplements(Vector2 at) => at.Y >= TopOf(RowAt(at)) + RowHeight;
 }

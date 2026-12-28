@@ -36,7 +36,7 @@ public sealed partial class VehicleMenu(FarmSimulation simulation, PlayerOrders 
     /// <summary>Asks first if there is a plan to lose.</summary>
     private void LosePlan(Vehicle vehicle, string question, string confirm, Action act)
     {
-        if (vehicle.HasPlan) HudDialog.Confirm(this, question, Enumerable.Range(vehicle.DirectCount, vehicle.Steps.Count - vehicle.DirectCount).Select(i => HudText.Name(vehicle, i, simulation)).ToList(), confirm, act);
+        if (vehicle.HasPlan) HudDialog.Confirm(this, question, Enumerable.Range(vehicle.DirectCount, vehicle.PlanCount).Select(i => HudText.Name(vehicle, i, simulation)).ToList(), confirm, act);
         else act();
     }
 }

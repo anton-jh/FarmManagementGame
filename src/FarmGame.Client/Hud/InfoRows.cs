@@ -15,7 +15,7 @@ public sealed partial class InfoRows : VBoxContainer
     /// <summary>Call before adding the rows to show now.</summary>
     public void Begin() => _used = 0;
 
-    public void Add(string name, string value, Color? swatch = null)
+    public void Add(string name, string value, Color? swatch = null, bool isAlert = false)
     {
         if (_used == _rows.Count) _rows.Add(NewRow());
         var row = _rows[_used++];
@@ -24,6 +24,8 @@ public sealed partial class InfoRows : VBoxContainer
         if (swatch is { } colour) row.Swatch.Color = colour;
         row.Name.Text = name;
         row.Value.Text = value;
+        if (isAlert) row.Value.AddThemeColorOverride("font_color", HudTheme.Alert);
+        else row.Value.RemoveThemeColorOverride("font_color");
     }
 
     /// <summary>Call after adding the rows; hides those left over.</summary>

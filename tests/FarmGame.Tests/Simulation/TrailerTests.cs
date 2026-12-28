@@ -332,7 +332,7 @@ public sealed class TrailerTests
         {
             var entries = forecast.Of(combine.Id);
             Assert.DoesNotContain(entries, e => e.Kind is ForecastKind.Empty);
-            Assert.Equal(0, entries.Last(e => e.Kind == ForecastKind.Work).GrainGrams);
+            Assert.Equal(0, entries.Last(e => e.Kind == ForecastKind.Work).After.GrainGrams);
             // Every entry goes on where the one before ends.
             Assert.All(entries.Skip(1).Zip(entries), p => Assert.Equal(p.Second.EndMs, p.First.StartMs));
         }

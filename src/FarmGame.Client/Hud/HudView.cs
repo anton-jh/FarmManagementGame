@@ -18,9 +18,9 @@ public sealed partial class HudView : CanvasLayer
     private readonly OverlayChoice _overlay;
     private readonly MapCamera _camera;
     private readonly BottomPanel _bottom;
-    private readonly Timeline _timeline;
-    private readonly MachineDrag _drag;
-    private readonly FieldPicking _picking = new();
+    private readonly PlanView _plan;
+    private readonly OrderDrag _drag;
+    private readonly Planning _planning = new();
 
     public HudView(
         FarmSimulation simulation, PlayerOrders orders, GameClock clock, OverlayChoice overlay, HeightScale heightScale, GroundTiles tiles, MapCamera camera, VehicleView vehicles, MapSurface surface, FieldLayer fields, IReadOnlyList<PixelPoint> fieldMiddles, Vector2? pinnedLens, Vector2? pinnedHover)
@@ -35,12 +35,12 @@ public sealed partial class HudView : CanvasLayer
 
         var legend = new OverlayWindow(overlay, heightScale) { SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd, SizeFlagsVertical = Control.SizeFlags.ShrinkEnd };
         var readout = new DebugReadout(clock, tiles, camera) { Position = Vector2.One * HudTheme.Gap };
-        var machineOrders = new MachineOrders(simulation, orders);
-        _drag = new MachineDrag(machineOrders, TargetsAt, SpotAt);
+        var dropOrders = new DropOrders(simulation, orders);
+        _drag = new OrderDrag(simulation, dropOrders, TargetsAt, SpotAt);
         var menu = new VehicleMenu(simulation, orders) { MouseFilter = Control.MouseFilterEnum.Ignore };
-        Windows = new InfoWindows(simulation, orders, _picking, menu, _drag, surface.Heights, vehicles.Models, [legend, readout]);
+        Windows = new InfoWindows(simulation, orders, _planning, menu, _drag, surface.Heights, vehicles.Models, [legend, readout]);
         Labels = new MapLabels(simulation, vehicles, Windows, orders, surface, fields, fieldMiddles);
-        Pointer = new MapPointer(simulation, fields, overlay, surface, camera, vehicles, Labels, Windows, orders, _picking, menu, _drag, machineOrders) { PinnedLens = pinnedLens, PinnedHover = pinnedHover };
+        Pointer = new MapPointer(simulation, fields, overlay, surface, camera, vehicles, Labels, Windows, _planning, menu, _drag) { PinnedLens = pinnedLens, PinnedHover = pinnedHover };
         AddLayer(root, Pointer);
         AddLayer(root, Labels);
 
@@ -55,14 +55,14 @@ public sealed partial class HudView : CanvasLayer
         foreach (var side in new[] { "right", "bottom" }) legendMargin.AddThemeConstantOverride($"margin_{side}", HudTheme.Gap);
         legendMargin.AddChild(legend);
         AddLayer(aboveBottom, legendMargin);
-        _timeline = new Timeline(simulation, orders, Windows, menu, _drag);
-        _bottom = new BottomPanel(simulation, clock, overlay, _timeline);
+        _plan = new PlanView(simulation, Windows, _planning, new Timeline(simulation, orders, Windows, menu, _drag, _planning), new PlanPanel(simulation, orders, _planning, vehicles.Models, fields));
+        _bottom = new BottomPanel(simulation, clock, overlay, _plan, _planning);
         stack.AddChild(_bottom);
 
         var top = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         top.SetAnchorsPreset(Control.LayoutPreset.TopWide);
         top.OffsetTop = HudTheme.Gap;
-        top.AddChild(new Notice(simulation, orders, _picking));
+        top.AddChild(new Notice(simulation, orders));
         root.AddChild(top);
 
         root.AddChild(readout);
@@ -84,14 +84,15 @@ public sealed partial class HudView : CanvasLayer
         if (@event is not InputEventKey { Pressed: true, Echo: false } key) return;
         if (key.PhysicalKeycode == Key.Space) _clock.TogglePause();
         else if (key.PhysicalKeycode is >= Key.Key1 and <= Key.Key6) _clock.Speed = GameClock.Speeds[(int)(key.PhysicalKeycode - Key.Key0)];
+        else if (key.PhysicalKeycode == Key.P) _planning.IsOpen = !_planning.IsOpen;
         else if (key.PhysicalKeycode == Key.Tab) _overlay.Shown = (Overlay)(((int)_overlay.Shown + 1) % Enum.GetValues<Overlay>().Length);
-        else if (key.PhysicalKeycode != Key.Escape || !(_picking.Stop() || Windows.Escape())) return;
+        else if (key.PhysicalKeycode != Key.Escape || !Windows.Escape()) return;
         GetViewport().SetInputAsHandled();
     }
 
-    /// <summary>What a machine can be dragged to at a screen position, from the front to the back.</summary>
+    /// <summary>What something can be dragged to at a screen position, from the front to the back.</summary>
     private IEnumerable<object> TargetsAt(Vector2 screen) =>
-        Windows.TargetsAt(screen) ?? (IsOnMap(screen) ? Pointer.TargetsAt(screen) : _timeline.IsVisibleInTree() && _timeline.NameAt(screen) is { } vehicle ? [vehicle] : []);
+        Windows.TargetsAt(screen) ?? (IsOnMap(screen) ? Pointer.TargetsAt(screen) : _plan.Visible && _plan.Timeline.TargetAt(screen) is { } target ? [target] : []);
 
     private (double X, double Y)? SpotAt(Vector2 screen) => Windows.TargetsAt(screen) is null && IsOnMap(screen) ? Pointer.MapPixelAt(screen) : null;
 

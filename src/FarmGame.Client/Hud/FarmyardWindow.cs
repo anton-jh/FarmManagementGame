@@ -6,7 +6,7 @@ using Godot;
 namespace FarmGame.Client.Hud;
 
 /// <summary>The vehicles parked in a farmyard and the implements kept there. Clicking one opens its window, and right-clicking a vehicle its menu.</summary>
-public sealed partial class FarmyardWindow(FarmyardArea farmyard, FarmSimulation simulation, MachineModels models, InfoWindows windows, VehicleMenu menu, MachineDrag drag) : InfoWindow(farmyard.Farmyard.Name, WidthPx)
+public sealed partial class FarmyardWindow(FarmyardArea farmyard, FarmSimulation simulation, MachineModels models, InfoWindows windows, VehicleMenu menu, OrderDrag drag) : InfoWindow(farmyard.Farmyard.Name, WidthPx)
 {
     private const float WidthPx = 548;
     private const int Columns = 3;

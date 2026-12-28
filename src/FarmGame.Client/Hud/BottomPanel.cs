@@ -5,7 +5,7 @@ using Godot;
 
 namespace FarmGame.Client.Hud;
 
-/// <summary>Date, game speed and overlays in one row, with the timeline below it.</summary>
+/// <summary>Date, game speed and overlays in one row, with the timeline or the planning view below it.</summary>
 public sealed partial class BottomPanel : PanelContainer
 {
     private readonly FarmSimulation _simulation;
@@ -20,7 +20,7 @@ public sealed partial class BottomPanel : PanelContainer
     private long _shownMinute = -1;
     private int _shownSpeed = -1;
 
-    public BottomPanel(FarmSimulation simulation, GameClock clock, OverlayChoice overlay, Timeline timeline)
+    public BottomPanel(FarmSimulation simulation, GameClock clock, OverlayChoice overlay, PlanView plan, Planning planning)
     {
         _simulation = simulation;
         _clock = clock;
@@ -37,10 +37,17 @@ public sealed partial class BottomPanel : PanelContainer
         strip.AddChild(new Label { Text = "Overlay", ThemeTypeVariation = HudTheme.Muted });
         _overlays = Enum.GetValues<Overlay>().Select(o => Toggle(HudText.Name(o), () => overlay.Shown = o)).ToArray();
         strip.AddChild(Group(_overlays));
-        var fold = Toggle("Timeline", () => timeline.Visible = !timeline.Visible);
+        var fold = Toggle("Timeline", () =>
+        {
+            planning.IsOpen = false;
+            plan.Visible = !plan.Visible;
+        });
+        var open = Toggle("Plan", () => planning.IsOpen = !planning.IsOpen);
+        plan.VisibilityChanged += () => fold.SetPressedNoSignal(plan.Visible);
+        planning.Changed += () => open.SetPressedNoSignal(planning.IsOpen);
         fold.SetPressedNoSignal(true);
         strip.AddChild(new VSeparator());
-        strip.AddChild(fold);
+        strip.AddChild(Group([fold, open]));
 
         var margin = new MarginContainer();
         foreach (var side in new[] { "left", "right" }) margin.AddThemeConstantOverride($"margin_{side}", 2 * HudTheme.Gap);
@@ -50,7 +57,7 @@ public sealed partial class BottomPanel : PanelContainer
         var rows = new VBoxContainer();
         rows.AddThemeConstantOverride("separation", 0);
         rows.AddChild(margin);
-        rows.AddChild(timeline);
+        rows.AddChild(plan);
         AddChild(rows);
 
         overlay.Changed += ShowOverlay;

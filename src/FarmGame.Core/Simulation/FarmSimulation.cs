@@ -231,6 +231,14 @@ public sealed class FarmSimulation
                 if (!vehicle.Steps.Any(s => s is WorkField { PlannedWith: not null })) return $"{vehicle.Name} already goes on with its plan.";
                 vehicle.ContinuePlan();
                 return null;
+            case GiveStep give:
+                if (StepWith(give.Step) is not { } given) return stepIsGone;
+                if (_vehicles.FirstOrDefault(v => v.Id == give.To) is not { } receiver) return $"There is no {give.To}.";
+                if (receiver == vehicle) return $"{vehicle.Name} already has this step.";
+                // The receiver gets it first, so that a job is never without anybody in between.
+                if (_stepCommands.Apply(StepCommands.CommandFor(given, give.To) with { At = give.At }, receiver) is { } refusal) return refusal;
+                vehicle.Remove(s => s == given);
+                return null;
             case MoveStep move:
                 if (StepWith(move.Step) is not { } moved) return stepIsGone;
                 if (move.Position < 0 || move.Position >= vehicle.Steps.Count) return $"The queue has no place {move.Position}.";

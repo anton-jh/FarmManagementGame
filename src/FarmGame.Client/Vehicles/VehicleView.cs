@@ -130,7 +130,7 @@ public sealed partial class VehicleView : Node3D
 
     private Aabb ShapeOf(object vehicleOrImplement) => vehicleOrImplement switch
     {
-        Vehicle vehicle => Models.ShapeOf(vehicle),
+        Vehicle vehicle => Models.ShapeOf(vehicle, vehicle.Mounted),
         FarmImplement implement => Models.Of(implement.Implement.Id).GetAabb(),
         _ => throw NotAMachine(vehicleOrImplement),
     };

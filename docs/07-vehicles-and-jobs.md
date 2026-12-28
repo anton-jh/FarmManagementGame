@@ -99,9 +99,10 @@ A trailer is collected by attaching it and then emptying at the farmyard.
 - **Nobody left:** if ground is given back and no vehicle has the job in its queue any more, the player is alerted. The ground stays in the job.
 - **Driving is worked out:** the player queues the work, and the driving it needs follows from the queue. Attaching and detaching are steps of their own that the player queues.
 - **Shared implements:** if two vehicles are to attach the same implement at overlapping times, the later one waits. The timeline shows it while planning.
-- **Quick to use:** selecting a vehicle and clicking several fields fills its queue.
+- **Quick to use:** dragging fields from the map into a vehicle's row in the planning view fills its queue.
 - **Work can be queued before the field is ready.** The vehicle waits for it at the entrance. Work that the forecast never sees becoming ready is marked.
 - **Changing the queue:** steps can be moved and removed. If the first step is no longer first, the vehicle breaks it off where it is and turns to the new one.
+- **Giving a step to another vehicle** (decided, 2026-12-28): it leaves one queue and enters the other's plan. Work stays on the same job, with nothing switched off. It is refused if the other vehicle couldn't be given such a step.
 
 ### Claiming ground
 
@@ -202,6 +203,7 @@ Anything standing still on a field blocks work. Anything driving through doesn't
 - The queues and the work under way are simulation state. Future start and finish times are worked out from them and never stored as truth.
 - The forecast uses only what the player could know: the weather forecast, not the coming weather, and no breakdowns the simulation has already rolled.
 - Making the forecast never changes simulation state. A copy of the simulation is run ahead, so the forecast follows exactly the same rules. It is made again after every change to a queue.
+- For every entry it also records what the vehicle has attached and carries and where it is when the entry ends.
 - Attaching or detaching in the farmyard is an entry of its own.
 - A support step is one entry in the timeline, from its start to its end.
 - Driving to a trailer on the field, emptying into it and driving back are part of a combine's work in the timeline. Waiting for a trailer or being blocked is an entry of its own.

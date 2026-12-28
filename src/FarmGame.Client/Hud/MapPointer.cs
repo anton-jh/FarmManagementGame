@@ -10,10 +10,10 @@ using Godot;
 namespace FarmGame.Client.Hud;
 
 /// <summary>
-/// The mouse buttons on the map. A click opens the window of the vehicle, implement, farmyard or field under it, or
-/// uses the field for a vehicle's queue while fields are being picked. What a click would select is marked. Holding the button
-/// while an overlay is on opens a round window onto the real ground. Vehicles and implements
-/// can be dragged. A right click on a vehicle opens its menu; dragging with that button moves the map.
+/// The mouse buttons on the map. A click opens the window of the vehicle, implement, farmyard or field under it. What
+/// a click would select is marked. Holding the button while an overlay is on opens a round window onto the real ground.
+/// Vehicles and implements can be dragged, and fields too while planning. A right click on a vehicle opens its menu;
+/// dragging with that button moves the map.
 /// </summary>
 public sealed partial class MapPointer : Control
 {
@@ -29,11 +29,9 @@ public sealed partial class MapPointer : Control
     private readonly VehicleView _vehicles;
     private readonly MapLabels _labels;
     private readonly InfoWindows _windows;
-    private readonly PlayerOrders _orders;
-    private readonly FieldPicking _picking;
+    private readonly Planning _planning;
     private readonly VehicleMenu _menu;
-    private readonly MachineDrag _drag;
-    private readonly MachineOrders _machineOrders;
+    private readonly OrderDrag _drag;
     private double? _heldSeconds;
     private bool _isMachinePressed;
 
@@ -43,8 +41,8 @@ public sealed partial class MapPointer : Control
     private Vector3 _drawnLens;
 
     public MapPointer(
-        FarmSimulation simulation, FieldLayer fields, OverlayChoice overlay, MapSurface surface, MapCamera camera, VehicleView vehicles, MapLabels labels, InfoWindows windows, PlayerOrders orders,
-        FieldPicking picking, VehicleMenu menu, MachineDrag drag, MachineOrders machineOrders)
+        FarmSimulation simulation, FieldLayer fields, OverlayChoice overlay, MapSurface surface, MapCamera camera, VehicleView vehicles, MapLabels labels, InfoWindows windows,
+        Planning planning, VehicleMenu menu, OrderDrag drag)
     {
         _simulation = simulation;
         _fields = fields;
@@ -54,11 +52,9 @@ public sealed partial class MapPointer : Control
         _vehicles = vehicles;
         _labels = labels;
         _windows = windows;
-        _orders = orders;
-        _picking = picking;
+        _planning = planning;
         _menu = menu;
         _drag = drag;
-        _machineOrders = machineOrders;
         MouseFilter = MouseFilterEnum.Ignore;
     }
 
@@ -76,14 +72,19 @@ public sealed partial class MapPointer : Control
     {
         get
         {
-            if (_overlay.Shown == Overlay.None || _isMachinePressed) return Vector3.Zero;
+            if (_overlay.Shown == Overlay.None || _isMachinePressed || _drag.InHand is not null) return Vector3.Zero;
             var at = PinnedLens ?? (_heldSeconds >= HoldSeconds ? GetViewport().GetMousePosition() : null);
             return at is { } centre ? new Vector3(centre.X, centre.Y, Size.Y * LensShareOfHeight) : Vector3.Zero;
         }
     }
 
     /// <summary>Call each frame once the camera and vehicles are in place.</summary>
-    public void UpdateHovered() => Hovered = _drag.InHand is not null ? _drag.Target : (PinnedHover ?? PointerOnMap()) is { } at ? TargetAt(at) : null;
+    public void UpdateHovered() => Hovered = _drag.InHand switch
+    {
+        GrabbedField grabbed => grabbed.Field.Pixels,
+        not null => _drag.Target is PlanSpot ? null : _drag.Target,
+        null => (PinnedHover ?? PointerOnMap()) is { } at ? TargetAt(at) : null,
+    };
 
     public override void _UnhandledInput(InputEvent @event)
     {
@@ -102,9 +103,10 @@ public sealed partial class MapPointer : Control
         if (button.Pressed)
         {
             _heldSeconds = 0;
-            var machine = TargetAt(button.Position) is var target and (Vehicle or FarmImplement) ? target : null;
-            _isMachinePressed = machine is not null;
-            if (machine is not null) _drag.Press(machine, button.Position);
+            var target = TargetAt(button.Position);
+            _isMachinePressed = target is Vehicle or FarmImplement;
+            if (_isMachinePressed) _drag.Press(target!, button.Position);
+            else if (_planning.IsOpen && target is FieldPixels field && MapPixelAt(button.Position) is var (x, y)) _drag.Press(new GrabbedField(_simulation.Field(field.Field.Id)!, x, y), button.Position);
         }
         else if (_heldSeconds is { } held)
         {
@@ -118,6 +120,8 @@ public sealed partial class MapPointer : Control
     {
         // Letting go over a panel doesn't reach the map.
         if (_heldSeconds is not null) _heldSeconds = Input.IsMouseButtonPressed(MouseButton.Left) ? _heldSeconds + delta : null;
+        // Holding still opens the round window instead of picking up the field.
+        if (_heldSeconds >= HoldSeconds && Lens.Z > 0) _drag.ForgetPress();
         if (Lens == _drawnLens) return;
         _drawnLens = Lens;
         QueueRedraw();
@@ -131,32 +135,6 @@ public sealed partial class MapPointer : Control
 
     private void Click(Vector2 at)
     {
-        if (_picking.Current is var (picksFor, purpose))
-        {
-            if (TargetAt(at) is not FieldPixels picked) return;
-            var field = _simulation.Field(picked.Field.Id)!;
-            switch (purpose)
-            {
-                case PickPurpose.Work:
-                    AddWork(picksFor, field, at);
-                    break;
-                case PickPurpose.Wait:
-                    AddForJob(field, at, "wait for", job => new AddWaitForJob(picksFor.Id, picked.Field.Id, job));
-                    break;
-                case PickPurpose.Support:
-                    AddForJob(field, at, "support", job => new AddSupportJob(picksFor.Id, picked.Field.Id, job));
-                    break;
-                case PickPurpose.Drive when MapPixelAt(at) is var (x, y):
-                    _picking.Stop();
-                    _orders.Give(new AddDriveToSpot(picksFor.Id, picked.Field.Id, x, y));
-                    break;
-                case PickPurpose.Leave leave when MapPixelAt(at) is var (x, y):
-                    _picking.Stop();
-                    _orders.Give(new AddLeaveImplement(picksFor.Id, leave.Implement, picked.Field.Id, x, y));
-                    break;
-            }
-            return;
-        }
         switch (TargetAt(at))
         {
             case Vehicle vehicle:
@@ -174,8 +152,8 @@ public sealed partial class MapPointer : Control
         }
     }
 
-    /// <summary>What a click selects at a screen position. While fields are being picked, that is only fields.</summary>
-    private object? TargetAt(Vector2 at) => _picking.Current is null ? TargetsAt(at).FirstOrDefault() : FieldUnder(at);
+    /// <summary>What a click selects at a screen position.</summary>
+    private object? TargetAt(Vector2 at) => TargetsAt(at).FirstOrDefault();
 
     /// <summary>Everything on the map at a screen position, from the front to the back.</summary>
     public IEnumerable<object> TargetsAt(Vector2 at) => new[] { _labels.At(at), _vehicles.At(_camera, at), FarmyardUnder(at), FieldUnder(at) }.OfType<object>();
@@ -188,36 +166,6 @@ public sealed partial class MapPointer : Control
         if (Window.GetFocusedWindow() != GetWindow() || GetViewport().GuiGetHoveredControl() is not null) return null;
         var at = GetViewport().GetMousePosition();
         return GetRect().HasPoint(at) ? at : null;
-    }
-
-    /// <summary>On a field that has jobs, the player chooses between joining one and a new job that follows the last or waits.</summary>
-    private void AddWork(Vehicle vehicle, FarmField field, Vector2 at)
-    {
-        var items = _machineOrders.ToWork(vehicle, field, () => QueuePlace.EndOfPlan).ToList();
-        if (items.Count == 1) items[0].Chosen();
-        else HudMenu.Open(this, at, items);
-    }
-
-    /// <summary>One job is enough, so this ends the picking.</summary>
-    private void AddForJob(FarmField field, Vector2 at, string verb, Func<JobId, Command> commandFor)
-    {
-        void Add(JobId job)
-        {
-            _picking.Stop();
-            _orders.Give(commandFor(job));
-        }
-        switch (field.Jobs)
-        {
-            case []:
-                _picking.Refuse($"{field.Pixels.Field.Name} has no job to {verb}.");
-                break;
-            case [var only]:
-                Add(only.Id);
-                break;
-            default:
-                HudMenu.Open(this, at, field.Jobs.Select(job => new HudMenuItem($"{char.ToUpperInvariant(verb[0])}{verb[1..]} {HudText.JobName(job, _simulation)}", () => Add(job.Id))).ToList());
-                break;
-        }
     }
 
     /// <summary>The spot on the map at a screen position, in map pixels.</summary>

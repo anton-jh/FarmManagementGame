@@ -53,7 +53,13 @@ public sealed partial class PlayerOrders : Node
             refusal = _simulation.Apply(command);
             if (refusal is not null) break;
             isAnyApplied = true;
-            if (command is VehicleCommand to and (AddJob or JoinJob or AddWaitForJob or AddWaitForTrailer or AddSupportJob) && _simulation.Vehicles.First(v => v.Id == to.Vehicle) is { Steps.Count: > 0 } vehicle) _unchecked.Add((vehicle, vehicle.Steps.MaxBy(s => s.Id.Value)!.Id));
+            VehicleId? hasNewStep = command switch
+            {
+                AddJob or JoinJob or AddWaitForJob or AddWaitForTrailer or AddSupportJob => ((StepCommand)command).Vehicle,
+                GiveStep give => give.To,
+                _ => null,
+            };
+            if (hasNewStep is { } to && _simulation.Vehicles.First(v => v.Id == to) is { Steps.Count: > 0 } vehicle) _unchecked.Add((vehicle, vehicle.Steps.MaxBy(s => s.Id.Value)!.Id));
             _hasNewObstacle |= command is AddDriveToSpot or AddLeaveImplement or AddDetachInPlace;
         }
         if (isAnyApplied) StartForecast();

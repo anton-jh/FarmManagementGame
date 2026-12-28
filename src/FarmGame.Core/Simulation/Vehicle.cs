@@ -116,7 +116,10 @@ public sealed class Vehicle : IEventHandler
     /// <summary>How many of the steps are direct orders. They come before the plan.</summary>
     public int DirectCount => _queue.DirectCount;
 
-    public bool HasPlan => _queue.PlanCount > 0;
+    /// <summary>How many steps the plan has.</summary>
+    public int PlanCount => _queue.PlanCount;
+
+    public bool HasPlan => PlanCount > 0;
 
     /// <summary>Whether it has a tank or a trailer now.</summary>
     public bool CanCarryGrain => Tank is not null || Mounted.Items.Any(i => i.Implement.Tank is not null);
@@ -462,6 +465,9 @@ public sealed class Vehicle : IEventHandler
 
     /// <summary>Whether it carries any grain, in its tank or on its trailers.</summary>
     internal bool HasGrain => Loads().Any();
+
+    /// <summary>What it has attached and carries, and where it is.</summary>
+    internal ForecastState StateNow() => new(Mounted, Loads().Sum(l => l.Load.Grain.Grams), PoseAt(_farm.NowMs));
 
     /// <summary>At the bin site: starts with one load after another. False if there is none left.</summary>
     internal bool TryEmptyNext(VehicleStep step, long nowMs)

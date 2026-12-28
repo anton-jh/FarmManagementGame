@@ -88,6 +88,8 @@ public static class HudText
     public static string Name(MountPlace place, FarmSimulation simulation) =>
         place.Carrier is { } carrier ? $"On {simulation.Implement(carrier)!.Implement.Name}" : Name(place.Point);
 
+    public static string Names(IEnumerable<MountedImplement> implements) => string.Join(" + ", implements.Select(i => i.Implement.Name));
+
     /// <summary>A job by the vehicles that are to do it.</summary>
     public static string JobName(FieldJob job, FarmSimulation simulation)
     {
@@ -252,7 +254,7 @@ public static class HudText
                 return With(At(stop.StartMs));
             }
             if (entry.Kind == ForecastKind.Work)
-                return With(entry.StartMs > simulation.NowMs ? At(entry.StartMs) : entry.EndMs is { } doneMs ? $"done {At(doneMs)}{(entry.GrainGrams > 0 ? $", {Tonnes(entry.GrainGrams)} in tank" : "")}" : "");
+                return With(entry.StartMs > simulation.NowMs ? At(entry.StartMs) : entry.EndMs is { } doneMs ? $"done {At(doneMs)}{(vehicle.Tank is not null && entry.After.GrainGrams > 0 ? $", {Tonnes(entry.After.GrainGrams)} in tank" : "")}" : "");
             // Driving there, then perhaps waiting: the last of them says when it is done.
             finishedMs = entry.EndMs;
         }

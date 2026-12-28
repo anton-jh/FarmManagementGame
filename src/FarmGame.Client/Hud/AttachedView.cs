@@ -17,7 +17,7 @@ public sealed partial class AttachedView : VBoxContainer
     private readonly Vehicle _vehicle;
     private readonly FarmSimulation _simulation;
     private readonly PlayerOrders _orders;
-    private readonly MachineDrag _drag;
+    private readonly OrderDrag _drag;
     private readonly MachinePreview _picture;
     private readonly Label _names = new() { HorizontalAlignment = HorizontalAlignment.Center, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
     private readonly Button _detach = new() { Text = "×", TooltipText = "Detach here. With Shift: after the other direct orders", FocusMode = FocusModeEnum.None, Visible = false };
@@ -28,7 +28,7 @@ public sealed partial class AttachedView : VBoxContainer
     /// <summary>What was found under the pointer, kept until the pointer or the picture changes.</summary>
     private (Vector2 At, MountedImplements Mounted, ImplementId? Implement)? _found;
 
-    public AttachedView(Vehicle vehicle, FarmSimulation simulation, PlayerOrders orders, MachineModels models, MachineDrag drag)
+    public AttachedView(Vehicle vehicle, FarmSimulation simulation, PlayerOrders orders, MachineModels models, OrderDrag drag)
     {
         (_vehicle, _simulation, _orders, _drag) = (vehicle, simulation, orders, drag);
         _picture = new MachinePreview(models, PictureSizePx) { MouseFilter = MouseFilterEnum.Pass };
@@ -70,16 +70,14 @@ public sealed partial class AttachedView : VBoxContainer
         {
             _detach.Visible = false;
             _picture.Mark([]);
-            _names.Text = _shown.Items.Count == 0 ? "Nothing attached" : NamesOf(_shown.Items);
+            _names.Text = _shown.Items.Count == 0 ? "Nothing attached" : HudText.Names(_shown.Items);
             return;
         }
         var stays = _shown.Without(id);
         var comesOff = _shown.Items.Where(i => !stays.Has(i.Implement.Id)).ToList();
         _picture.Mark(comesOff.Select(i => i.Implement.Id).ToList());
-        _names.Text = $"{NamesOf(comesOff)}: {HudText.Name(comesOff[0].Place, _simulation)}";
+        _names.Text = $"{HudText.Names(comesOff)}: {HudText.Name(comesOff[0].Place, _simulation)}";
     }
-
-    private static string NamesOf(IEnumerable<MountedImplement> implements) => string.Join(" + ", implements.Select(i => i.Implement.Name));
 
     /// <summary>Whether that is under way, so that the player doesn't start it over.</summary>
     private bool IsBeingDetached(ImplementId implement) => _vehicle.Activity is ChangingImplement { Step: DetachInPlace detach } && detach.Implement == implement;

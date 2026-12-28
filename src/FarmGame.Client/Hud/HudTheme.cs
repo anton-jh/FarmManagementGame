@@ -29,6 +29,7 @@ public static class HudTheme
     public static readonly Color JobDone = new("fbd17a");
     public static readonly Color JobLeft = new("ad8646");
     public static readonly Color JobPlanned = new("445250");
+    public static readonly Color Implements = new("36505f");
     public static readonly Color Drive = new("7d8a88");
     public static readonly Color Alert = new("f0876a");
 

@@ -6,15 +6,16 @@ namespace FarmGame.Client.Hud;
 
 /// <summary>
 /// Dragging a vehicle or an implement with the left mouse button, from wherever it is shown to whatever it can do
-/// something at. If it can do several things there, a menu asks. With Shift held, the order comes after the other
+/// something at. While planning, also a field or a planned step into a vehicle's row. If several things can be done there, a menu asks. With Shift held, the order comes after the other
 /// direct ones and the machine stays in hand for the next place. With Ctrl held, a vehicle takes off everything else
 /// before it attaches something. Esc puts it back.
 /// </summary>
-public sealed partial class MachineDrag : Control
+public sealed partial class OrderDrag : Control
 {
     private static readonly Vector2 TagOffset = new(18, 14);
 
-    private readonly MachineOrders _orders;
+    private readonly FarmSimulation _simulation;
+    private readonly DropOrders _orders;
     private readonly Func<Vector2, IEnumerable<object>> _targetsAt;
     private readonly Func<Vector2, (double X, double Y)?> _spotAt;
     private readonly PanelContainer _tag = new() { ThemeTypeVariation = HudTheme.Tag, MouseFilter = MouseFilterEnum.Ignore, Visible = false };
@@ -22,13 +23,13 @@ public sealed partial class MachineDrag : Control
     private readonly Label _what = new();
 
     /// <summary>What was pressed, and where.</summary>
-    private (object Machine, Vector2 At)? _pressed;
+    private (object Subject, Vector2 At)? _pressed;
 
     /// <param name="targetsAt">What is at a screen position, from the front to the back.</param>
     /// <param name="spotAt">The spot on the map at a screen position, in map pixels, or null if something covers the map there.</param>
-    public MachineDrag(MachineOrders orders, Func<Vector2, IEnumerable<object>> targetsAt, Func<Vector2, (double X, double Y)?> spotAt)
+    public OrderDrag(FarmSimulation simulation, DropOrders orders, Func<Vector2, IEnumerable<object>> targetsAt, Func<Vector2, (double X, double Y)?> spotAt)
     {
-        (_orders, _targetsAt, _spotAt) = (orders, targetsAt, spotAt);
+        (_simulation, _orders, _targetsAt, _spotAt) = (simulation, orders, targetsAt, spotAt);
         MouseFilter = MouseFilterEnum.Ignore;
         var lines = new VBoxContainer();
         lines.AddThemeConstantOverride("separation", 0);
@@ -38,7 +39,7 @@ public sealed partial class MachineDrag : Control
         AddChild(_tag);
     }
 
-    /// <summary>The <see cref="Vehicle"/> or <see cref="FarmImplement"/> in hand, if any.</summary>
+    /// <summary>The <see cref="Vehicle"/>, <see cref="FarmImplement"/>, <see cref="GrabbedField"/> or <see cref="PlannedStep"/> in hand, if any.</summary>
     public object? InHand { get; private set; }
 
     /// <summary>What it is over and can do something at, if anything.</summary>
@@ -47,18 +48,21 @@ public sealed partial class MachineDrag : Control
     /// <summary>Whether the left button was used for a drag since it was last pressed, so letting go isn't a click.</summary>
     public bool WasDragged { get; private set; }
 
-    /// <summary>Call when the left button is pressed on a machine. It becomes a drag once the mouse has moved.</summary>
-    public void Press(object machine, Vector2 at)
+    /// <summary>Call when the left button is pressed on something that can be dragged. It becomes a drag once the mouse has moved.</summary>
+    public void Press(object subject, Vector2 at)
     {
-        if (InHand is null) _pressed = (machine, at);
+        if (InHand is null) _pressed = (subject, at);
     }
+
+    /// <summary>Call when the press turns out to be for something else, so it doesn't become a drag.</summary>
+    public void ForgetPress() => _pressed = null;
 
     public override void _Input(InputEvent @event)
     {
         switch (@event)
         {
-            case InputEventMouseMotion motion when _pressed is var (machine, from) && from.DistanceTo(motion.Position) >= HudTheme.DragStartPx:
-                (InHand, _pressed, WasDragged) = (machine, null, true);
+            case InputEventMouseMotion motion when _pressed is var (subject, from) && from.DistanceTo(motion.Position) >= HudTheme.DragStartPx:
+                (InHand, _pressed, WasDragged) = (subject, null, true);
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }:
                 if (InHand is null) WasDragged = false;
@@ -89,35 +93,40 @@ public sealed partial class MachineDrag : Control
         Target = target;
         _name.Text = NameOf(inHand);
         _what.Visible = target is not null;
-        if (target is not null) _what.Text = items.Count == 1 && target is not FieldPixels ? $"{items[0].Text}: {NameOf(target)}" : NameOf(target);
+        if (target is not null) _what.Text = items.Count == 1 && target is not (FieldPixels or PlanSpot) ? $"{items[0].Text}: {NameOf(target)}" : NameOf(target);
         _tag.ResetSize();
         _tag.Position = (at + TagOffset).Clamp(Vector2.Zero, Size - _tag.Size);
     }
 
-    private void Drop(object machine, Vector2 at)
+    private void Drop(object inHand, Vector2 at)
     {
-        var (_, items) = Find(machine, at);
+        var (_, items) = Find(inHand, at);
         if (items.Count == 1) items[0].Chosen();
         else if (items.Count > 1) HudMenu.Open(this, at, items);
     }
 
     private void PutBack() => (InHand, Target) = (null, null);
 
-    /// <summary>The first thing at a position that the machine can do something at. What is in front of it doesn't matter.</summary>
-    private (object? Target, IReadOnlyList<HudMenuItem> Items) Find(object machine, Vector2 at)
+    /// <summary>The first thing at a position where something can be done with it. What is in front of it doesn't matter.</summary>
+    private (object? Target, IReadOnlyList<HudMenuItem> Items) Find(object inHand, Vector2 at)
     {
         var spot = _spotAt(at);
         foreach (var target in _targetsAt(at))
-            if (_orders.At(machine, target, spot, Input.IsKeyPressed(Key.Ctrl)) is { Count: > 0 } items) return (target, items);
+            if (_orders.At(inHand, target, spot, Input.IsKeyPressed(Key.Ctrl)) is { Count: > 0 } items) return (target, items);
         return (null, []);
     }
 
-    private static string NameOf(object subject) => subject switch
+    private string NameOf(object subject) => subject switch
     {
         Vehicle vehicle => vehicle.Name,
         FarmImplement implement => implement.Implement.Name,
         FarmyardArea farmyard => farmyard.Farmyard.Name,
         FieldPixels field => field.Field.Name,
+        GrabbedField grabbed => grabbed.Field.Pixels.Field.Name,
+        PlannedStep planned => HudText.Name(planned.Step, _simulation),
+        PlanSpot { WaitUntilMs: { } untilMs } spot => $"{spot.Vehicle.Name}, not before {HudText.When(_simulation.DateAt(untilMs), _simulation.DateAt(_simulation.NowMs))}",
+        PlanSpot { Before: { } step } spot => $"{spot.Vehicle.Name}, before {HudText.Name(step, _simulation)}",
+        PlanSpot spot => $"{spot.Vehicle.Name}, at the end",
         _ => throw new ArgumentException($"{subject} has no name.", nameof(subject)),
     };
 }

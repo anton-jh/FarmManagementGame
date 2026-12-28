@@ -9,7 +9,7 @@ public abstract record QueuePlace
     /// <summary>After the other direct orders, before the plan.</summary>
     public static Direct AfterDirect { get; } = new Direct(AfterOthers: true);
 
-    public static QueuePlace EndOfPlan { get; } = new InPlan(null);
+    public static InPlan EndOfPlan { get; } = new InPlan(null);
 
     public sealed record Direct(bool AfterOthers) : QueuePlace;
 

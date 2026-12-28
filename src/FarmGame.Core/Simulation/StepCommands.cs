@@ -10,7 +10,7 @@ internal sealed class StepCommands(FarmSimulation farm)
     /// <summary>Adds the step, or changes nothing and returns why it can't be.</summary>
     public string? Apply(StepCommand command, Vehicle vehicle)
     {
-        if (command.At is QueuePlace.InPlan { Position: { } position } && (position < 0 || position > vehicle.Steps.Count - vehicle.DirectCount)) return $"The plan has no place {position}.";
+        if (command.At is QueuePlace.InPlan { Position: { } position } && (position < 0 || position > vehicle.PlanCount)) return $"The plan has no place {position}.";
         var before = vehicle.StepsBefore(command.At);
         var mounted = vehicle.MountedBefore(before);
         var willHaveTrailer = mounted.Items.Any(i => i.Implement.Tank is not null);
@@ -82,6 +82,24 @@ internal sealed class StepCommands(FarmSimulation farm)
 
         string NoTrailer() => $"{vehicle.Name} won't have a trailer then.";
     }
+
+    /// <summary>The command that adds the same step to a vehicle's queue.</summary>
+    public static StepCommand CommandFor(VehicleStep step, VehicleId vehicle) => step switch
+    {
+        WorkField work => new JoinJob(vehicle, work.Field, work.Job),
+        SupportJob support => new AddSupportJob(vehicle, support.Field, support.Job),
+        DriveToFarmyard => new AddDriveToFarmyard(vehicle),
+        EmptyAtFarmyard => new AddEmptyAtFarmyard(vehicle),
+        AttachImplement attach => new AddAttachImplement(vehicle, attach.Implement, attach.Place),
+        DetachImplement detach => new AddDetachImplement(vehicle, detach.Implement),
+        DetachInPlace detach => new AddDetachInPlace(vehicle, detach.Implement),
+        LeaveImplement leave => new AddLeaveImplement(vehicle, leave.Implement, leave.Field, leave.XPx, leave.YPx),
+        DriveToSpot drive => new AddDriveToSpot(vehicle, drive.Field, drive.XPx, drive.YPx),
+        WaitForTrailer => new AddWaitForTrailer(vehicle),
+        WaitUntil wait => new AddWaitUntil(vehicle, wait.UntilMs),
+        WaitForJob wait => new AddWaitForJob(vehicle, wait.Field, wait.Job),
+        _ => throw new ArgumentException($"Unknown step {step.GetType().Name}.", nameof(step)),
+    };
 
     private const string JobIsDone = "The job is already done.";
 

@@ -30,7 +30,7 @@ public sealed partial class MachinePreview : TextureRect
     private readonly SubViewport _picture;
     private readonly Camera3D _camera = new() { Projection = Camera3D.ProjectionType.Orthogonal, Far = 2 * CameraDistanceMetres };
     private readonly List<Part> _parts = [];
-    private MountedImplements? _shown;
+    private (Vehicle Vehicle, MountedImplements Mounted)? _shown;
 
     public MachinePreview(MachineModels models, Vector2I sizePx)
     {
@@ -60,12 +60,15 @@ public sealed partial class MachinePreview : TextureRect
 
     public override void _Ready() => Texture = _picture.GetTexture();
 
-    public void Show(Vehicle vehicle)
+    public void Show(Vehicle vehicle) => Show(vehicle, vehicle.Mounted);
+
+    /// <summary>The vehicle as it is with other implements attached.</summary>
+    public void Show(Vehicle vehicle, MountedImplements mounted)
     {
         // What is attached is replaced as a whole when it changes.
-        if (ReferenceEquals(vehicle.Mounted, _shown)) return;
-        _shown = vehicle.Mounted;
-        Picture([(_models.Of(vehicle), 0, null), .. vehicle.Mounted.Items.Select(i => (_models.Of(i.Implement.Id), MachineModels.BehindMetres(vehicle.Mounted, i.Implement.Id), (ImplementId?)i.Implement.Id))], _models.ShapeOf(vehicle));
+        if (_shown is { } shown && shown.Vehicle == vehicle && shown.Mounted.Equals(mounted)) return;
+        _shown = (vehicle, mounted);
+        Picture([(_models.Of(vehicle), 0, null), .. mounted.Items.Select(i => (_models.Of(i.Implement.Id), MachineModels.BehindMetres(mounted, i.Implement.Id), (ImplementId?)i.Implement.Id))], _models.ShapeOf(vehicle, mounted));
     }
 
     public void Show(Implement implement)

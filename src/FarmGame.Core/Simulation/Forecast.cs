@@ -17,8 +17,12 @@ public enum ForecastKind
 /// <param name="Reason">What it waits for, if it waits.</param>
 /// <param name="Warning">What is probably wrong with the work, if it works.</param>
 /// <param name="EndMs">Null if it isn't over as far ahead as the forecast looks.</param>
-/// <param name="GrainGrams">What is in the vehicle's tank when its work ends.</param>
-public sealed record ForecastEntry(ForecastKind Kind, VehicleStep? Step, WaitReason? Reason, WorkWarning? Warning, long StartMs, long? EndMs, long GrainGrams = 0);
+/// <param name="After">How the vehicle is when it is over, or at the end of the forecast.</param>
+public sealed record ForecastEntry(ForecastKind Kind, VehicleStep? Step, WaitReason? Reason, WorkWarning? Warning, long StartMs, long? EndMs, ForecastState After);
+
+/// <summary>How a vehicle is at some time.</summary>
+/// <param name="GrainGrams">In its tank and on its trailers.</param>
+public sealed record ForecastState(MountedImplements Mounted, long GrainGrams, VehiclePose Pose);
 
 /// <summary>
 /// What the vehicles will do with the queues they have now (07, Forecast). Found by running a copy of the simulation
@@ -31,10 +35,19 @@ public sealed class Forecast
 
     private readonly Dictionary<VehicleId, List<ForecastEntry>> _entries;
 
-    private Forecast(Dictionary<VehicleId, List<ForecastEntry>> entries, long endMs) => (_entries, EndMs) = (entries, endMs);
+    private readonly Dictionary<VehicleId, ForecastState> _atStart;
+
+    private Forecast(Dictionary<VehicleId, ForecastState> atStart, Dictionary<VehicleId, List<ForecastEntry>> entries, long startMs, long endMs) =>
+        (_atStart, _entries, StartMs, EndMs) = (atStart, entries, startMs, endMs);
+
+    /// <summary>When it was made.</summary>
+    public long StartMs { get; }
 
     /// <summary>How far ahead it looked.</summary>
     public long EndMs { get; }
+
+    /// <summary>How the vehicle was when the forecast was made.</summary>
+    public ForecastState AtStart(VehicleId vehicle) => _atStart[vehicle];
 
     /// <summary>What the vehicle will do, in time order, starting with what it is doing now. Standing without a step isn't listed.</summary>
     public IReadOnlyList<ForecastEntry> Of(VehicleId vehicle) => _entries[vehicle];
@@ -42,6 +55,8 @@ public sealed class Forecast
     /// <param name="copy">A copy of the simulation, which is used up.</param>
     public static Forecast Run(FarmSimulation copy, CancellationToken cancellation = default)
     {
+        var startMs = copy.NowMs;
+        var atStart = copy.Vehicles.ToDictionary(v => v.Id, v => v.StateNow());
         var entries = copy.Vehicles.ToDictionary(v => v.Id, _ => new List<ForecastEntry>());
         var current = copy.Vehicles.ToDictionary(v => v.Id, v => v.Activity);
         var supportedSince = copy.Vehicles.Where(v => v.Activity.Step is SupportJob).ToDictionary(v => (v.Id, v.Activity.Step), v => v.Support.StartMs);
@@ -58,7 +73,7 @@ public sealed class Forecast
             copy.AdvanceTo(Math.Min(endMs, copy.NowMs + StepMs));
         }
         foreach (var vehicle in copy.Vehicles) Finish(vehicle.Id, null);
-        return new Forecast(entries, endMs);
+        return new Forecast(atStart, entries, startMs, endMs);
 
         void Finish(VehicleId vehicle, long? endedMs)
         {
@@ -83,18 +98,18 @@ public sealed class Forecast
             // A wait for a time ends then, even if that is further ahead than the forecast looks.
             endedMs ??= (activity as Standing)?.Step is WaitUntil until ? until.UntilMs : null;
             var work = kind == ForecastKind.Work ? activity.Pass : null;
-            var grainGrams = kind != ForecastKind.Work ? 0 : copy.Vehicle(vehicle).Tank?.Grams ?? 0;
+            var after = copy.Vehicle(vehicle).StateNow();
             // The way to a field and then to the first strip there are one drive, and the work before and after a stop is one.
             if (kind != ForecastKind.Wait && entries[vehicle] is [.., var last] && last.Kind == kind && last.Step == activity.Step)
             {
-                entries[vehicle][^1] = last with { Warning = work?.Warning ?? last.Warning, EndMs = endedMs, GrainGrams = grainGrams };
+                entries[vehicle][^1] = last with { Warning = work?.Warning ?? last.Warning, EndMs = endedMs, After = after };
                 return;
             }
             var reason = kind == ForecastKind.Wait ? ((Standing)activity).Reason : null;
-            var startMs = work?.WorkingSinceMs ?? activity.StartMs;
+            var beganMs = work?.WorkingSinceMs ?? activity.StartMs;
             // What it has done on a support job before the forecast belongs to the same entry.
-            if (kind == ForecastKind.Support && supportedSince.Remove((vehicle, activity.Step), out var sinceMs)) startMs = sinceMs;
-            entries[vehicle].Add(new ForecastEntry(kind, activity.Step, reason, work?.Warning, startMs, endedMs, grainGrams));
+            if (kind == ForecastKind.Support && supportedSince.Remove((vehicle, activity.Step), out var sinceMs)) beganMs = sinceMs;
+            entries[vehicle].Add(new ForecastEntry(kind, activity.Step, reason, work?.Warning, beganMs, endedMs, after));
         }
     }
 }

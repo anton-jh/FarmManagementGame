@@ -10,9 +10,10 @@ public sealed record MountedImplement(Implement Implement, MountPlace Place);
 
 /// <summary>
 /// What is attached to a vehicle, and where. Every place holds at most one implement. Never changes: attaching and
-/// detaching give a new one, so the state after steps still to come can be worked out too.
+/// detaching give a new one, so the state after steps still to come can be worked out too. Two are equal if they have
+/// the same mounting points with the same implements on them.
 /// </summary>
-public sealed class MountedImplements
+public sealed class MountedImplements : IEquatable<MountedImplements>
 {
     private readonly ValueList<MountPoint> _points;
 
@@ -44,6 +45,12 @@ public sealed class MountedImplements
     /// <summary>Every place there is now, taken or not, from front to back.</summary>
     public IEnumerable<MountPlace> Places => _points.Select(p => new MountPlace(p))
         .Concat(Items.SelectMany(i => (i.Implement.Offers ?? []).Select(p => new MountPlace(p, i.Implement.Id))));
+
+    public bool Equals(MountedImplements? other) => other is not null && _points.Equals(other._points) && Items.SequenceEqual(other.Items);
+
+    public override bool Equals(object? obj) => Equals(obj as MountedImplements);
+
+    public override int GetHashCode() => Items.Aggregate(_points.GetHashCode(), HashCode.Combine);
 
     public bool Has(ImplementId implement) => Items.Any(i => i.Implement.Id == implement);
 

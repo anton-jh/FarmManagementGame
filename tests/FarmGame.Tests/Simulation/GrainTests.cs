@@ -169,7 +169,7 @@ public sealed class GrainTests
         Do(farm, new AddJob(Combine, Ripe));
         Do(farm, new AddEmptyAtFarmyard(Combine));
         var forecast = Forecast.Run(farm.Copy()).Of(Combine);
-        Assert.Equal(CutPixelsWhenDone(farm) * GramsPerPixel, forecast.Single(e => e.Kind == ForecastKind.Work).GrainGrams);
+        Assert.Equal(CutPixelsWhenDone(farm) * GramsPerPixel, forecast.Single(e => e.Kind == ForecastKind.Work).After.GrainGrams);
         AdvanceUntil(farm, () => farm.Vehicles[0].Steps.Count == 0);
         Assert.Empty(farm.Alerts);
         Assert.Equal(CutPixelsWhenDone(farm) * GramsPerPixel, farm.FarmyardGrain.Grams);

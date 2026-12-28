@@ -15,15 +15,15 @@ public sealed class MachineModels(FarmSimulation simulation)
 
     public ArrayMesh Of(ImplementId implement) => _implements[implement];
 
-    /// <summary>The space a vehicle takes up with everything attached to it, in metres from the working line.</summary>
-    public Aabb ShapeOf(Vehicle vehicle)
+    /// <summary>The space a vehicle takes up with these implements attached, in metres from the working line.</summary>
+    public Aabb ShapeOf(Vehicle vehicle, MountedImplements mounted)
     {
         var shape = Of(vehicle).GetAabb();
-        for (var i = 0; i < vehicle.Mounted.Items.Count; i++)
+        for (var i = 0; i < mounted.Items.Count; i++)
         {
-            var implement = vehicle.Mounted.Items[i].Implement.Id;
+            var implement = mounted.Items[i].Implement.Id;
             var box = Of(implement).GetAabb();
-            box.Position += Vector3.Back * BehindMetres(vehicle.Mounted, implement);
+            box.Position += Vector3.Back * BehindMetres(mounted, implement);
             shape = shape.Merge(box);
         }
         return shape;

@@ -78,6 +78,9 @@ public sealed record ClearPlan(VehicleId Vehicle) : VehicleCommand(Vehicle);
 /// <summary>Has a vehicle do its planned field work with what is attached by then, though it was planned with something else.</summary>
 public sealed record ContinuePlan(VehicleId Vehicle) : VehicleCommand(Vehicle);
 
+/// <summary>Moves a step from a vehicle's queue to another vehicle's plan. Work stays on the same job, with nothing switched off.</summary>
+public sealed record GiveStep(VehicleId Vehicle, StepId Step, VehicleId To, QueuePlace.InPlan At) : VehicleCommand(Vehicle);
+
 /// <summary>Moves a step to another place in its vehicle's queue, counted from 0.</summary>
 public sealed record MoveStep(VehicleId Vehicle, StepId Step, int Position) : VehicleCommand(Vehicle);
 

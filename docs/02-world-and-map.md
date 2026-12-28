@@ -192,9 +192,9 @@ An overlay is information the player turns on: ground cover or height. More foll
 - **Vehicle window:** a 3D picture of the vehicle with what is attached now (decided, 2026-12-28).
   - Pointing at an implement, or clicking it, marks it with everything that comes off with it, and names it and its mounting point.
   - The X on the marked implement detaches it where the vehicle stands, as a direct order. Holding Shift adds that after the other direct orders.
+  - Below that are what it does now, its grain, and a short list of what comes next. A button opens the planning view for it.
 - **Hovering:** what a click would select is outlined on the map, and its label is highlighted (decided, 2026-12-28).
   - An attached implement counts as part of its vehicle, and a label as what it is about.
-  - While fields are being picked, only fields are outlined.
   - The outline is equally wide on screen at any zoom, and never too small to see.
 - **Labels:**
   - Vehicles have one with what they are doing and, while they work, when they are done.
@@ -213,7 +213,7 @@ An overlay is information the player turns on: ground cover or height. More foll
 - Frame and simulation timing is always shown during development.
 - Things without a simulation behind them (soil, weather) are left out rather than shown empty.
 
-### Giving orders (decided, 2026-12-28; the planning view isn't built)
+### Giving orders (decided, 2026-12-28)
 
 - **The world and the windows are about now.** They show the current state, and orders given there are direct orders (07, Queue and jobs).
   - Vehicles and implements are dragged from the map, a label, a farmyard card or the picture in a vehicle's window. Vehicles also from their name in the timeline.
@@ -224,11 +224,15 @@ An overlay is information the player turns on: ground cover or height. More foll
   - Shift adds the order after the other direct ones and keeps the machine in hand for the next place. Esc puts it back.
   - Ctrl has the vehicle detach everything else in the farmyard before it attaches the implement.
   - A drag that starts on a machine wins over the round window that shows the real ground.
-- **The planning view is about later.** It is the timeline made larger, with scrolling ahead, and it edits the plan. Changes apply at once.
-  - Every vehicle has two lanes: its work, and beside it the implements it has at each time, as blocks.
-  - Attaching and detaching are short entries in the work lane.
-  - The player can enter a mode to change a vehicle's implements from the end of its queue on.
-  - Work is dragged to reorder it or to give it to another vehicle.
+- **The planning view is about later.** It is the timeline made larger, over the lower part of the screen, and it edits the plan. Changes apply at once.
+  - It can be scrolled ahead as far as the forecast looks, and zoomed.
+  - Every vehicle has two lanes: its work, and below it the implements it has at each time, as blocks. Attaching and detaching are short entries in the work lane.
+  - Clicking a step selects it. A panel shows the vehicle after that step: a picture with its implements, its grain and where it is. Without a selected step, that is the end of its plan.
+  - The panel also has the whole queue, with buttons to move and remove steps and to switch implements off for one, and buttons to attach, detach, drive, empty or wait. What they add goes right after the selected step, or at the end of the plan.
+  - A step is dragged along its row to reorder it, or to another row to give it to that vehicle.
+  - Dropping a step well after everything else in the row adds a wait until then, on a quarter of an hour.
+  - A field dragged from the map into a row offers what the vehicle can do there. Driving to or leaving an implement at a spot means where the field was picked up. An implement dragged into a row is attached there.
+  - Direct orders are shown, but only planned steps can be moved. Direct orders can be removed.
 
 ## Camera and level of detail
 
