@@ -1,3 +1,5 @@
+using FarmGame.Core.Routing;
+
 namespace FarmGame.Core.Simulation;
 
 /// <summary>
@@ -18,8 +20,11 @@ internal sealed class SupportWorker(Vehicle vehicle, FarmSimulation farm)
     /// <summary>When it started with the step.</summary>
     public long StartMs { get; private set; }
 
-    /// <summary>Whether it stands ready for the next combine.</summary>
-    public bool IsFree => vehicle.Activity is Standing { Step: SupportJob } && Meets is null && Trailer is not null;
+    /// <summary>Whether it is ready for the next combine.</summary>
+    public bool IsFree => (vehicle.Activity is Standing { Step: SupportJob } || IsOnWayToWait) && Meets is null && Trailer is not null;
+
+    /// <summary>Whether it is driving to where it waits. A combine can call it on the way.</summary>
+    public bool IsOnWayToWait => vehicle.Activity is Driving { Step: SupportJob } && Meets is null && !IsHauling;
 
     /// <summary>The first trailer it has with room, or null.</summary>
     public FarmImplement? Trailer => vehicle.Trailers().FirstOrDefault(t => !farm.Trailers.IsFull(t));
@@ -32,7 +37,21 @@ internal sealed class SupportWorker(Vehicle vehicle, FarmSimulation farm)
     {
         StartMs = nowMs;
         if (vehicle.IsOn(step.Field) || !IsNeeded(step)) Arrive(step, nowMs);
-        else DriveToWait(step, nowMs);
+        else DriveToWait(step, farm.SupportWaiting.RouteBeforeCalls(vehicle, step, nowMs), nowMs);
+    }
+
+    /// <summary>
+    /// Something may have changed on its job while it is on its way: turns to a combine if it would have to before it gets
+    /// there, otherwise drives on. It may be early, but doesn't have to look for the way again and again.
+    /// </summary>
+    public void LookOnTheWay(SupportJob step, Driving driving, long nowMs)
+    {
+        if (IsFree && farm.Support.NextFor(vehicle, step) is { } call && LeaveMs(call) < driving.EndMs)
+        {
+            vehicle.Stop(nowMs);
+            SetOff(step, call, nowMs);
+        }
+        else farm.Events.Schedule(driving.EndMs, vehicle);
     }
 
     /// <summary>It is where it was going, or something has changed on its job: decides what to do now.</summary>
@@ -43,7 +62,7 @@ internal sealed class SupportWorker(Vehicle vehicle, FarmSimulation farm)
         {
             if (vehicle.TryEmptyNext(step, nowMs)) return;
             IsHauling = false;
-            if (isNeeded) DriveToWait(step, nowMs);
+            if (isNeeded) DriveToWait(step, farm.SupportWaiting.RouteBetweenCalls(vehicle, step, nowMs), nowMs);
             else vehicle.FinishStep(nowMs);
             return;
         }
@@ -81,21 +100,32 @@ internal sealed class SupportWorker(Vehicle vehicle, FarmSimulation farm)
     /// <summary>Sets off so that it gets to the combine when that stops, or at once if it is late. Until then it waits.</summary>
     private void Meet(SupportJob step, SupportCall call, long nowMs)
     {
-        var leaveMs = call.Need.AtMs - call.Route.DurationMs;
+        var leaveMs = LeaveMs(call);
         if (leaveMs <= nowMs)
         {
-            Meets = call.Need.Combine;
-            vehicle.Drive(step, call.Route, null, nowMs);
-            // Somebody else may have to go to the combines it would have gone to.
-            farm.Support.Wake(step.Job);
+            SetOff(step, call, nowMs);
             return;
         }
         StandBy(step, WaitReason.NothingToCollect, nowMs);
         if (vehicle.Activity is Standing) farm.Events.Schedule(leaveMs, vehicle);
     }
 
-    /// <summary>To where it waits, or decides what to do at once if it is there.</summary>
-    private void DriveToWait(SupportJob step, long nowMs) => vehicle.DriveOrArrive(step, farm.SupportWaiting.RouteFor(vehicle, step, nowMs), nowMs);
+    private void SetOff(SupportJob step, SupportCall call, long nowMs)
+    {
+        Meets = call.Need.Combine;
+        vehicle.Drive(step, call.Route, null, nowMs);
+        // Somebody else may have to go to the combines it would have gone to.
+        farm.Support.Wake(step.Job);
+    }
+
+    /// <summary>When a vehicle has to set off to get to a combine when that stops.</summary>
+    private static long LeaveMs(SupportCall call) => call.Need.AtMs - call.Route.DurationMs;
+
+    private void DriveToWait(SupportJob step, Route route, long nowMs)
+    {
+        vehicle.DriveOrArrive(step, route, nowMs);
+        if (vehicle.Activity is Driving driving) LookOnTheWay(step, driving, nowMs);
+    }
 
     /// <summary>
     /// Waits where it is, for a combine to need it. If it can't stay there, it drives elsewhere first. The others
@@ -104,10 +134,10 @@ internal sealed class SupportWorker(Vehicle vehicle, FarmSimulation farm)
     private void StandBy(SupportJob step, WaitReason reason, long nowMs)
     {
         var before = vehicle.Activity;
-        if (farm.SupportWaiting.HasToMove(vehicle, step, nowMs) && farm.SupportWaiting.RouteFor(vehicle, step, nowMs) is { DurationMs: > 0 } route)
+        if (farm.SupportWaiting.HasToMove(vehicle, step, nowMs) && farm.SupportWaiting.RouteBetweenCalls(vehicle, step, nowMs) is { DurationMs: > 0 } route)
         {
             vehicle.Stop(nowMs);
-            vehicle.Drive(step, route, null, nowMs);
+            DriveToWait(step, route, nowMs);
             return;
         }
         vehicle.Stand(step, reason, nowMs);

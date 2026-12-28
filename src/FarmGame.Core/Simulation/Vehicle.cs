@@ -180,6 +180,9 @@ public sealed class Vehicle : IEventHandler
                 Stop(nowMs);
                 FieldWork.StartStrip(work, claimed, nowMs);
                 break;
+            case Driving { Step: SupportJob support } driving when nowMs < driving.EndMs:
+                Support.LookOnTheWay(support, driving, nowMs);
+                break;
             case Driving driving:
                 Stop(nowMs);
                 Arrive(driving.Step, nowMs);
@@ -334,10 +337,10 @@ public sealed class Vehicle : IEventHandler
     private void DriveToSpotOn(VehicleStep step, FieldSpot spot, long nowMs) => Drive(step, RouteTo(spot, nowMs), null, nowMs);
 
     /// <summary>All that its routes depend on, apart from the ground.</summary>
-    internal RouteStart RouteStart => new(_pose, _place, Speeds);
+    internal RouteStart RouteStart => new(PoseAt(_farm.NowMs), PlaceAt(_farm.NowMs), Speeds);
 
     internal Route RouteTo(FieldSpot spot, long nowMs) =>
-        _farm.Routes(nowMs).ToField(_pose, _place, Speeds, spot.Field, spot.Pose.XPx, spot.Pose.YPx);
+        _farm.Routes(nowMs).ToField(PoseAt(nowMs), PlaceAt(nowMs), Speeds, spot.Field, spot.Pose.XPx, spot.Pose.YPx);
 
     /// <summary>To where a way into a field leaves the road.</summary>
     internal Route RouteToRoadOf(WayIn way, long nowMs) => _farm.Routes(nowMs).ToRoadOf(way, _pose, _place, Speeds);

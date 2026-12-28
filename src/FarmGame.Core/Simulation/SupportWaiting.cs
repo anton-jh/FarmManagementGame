@@ -21,10 +21,13 @@ internal sealed class SupportWaiting(FarmSimulation farm)
         return !next.IsUnclaimed(along, across);
     }
 
-    /// <summary>The way to where a vehicle is to wait. On the field, that is harvested ground if there is any.</summary>
-    public Route RouteFor(Vehicle vehicle, SupportJob step, long nowMs)
+    /// <summary>The way to where a vehicle is to wait between calls: on harvested ground if there is any.</summary>
+    public Route RouteBetweenCalls(Vehicle vehicle, SupportJob step, long nowMs) =>
+        HarvestedSpot(vehicle, step, nowMs) is { } spot ? vehicle.RouteTo(spot, nowMs) : RouteBeforeCalls(vehicle, step, nowMs);
+
+    /// <summary>The way to where a vehicle is to wait for its first call: outside the field if there is a place for it.</summary>
+    public Route RouteBeforeCalls(Vehicle vehicle, SupportJob step, long nowMs)
     {
-        if (vehicle.IsOn(step.Field) && HarvestedSpot(vehicle, step, nowMs) is { } near) return vehicle.RouteTo(near, nowMs);
         var way = farm.Routes(nowMs).WayInto(step.Field, vehicle.Speeds);
         if (way.FieldBefore is { } edge)
         {

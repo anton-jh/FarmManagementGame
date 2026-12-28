@@ -14,13 +14,13 @@ internal sealed class FieldTrailers(FarmSimulation farm)
     /// <summary>What a vehicle's place may be off by and still count as beside the trailer.</summary>
     private const double ToleranceMetres = 0.5;
 
-    /// <summary>What stands on a field, apart from one vehicle.</summary>
-    public IEnumerable<FieldSpot> ObstaclesOn(FieldId field, Vehicle except)
+    /// <summary>What stands on a field and is in a vehicle's way there. A support vehicle that has come for its grain isn't.</summary>
+    public IEnumerable<FieldSpot> ObstaclesOn(FieldId field, Vehicle to)
     {
         foreach (var implement in farm.Implements)
             if (implement.LeftAt is { } spot && spot.Field == field) yield return spot;
         foreach (var vehicle in farm.Vehicles)
-            if (vehicle != except && vehicle.StandsAt is { } spot && spot.Field == field) yield return spot;
+            if (vehicle != to && vehicle.Meets != to.Id && vehicle.StandsAt is { } spot && spot.Field == field) yield return spot;
     }
 
     /// <summary>When what a vehicle has to stop for will probably have left, or null if nobody knows.</summary>

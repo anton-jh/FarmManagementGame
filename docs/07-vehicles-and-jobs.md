@@ -182,14 +182,16 @@ Anything standing still on a field blocks work. Anything driving through doesn't
 - **Waiting after emptying** (decided, 2026-12-28): the tractor stays where it emptied the combine, so it doesn't drive back and forth.
   - It leaves only when a vehicle has claimed the ground it stands on and still has to work it, or when the job behind has worked it already.
   - Then it moves to the combines' newest finished pass, as near as possible and apart from others. It never waits on ground that the job behind has worked.
-- **Waiting before the first call and after the farmyard** (decided, 2026-12-28): it takes the first of these that is possible, on the way in from the farmyard:
+- **Waiting after the farmyard** (decided, 2026-12-28): it drives straight to such a finished pass, so that it is near when the combine calls.
+- **Waiting before the first call** (decided, 2026-12-28): it takes the first of these that is possible, on the way in from the farmyard:
   1. At the entrance, if the way in comes straight from a road.
   2. In the field before, at the edge where the way crosses over, if that field has no jobs.
   3. On harvested ground that nobody has claimed.
   4. Where the way in leaves the road.
-- A tractor that has to move and finds no harvested ground goes to one of these places too.
+- Whenever a tractor finds no harvested ground to wait on, it goes to one of these places.
+- **On the way to where it waits,** a tractor counts as free. It turns to a combine at once if it would have to set off to it before it gets there, so it can be a little early.
 - **Order:** the combine that is full first is served first, by the free tractor that gets there soonest. Ties go by vehicle number.
-- **Where it stands:** beside the combine on finished ground, facing the same way. If there is none, it comes once the combine has stopped and stands behind it in its strip.
+- **Where it stands:** beside the combine on finished ground, facing the same way. If there is none, it comes once the combine has stopped and stands behind it in its strip, or where the combine is if the strip starts there. It isn't in that combine's way until it has taken the grain.
 - **Emptying** ends when the trailer is full or the tank is empty. The combine then goes on if it has room.
 - **A trailer counts as full** a little before its limit (set in the config), so no combine stops for the last few kilograms.
 - A tractor with a full trailer empties it at the bin site and comes back while the job goes on.

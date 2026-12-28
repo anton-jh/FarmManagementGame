@@ -1,4 +1,7 @@
+using FarmGame.Core.Collections;
 using FarmGame.Core.FieldWork;
+using FarmGame.Core.Ground;
+using FarmGame.Core.Maps.Content;
 using FarmGame.Core.Simulation;
 using static FarmGame.Tests.Simulation.FarmSimulationTests;
 using static FarmGame.Tests.Simulation.GrainTests;
@@ -95,6 +98,27 @@ public sealed class SupportTests
         QueueSupport(farm, Tractor, Trailer1);
         AdvanceUntil(farm, () => farm.Vehicles.Take(2).Any(v => v.Activity is Emptying));
         Assert.IsType<Emptying>(first.Activity);
+    }
+
+    [Fact]
+    public void A_combine_that_is_full_where_its_first_strip_starts_is_emptied_there()
+    {
+        // Fields 3 and 4 are ripe.
+        var farm = new FarmSimulation(Map(), LargerConfig with { StartCovers = ValueList.Of(GroundCover.RipeCrop, GroundCover.Stubble, GroundCover.Stubble, GroundCover.RipeCrop) });
+        Do(farm, new AddJob(Combine, Ripe));
+        var combine = farm.Vehicles[0];
+        AdvanceUntil(farm, () => combine.Activity is Standing { Reason: WaitReason.TankFull });
+        Do(farm, new AddJob(Combine, new FieldId(3)) { At = QueuePlace.Instead });
+        Do(farm, new AddAttachImplement(Tractor, Trailer1, Hitch));
+        Do(farm, new AddSupportJob(Tractor, new FieldId(3), new JobId(2)));
+        AdvanceUntil(farm, () => combine.Activity is Standing { Reason: WaitReason.TrailerComing });
+        var arrivals = 0;
+        farm.ActivityBegan = v => arrivals += v.Activity is Standing { Reason: WaitReason.Collecting } ? 1 : 0;
+        AdvanceUntil(farm, () => combine.Activity is Emptying);
+        Assert.Equal(1, arrivals);
+        // The tractor stood where the strip starts, so it has to make way.
+        AdvanceUntil(farm, () => combine.Activity is Working);
+        Assert.DoesNotContain(farm.Alerts, a => a.Kind == AlertKind.Blocked);
     }
 
     [Fact]

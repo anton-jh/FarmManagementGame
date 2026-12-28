@@ -221,6 +221,31 @@ public sealed class SupportWaitingTests
     }
 
     [Fact]
+    public void After_the_farmyard_a_tractor_waits_on_harvested_ground()
+    {
+        var farm = Landlocked();
+        Support(farm, Tractor, Trailer1, Far);
+        var tractor = farm.Vehicles[2];
+        AdvanceUntil(farm, () => tractor.IsHauling);
+        AdvanceUntil(farm, () => Waits(tractor));
+        Assert.Equal(Far, tractor.StandsAt!.Field);
+        Assert.Equal(GroundCover.Stubble, CoverUnder(farm, tractor));
+    }
+
+    [Fact]
+    public void A_tractor_on_its_way_to_wait_goes_straight_to_a_combine_that_needs_it()
+    {
+        var farm = new FarmSimulation(Map(), LargerConfig);
+        Do(farm, new AddJob(Combine, Ripe));
+        AdvanceUntil(farm, () => farm.Vehicles[0].Activity is Standing { Reason: WaitReason.TankFull });
+        var waited = false;
+        farm.ActivityBegan = v => waited |= Waits(v);
+        Support(farm, Tractor, Trailer1, Ripe);
+        AdvanceUntil(farm, () => farm.Vehicles[0].Activity is Emptying);
+        Assert.False(waited);
+    }
+
+    [Fact]
     public void A_tractor_keeps_out_of_a_next_field_with_a_job()
     {
         var farm = Landlocked();

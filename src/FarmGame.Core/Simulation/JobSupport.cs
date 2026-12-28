@@ -28,7 +28,12 @@ internal sealed class JobSupport(FarmSimulation farm)
     private long _routesAtMs;
 
     /// <summary>Lets the vehicles that support a job look again.</summary>
-    public void Wake(JobId job) => farm.WakeVehiclesWaitingFor((_, step) => step is SupportJob support && support.Job == job);
+    public void Wake(JobId job)
+    {
+        farm.WakeVehiclesWaitingFor((_, step) => step is SupportJob support && support.Job == job);
+        foreach (var vehicle in farm.Vehicles)
+            if (vehicle.Support.IsOnWayToWait && vehicle.Activity.Step is SupportJob support && support.Job == job) farm.Events.Schedule(farm.NowMs, vehicle);
+    }
 
     /// <summary>Whether anybody with a trailer supports a job now.</summary>
     public bool IsSupported(JobId job) => farm.Vehicles.Any(v => v.Activity.Step is SupportJob support && support.Job == job && v.Trailers().Any());
@@ -113,7 +118,7 @@ internal sealed class JobSupport(FarmSimulation farm)
         return startMs + tank.CapacityGrams!.Value * 1000 / combine.UnloadGramsPerSecond;
     }
 
-    /// <summary>For a vehicle that stands. The ground doesn't change while the vehicles act at one time, so neither does the route.</summary>
+    /// <summary>From where a vehicle is now. The ground doesn't change while the vehicles act at one time, so neither does the route.</summary>
     private Route RouteOf(Vehicle vehicle, FieldSpot spot)
     {
         if (_routesAtMs != farm.NowMs) _routes.Clear();
