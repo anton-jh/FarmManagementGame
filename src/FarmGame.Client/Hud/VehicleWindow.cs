@@ -9,7 +9,7 @@ using Godot;
 namespace FarmGame.Client.Hud;
 
 /// <summary>What a vehicle has attached, what it is doing, and what comes next.</summary>
-public sealed partial class VehicleWindow(Vehicle vehicle, FarmSimulation simulation, PlayerOrders orders, Planning planning, MachineModels models, OrderDrag drag) : InfoWindow(vehicle.Name)
+public sealed partial class VehicleWindow(Vehicle vehicle, FarmSimulation simulation, PlayerOrders orders, SpotOrders spotOrders, Planning planning, MachineModels models, OrderDrag drag) : InfoWindow(vehicle.Name)
 {
     private const int MostNext = 4;
 
@@ -26,7 +26,7 @@ public sealed partial class VehicleWindow(Vehicle vehicle, FarmSimulation simula
 
     protected override void Build()
     {
-        AddContent(new AttachedView(vehicle, simulation, orders, models, drag));
+        AddContent(new AttachedView(vehicle, simulation, spotOrders, models, drag));
         _now = AddSection("Now");
         _grainHeading = AddHeading("Grain");
         _grain = AddSection();
@@ -87,7 +87,7 @@ public sealed partial class VehicleWindow(Vehicle vehicle, FarmSimulation simula
                 break;
             }
             var (time, isAlert) = HudText.StepTime(vehicle.Steps[i], vehicle, orders, simulation);
-            _next.Add(HudText.Name(vehicle, i, simulation), time, isAlert: isAlert, timing: OrderMark.Of(vehicle, i));
+            _next.Add(HudText.Name(vehicle, i, simulation), time, isAlert: isAlert);
         }
         _next.End();
     }

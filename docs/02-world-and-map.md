@@ -192,7 +192,7 @@ An overlay is information the player turns on: ground cover or height. More foll
   - In the first farmyard, buttons unfold the types of vehicles and implements. Clicking a type adds one to the farm (07, Vehicles and implements).
 - **Vehicle window:** a 3D picture of the vehicle with what is attached now (decided, 2026-12-28).
   - Pointing at an implement, or clicking it, marks it with everything that comes off with it, and names it and its mounting point.
-  - The X on the marked implement detaches it where the vehicle stands, as a direct order. Holding Shift adds that after the other direct orders.
+  - The X on the marked implement detaches it where the vehicle stands, instead of what the vehicle has to do or, with Ctrl, before it. The picture shows what is attached now, so the X is hidden while Shift is held.
   - Below that are what it does now, its grain, and a short list of what comes next. A button opens the planning view for it.
 - **Hovering:** what a click would select is outlined on the map, and its label is highlighted (decided, 2026-12-28).
   - An attached implement counts as part of its vehicle, and a label as what it is about.
@@ -206,48 +206,52 @@ An overlay is information the player turns on: ground cover or height. More foll
     - At the closest zoom, only jobs with nobody on them are shown.
     - The label of the field in the middle of the view stays in view.
     - Labels of fields without jobs in progress give way to all others.
-- **Vehicle menu** (decided, 2026-12-28): right-clicking a vehicle on the map, its label, its card in a farmyard or its row in the timeline opens a menu of direct orders. In the planning view, the menu changes the plan instead (Giving orders). Holding Shift while choosing adds the order after the other direct ones.
+- **Vehicle menu** (decided, 2026-12-28): right-clicking a vehicle on the map, its label, its card in a farmyard or its row in the timeline opens a menu of orders. The keys held while choosing say where they go. In the planning view, they go where the player clicked (Giving orders).
   - Go to farmyard, empty there, detach everything there, or wait for a full trailer.
   - **Free up** clears the queue, empties the vehicle, detaches everything in the farmyard and leaves the vehicle parked there.
-  - Clear the plan, or continue it anyway when direct orders have changed the implements.
-  - What takes away a plan asks first and lists what will be lost.
+  - Clear the queue, or continue work anyway when the implements have changed.
+  - What takes away field work, a support job or more than one step asks first and lists what will be lost.
 - Frame and simulation timing is always shown during development.
 - Things without a simulation behind them (soil, weather) are left out rather than shown empty.
 
 ### Giving orders (decided, 2026-12-28)
 
-- **Where the player acts decides when it happens.** What starts from the planning view or is dropped on it changes the plan. Everything else is a direct order, also while the planning view is open.
-- **Now or planned shows at a glance,** in menus, beside the cursor and on the target while dragging, in the timeline and in queues:
+- **Every vehicle has one queue,** and the player always says where in it an order goes (07, Queue and jobs). On the map, in windows and in menus, the keys say it. The planning view shows the places themselves, so the keys don't matter there.
 
-  | | Colour | Edge or line | Icon |
+  | | Keys | Colour | Icon |
   |---|---|---|---|
-  | Direct order, at once | Amber | Solid | Play |
-  | Direct order, after the others | Amber | Solid | Play behind a bar |
-  | Planned | Blue | Dashed | Clock |
+  | Replace: at once, instead of everything else | None | Amber | Play |
+  | First: at once, then the rest | Ctrl | Amber | Play in front of a bar |
+  | Last: after everything else | Shift | Blue | Play behind a bar |
+  | Planned: where it is put in the planning view | | Blue, dashed | Clock |
 
-  - An open menu and the tag beside the cursor follow the Shift key.
+  - Menus, the tag beside the cursor and the target while dragging show this, and follow the keys.
   - The planning view has a blue top edge. Its button is blue while it is open.
-- **The world and the windows are about now.** They show the current state, and orders given there are direct orders (07, Queue and jobs).
+- **Several orders with Ctrl** follow each other until it is let go: the first starts at once, and each goes right behind the one before. Each vehicle has its own row of them.
+- **Asking first:** an order that would replace field work, a support job or more than one step asks, and lists what will be lost. A single errand is replaced without asking.
+  - Enter replaces, Ctrl+Enter does the order first, Shift+Enter does it last, and Esc cancels. What isn't possible can't be chosen.
+  - Taking an implement from a vehicle that has work for it asks too, and lists the work that has to wait. One dialog covers both.
+- **The world and the windows are about now.** They show the current state.
   - Vehicles and implements are dragged from the map, a label, a farmyard card or the picture in a vehicle's window. Vehicles also from their name in the timeline.
   - **A vehicle to a field:** work there, support a harvest, wait for a job, or drive to the spot. **To a farmyard:** drive there or empty there.
-  - **An implement to a vehicle, or a vehicle to an implement,** attaches it. If another vehicle has it, that one detaches it on the spot first.
-  - **An attached implement to a field** is left at that spot, and to a farmyard it is detached there.
+  - **An implement to a vehicle, or a vehicle to an implement,** attaches it. If another vehicle has it, that one detaches it on the spot first, unless the order is for later (07, Implements).
+  - **An attached implement to a field** is left at that spot, and to a farmyard it is detached there. With Shift, that needs the vehicle to still have it at the end of its queue.
   - What it is over is marked if something can be done there. If there is only one thing to do, it is done at once. Otherwise a menu asks.
-  - Shift adds the order after the other direct ones and keeps the machine in hand for the next place. Esc puts it back.
-  - Ctrl has the vehicle detach everything else in the farmyard before it attaches the implement.
+  - Ctrl and Shift keep the machine in hand for the next place. Esc puts it back.
+  - If something else would stay attached, the vehicle can also detach everything in the farmyard before it attaches the implement.
   - A drag that starts on a machine wins over the round window that shows the real ground.
-- **The planning view is about later.** It is the timeline made larger, over the lower part of the screen, and it edits the plan. Changes apply at once.
+- **The planning view is about later.** It is the timeline made larger, over the lower part of the screen, and it edits the queues. Changes apply at once.
   - It can be scrolled ahead as far as the forecast looks, and zoomed.
   - Every vehicle has two lanes: its work, and below it the implements it has at each time, as blocks. Attaching and detaching are short entries in the work lane.
-  - Clicking a step selects it. A panel shows the vehicle after that step: a picture with its implements, its grain and where it is. Without a selected step, that is the end of its plan.
-  - The panel also has the whole queue, with buttons to move and remove steps and to switch implements off for one, and buttons to attach, detach, drive, empty or wait for a full trailer. What they add goes right after the selected step, or at the end of the plan.
-  - Right-clicking a step selects it and opens a menu: go to the farmyard, empty or detach everything there, right after that step, or remove the step. Elsewhere in the row, what the menu adds goes at the end of the plan. The whole plan can be cleared there too.
-  - Something dropped on a vehicle's name goes to the end of its plan. So does what a vehicle is to do where it is dragged by its name.
+  - Clicking a step selects it. A panel shows the vehicle after that step: a picture with its implements, its grain and where it is. Without a selected step, that is the end of its queue.
+  - The panel also has the whole queue, with buttons to move and remove steps and to switch implements off for one, and buttons to attach, detach, drive, empty or wait for a full trailer. What they add goes right after the selected step, or at the end of the queue.
+  - Right-clicking a step selects it and opens a menu: go to the farmyard, empty or detach everything there, right after that step, or remove the step. Elsewhere in the row, what the menu adds goes at the end of the queue. The whole queue can be cleared there too.
+  - Something dropped on a vehicle's name goes to the end of its queue. So does what a vehicle is to do where it is dragged by its name.
   - A step is dragged along its row to reorder it, or to another row to give it to that vehicle.
   - Dropping a step well after everything else in the row adds a wait until then, on a quarter of an hour.
   - A field dragged from the map into a row offers what the vehicle can do there. Driving to or leaving an implement at a spot means where the field was picked up. An implement dragged into a row is attached there.
-  - Holding Ctrl while choosing to work on, support or wait for a job there keeps that job in hand. While Ctrl is held, every click on another vehicle's row gives that vehicle the same: at the end of its plan on its name, otherwise at that time. A new job is joined. Vehicles that can't do it, or have it in their queue already, aren't marked. Letting go of Ctrl or pressing Esc ends it.
-  - Direct orders are shown, but only planned steps can be moved. Direct orders can be removed.
+  - Holding Ctrl while choosing to work on, support or wait for a job there keeps that job in hand. While Ctrl is held, every click on another vehicle's row gives that vehicle the same: at the end of its queue on its name, otherwise at that time. A new job is joined. Vehicles that can't do it, or have it in their queue already, aren't marked. Letting go of Ctrl or pressing Esc ends it.
+  - Every step can be moved, also the one under way, which is broken off if another comes before it.
 
 ## Camera and level of detail
 

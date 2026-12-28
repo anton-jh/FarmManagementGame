@@ -7,9 +7,9 @@ namespace FarmGame.Client.Hud;
 /// <summary>
 /// Dragging a vehicle or an implement with the left mouse button, from wherever it is shown to whatever it can do
 /// something at. While planning, also a field or a planned step into a vehicle's row. If several things can be done
-/// there, a menu asks. With Shift held, a direct order comes after the other direct ones, and the machine stays in hand
-/// for the next place. With Ctrl held, a vehicle takes off everything else before it attaches something, and a job just
-/// planned stays in hand for other vehicles' rows. Esc puts it back.
+/// there, a menu asks. With Ctrl held, an order comes in front of the others, and with Shift behind them. Either way, the
+/// machine stays in hand for the next place. While planning, a job just planned with Ctrl held stays in hand for other
+/// vehicles' rows. Esc puts it back.
 /// </summary>
 public sealed partial class OrderDrag : Control
 {
@@ -57,7 +57,12 @@ public sealed partial class OrderDrag : Control
     public bool WasDragged { get; private set; }
 
     /// <summary>Whether it stays in hand while the left button isn't held.</summary>
-    private bool IsKept => InHand is GrabbedJob job ? job.IsOpen && Input.IsKeyPressed(Key.Ctrl) : Input.IsKeyPressed(Key.Shift);
+    private bool IsKept => InHand switch
+    {
+        GrabbedJob job => job.IsOpen && Input.IsKeyPressed(Key.Ctrl),
+        Vehicle or FarmImplement => OrderMark.ByKeys != OrderTiming.Replace,
+        _ => Input.IsKeyPressed(Key.Shift),
+    };
 
     /// <summary>Call when the left button is pressed on something that can be dragged. It becomes a drag once the mouse has moved.</summary>
     public void Press(object subject, Vector2 at)
@@ -143,7 +148,7 @@ public sealed partial class OrderDrag : Control
     {
         var spot = _spotAt(at);
         foreach (var target in _targetsAt(at))
-            if (_orders.At(inHand, target, spot, Input.IsKeyPressed(Key.Ctrl)) is { Count: > 0 } items) return (target, items);
+            if (_orders.At(inHand, target, spot) is { Count: > 0 } items) return (target, items);
         return (null, []);
     }
 

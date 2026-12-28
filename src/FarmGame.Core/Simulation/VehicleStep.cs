@@ -11,7 +11,7 @@ public readonly record struct StepId(int Value);
 public abstract record VehicleStep(StepId Id);
 
 /// <summary>Work on a job until there is no ground left to claim, with everything attached except what is switched off for this step.</summary>
-/// <param name="PlannedWith">The working implements the vehicle would have had, from front to back, before direct orders came in front of the plan. It doesn't start with others. Null if any will do.</param>
+/// <param name="PlannedWith">The working implements the vehicle would have had, from front to back, before an order that changes them came in front. It doesn't start with others. Null if any will do.</param>
 public sealed record WorkField(StepId Id, FieldId Field, JobId Job, ValueList<ImplementId> SwitchedOff, ValueList<ImplementId>? PlannedWith = null) : VehicleStep(Id);
 
 /// <summary>Drive to the farmyard and park there.</summary>

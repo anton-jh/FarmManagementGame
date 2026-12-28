@@ -1,4 +1,3 @@
-using FarmGame.Client.Orders;
 using FarmGame.Client.Vehicles;
 using FarmGame.Core.FieldWork;
 using FarmGame.Core.Simulation;
@@ -16,11 +15,11 @@ public sealed partial class AttachedView : VBoxContainer
 
     private readonly Vehicle _vehicle;
     private readonly FarmSimulation _simulation;
-    private readonly PlayerOrders _orders;
+    private readonly SpotOrders _orders;
     private readonly OrderDrag _drag;
     private readonly MachinePreview _picture;
     private readonly Label _names = new() { HorizontalAlignment = HorizontalAlignment.Center, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
-    private readonly Button _detach = new() { Text = "×", TooltipText = "Detach here. With Shift: after the other direct orders", FocusMode = FocusModeEnum.None, Visible = false };
+    private readonly Button _detach = new() { Text = "×", TooltipText = "Detach here. With Ctrl: then go on with the rest", FocusMode = FocusModeEnum.None, Visible = false };
     private ImplementId? _selected;
     private ImplementId? _marked;
     private MountedImplements? _shown;
@@ -28,7 +27,7 @@ public sealed partial class AttachedView : VBoxContainer
     /// <summary>What was found under the pointer, kept until the pointer or the picture changes.</summary>
     private (Vector2 At, MountedImplements Mounted, ImplementId? Implement)? _found;
 
-    public AttachedView(Vehicle vehicle, FarmSimulation simulation, PlayerOrders orders, MachineModels models, OrderDrag drag)
+    public AttachedView(Vehicle vehicle, FarmSimulation simulation, SpotOrders orders, MachineModels models, OrderDrag drag)
     {
         (_vehicle, _simulation, _orders, _drag) = (vehicle, simulation, orders, drag);
         _picture = new MachinePreview(models, PictureSizePx) { MouseFilter = MouseFilterEnum.Pass };
@@ -46,7 +45,8 @@ public sealed partial class AttachedView : VBoxContainer
         var marked = UnderPointer() ?? _selected;
         if (marked != _marked || !ReferenceEquals(_shown, _vehicle.Mounted)) Mark(marked);
         if (_marked is not { } implement) return;
-        _detach.Visible = !IsBeingDetached(implement);
+        // What is shown is attached now, so it can't be detached last.
+        _detach.Visible = OrderMark.ByKeys != OrderTiming.Last && !IsBeingDetached(implement);
         _detach.Position = (_picture.TopOf(implement) - _detach.Size / 2).Clamp(Vector2.Zero, _picture.Size - _detach.Size).Round();
     }
 
@@ -91,6 +91,6 @@ public sealed partial class AttachedView : VBoxContainer
 
     private void Detach()
     {
-        if (_marked is { } implement) _orders.Give(new AddDetachInPlace(_vehicle.Id, implement) { At = PlayerOrders.DirectPlace });
+        if (_marked is { } implement) _orders.Give(_orders.Direct(_vehicle), at => new AddDetachInPlace(_vehicle.Id, implement) { At = at.Place }, canBeLast: false);
     }
 }

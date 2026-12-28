@@ -1,3 +1,4 @@
+using FarmGame.Core.Collections;
 using FarmGame.Core.FieldWork;
 using FarmGame.Core.Maps.Content;
 
@@ -9,11 +10,18 @@ public abstract record Command;
 /// <summary>A command to one vehicle.</summary>
 public abstract record VehicleCommand(VehicleId Vehicle) : Command;
 
-/// <summary>A command that adds a step to a vehicle's queue.</summary>
-public abstract record StepCommand(VehicleId Vehicle) : VehicleCommand(Vehicle)
+/// <summary>A command that adds something to a vehicle's queue.</summary>
+public abstract record QueueCommand(VehicleId Vehicle) : VehicleCommand(Vehicle)
 {
-    public QueuePlace At { get; init; } = QueuePlace.EndOfPlan;
+    public QueuePlace At { get; init; } = QueuePlace.End;
 }
+
+/// <summary>A command that adds one step to a vehicle's queue.</summary>
+public abstract record StepCommand(VehicleId Vehicle) : QueueCommand(Vehicle);
+
+/// <summary>Adds several steps to a vehicle's queue, one behind the other. Either all are added or none.</summary>
+/// <param name="Steps">For the same vehicle. Where each of them would go by itself doesn't matter.</param>
+public sealed record AddSteps(VehicleId Vehicle, ValueList<StepCommand> Steps) : QueueCommand(Vehicle);
 
 /// <summary>Adds a vehicle to the farm, without any implement, parked in the first farmyard.</summary>
 public sealed record AddVehicle(VehicleTypeId Type) : Command;
@@ -49,6 +57,9 @@ public sealed record AddEmptyAtFarmyard(VehicleId Vehicle) : StepCommand(Vehicle
 /// <summary>Adds attaching an implement to a vehicle's queue.</summary>
 public sealed record AddAttachImplement(VehicleId Vehicle, ImplementId Implement, MountPlace Place) : StepCommand(Vehicle);
 
+/// <summary>Adds attaching an implement to a vehicle's queue. If another vehicle has it, that one detaches it where it is, before anything else it has to do.</summary>
+public sealed record TakeImplement(VehicleId Vehicle, ImplementId Implement, MountPlace Place) : StepCommand(Vehicle);
+
 /// <summary>Adds detaching an implement to a vehicle's queue.</summary>
 public sealed record AddDetachImplement(VehicleId Vehicle, ImplementId Implement) : StepCommand(Vehicle);
 
@@ -78,14 +89,14 @@ public sealed record AddWaitForJob(VehicleId Vehicle, FieldId Field, JobId Job) 
 /// <summary>Takes a step out of a vehicle's queue. If it is under way, the vehicle breaks it off where it is.</summary>
 public sealed record RemoveStep(VehicleId Vehicle, StepId Step) : VehicleCommand(Vehicle);
 
-/// <summary>Takes the whole plan out of a vehicle's queue. Direct orders stay.</summary>
-public sealed record ClearPlan(VehicleId Vehicle) : VehicleCommand(Vehicle);
+/// <summary>Takes everything out of a vehicle's queue.</summary>
+public sealed record ClearQueue(VehicleId Vehicle) : VehicleCommand(Vehicle);
 
-/// <summary>Has a vehicle do its planned field work with what is attached by then, though it was planned with something else.</summary>
-public sealed record ContinuePlan(VehicleId Vehicle) : VehicleCommand(Vehicle);
+/// <summary>Has a vehicle do its field work with what is attached by then, though it was planned with something else.</summary>
+public sealed record ContinueWork(VehicleId Vehicle) : VehicleCommand(Vehicle);
 
-/// <summary>Moves a step from a vehicle's queue to another vehicle's plan. Work stays on the same job, with nothing switched off.</summary>
-public sealed record GiveStep(VehicleId Vehicle, StepId Step, VehicleId To, QueuePlace.InPlan At) : VehicleCommand(Vehicle);
+/// <summary>Moves a step from a vehicle's queue to another vehicle's. Work stays on the same job, with nothing switched off.</summary>
+public sealed record GiveStep(VehicleId Vehicle, StepId Step, VehicleId To, QueuePlace.InQueue At) : VehicleCommand(Vehicle);
 
 /// <summary>Moves a step to another place in its vehicle's queue, counted from 0.</summary>
 public sealed record MoveStep(VehicleId Vehicle, StepId Step, int Position) : VehicleCommand(Vehicle);

@@ -113,14 +113,6 @@ public sealed class Vehicle : IEventHandler
     /// <summary>What it is to do, in order. The first is under way.</summary>
     public IReadOnlyList<VehicleStep> Steps => _queue.Steps;
 
-    /// <summary>How many of the steps are direct orders. They come before the plan.</summary>
-    public int DirectCount => _queue.DirectCount;
-
-    /// <summary>How many steps the plan has.</summary>
-    public int PlanCount => _queue.PlanCount;
-
-    public bool HasPlan => PlanCount > 0;
-
     /// <summary>Whether it has a tank or a trailer now.</summary>
     public bool CanCarryGrain => Tank is not null || Mounted.Items.Any(i => i.Implement.Tank is not null);
 
@@ -141,13 +133,19 @@ public sealed class Vehicle : IEventHandler
     /// <summary>What will be attached when it gets to the step in this place, as the queue is now.</summary>
     public MountedImplements MountedBefore(int place) => _queue.MountedAfter(place, Mounted);
 
+    /// <summary>What will be attached after a step, if this is before it.</summary>
+    internal MountedImplements MountedAfter(MountedImplements mounted, VehicleStep step) => _queue.MountedAfter(mounted, step);
+
+    /// <summary>What will be attached when it gets to something new in this place.</summary>
+    public MountedImplements MountedBefore(QueuePlace place) => MountedBefore(StepsBefore(place));
+
     /// <summary>How many steps it does before a new one in this place.</summary>
     internal int StepsBefore(QueuePlace place) => _queue.IndexOf(place);
 
-    /// <summary>The field it will stand on where the player has sent it, once it has done its first <paramref name="count"/> steps. Null if it won't.</summary>
-    internal FieldId? WaitingFieldAfter(int count)
+    /// <summary>The field it will stand on where the player has sent it, once it has done these steps. Null if it won't.</summary>
+    internal FieldId? WaitingFieldAfter(IEnumerable<VehicleStep> steps)
     {
-        foreach (var step in Steps.Take(count).Reverse())
+        foreach (var step in steps.Reverse())
         {
             if (step is DriveToSpot drive) return drive.Field;
             if (step is not (WaitUntil or WaitForJob or WaitForTrailer)) return null;
@@ -155,7 +153,7 @@ public sealed class Vehicle : IEventHandler
         return IsAtChosenSpot ? StandsAt!.Field : null;
     }
 
-    internal void Add(VehicleStep step, QueuePlace place) => ChangeSteps(() => _queue.Add(step, place, Mounted));
+    internal void Add(IReadOnlyList<VehicleStep> steps, QueuePlace place) => ChangeSteps(() => _queue.Add(steps, place, Mounted));
 
     internal void Remove(Predicate<VehicleStep> which) => ChangeSteps(() => _queue.Remove(which));
 
@@ -163,10 +161,8 @@ public sealed class Vehicle : IEventHandler
 
     internal void Move(VehicleStep step, int position) => ChangeSteps(() => _queue.Move(step, position));
 
-    internal void ClearPlan() => ChangeSteps(_queue.RemovePlan);
-
-    /// <summary>Has it do its planned work with other implements. What is under way isn't disturbed.</summary>
-    internal void ContinuePlan() => ChangeSteps(() => _queue.ForgetPlannedImplements(from: Activity is Standing { Reason: WaitReason.ImplementsChanged } ? 0 : 1));
+    /// <summary>Has it do its work with other implements. What is under way isn't disturbed.</summary>
+    internal void ContinueWork() => ChangeSteps(() => _queue.ForgetPlannedImplements(from: Activity is Standing { Reason: WaitReason.ImplementsChanged } ? 0 : 1));
 
     /// <summary>It has arrived, finished a strip, or may find that what it waits for is over.</summary>
     void IEventHandler.Handle(long nowMs)
@@ -222,7 +218,6 @@ public sealed class Vehicle : IEventHandler
         yield return BitConverter.DoubleToInt64Bits(pose.XPx);
         yield return BitConverter.DoubleToInt64Bits(pose.YPx);
         foreach (var value in Mounted.Items.SelectMany(i => Numbers(i.Implement.Id, i.Place))) yield return value;
-        yield return DirectCount;
         foreach (var step in Steps)
         {
             yield return step.Id.Value;

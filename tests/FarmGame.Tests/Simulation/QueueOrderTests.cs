@@ -8,8 +8,8 @@ using static FarmGame.Tests.Simulation.TrailerTests;
 
 namespace FarmGame.Tests.Simulation;
 
-/// <summary>Direct orders in front of the plan, and detaching away from the farmyard (07, Queue and jobs and Implements).</summary>
-public sealed class DirectOrderTests
+/// <summary>Orders that replace the queue or come in front of it, and detaching away from the farmyard (07, Queue and jobs and Implements).</summary>
+public sealed class QueueOrderTests
 {
     private const long MinuteMs = 60_000;
 
@@ -49,13 +49,12 @@ public sealed class DirectOrderTests
     private static Command SpotOn(FieldId field, double x, QueuePlace at) => new AddDriveToSpot(Cultivator, field, x, 100) { At = at };
 
     [Fact]
-    public void A_direct_order_breaks_off_the_plan_which_goes_on_after_it()
+    public void An_order_in_front_breaks_off_what_is_under_way_which_goes_on_after_it()
     {
         StartPlan();
         var plan = Tractor1.Steps.Select(s => s.Id).ToList();
-        Do(SpotOn(Ripe, 550, QueuePlace.Now));
+        Do(SpotOn(Ripe, 550, QueuePlace.Front));
         Assert.IsType<DriveToSpot>(Tractor1.Activity.Step);
-        Assert.Equal(1, Tractor1.DirectCount);
         Assert.Equal(plan, Tractor1.Steps.Skip(1).Select(s => s.Id));
         AdvanceUntil(() => Tractor1.Steps.Count == 0);
         Assert.True(IsAll(Ripe, GroundCover.Cultivated));
@@ -63,61 +62,172 @@ public sealed class DirectOrderTests
     }
 
     [Fact]
-    public void A_new_direct_order_replaces_the_others_and_never_the_plan()
+    public void An_order_instead_of_the_others_leaves_nothing_else()
     {
         StartPlan();
-        Do(SpotOn(Ripe, 550, QueuePlace.Now));
-        Do(SpotOn(Ripe, 560, QueuePlace.AfterDirect));
-        Do(SpotOn(Ripe, 570, QueuePlace.AfterDirect));
-        Assert.Equal([550, 560, 570], Tractor1.Steps.OfType<DriveToSpot>().Select(s => s.XPx));
-        Do(SpotOn(Ripe, 580, QueuePlace.Now));
-        Assert.Equal(580, Assert.IsType<DriveToSpot>(Tractor1.Steps[0]).XPx);
-        Assert.Equal((1, 3), (Tractor1.DirectCount, Tractor1.Steps.Count));
-    }
-
-    [Fact]
-    public void Steps_go_where_they_are_told_in_the_plan()
-    {
-        StartPlan();
-        Do(SpotOn(Ripe, 550, QueuePlace.Now));
-        Do(SpotOn(Ripe, 560, new QueuePlace.InPlan(1)));
-        Assert.Equal([typeof(DriveToSpot), typeof(WorkField), typeof(DriveToSpot), typeof(DriveToFarmyard)], Tractor1.Steps.Select(s => s.GetType()));
-        Assert.Equal(1, Tractor1.DirectCount);
-        Assert.Equal("The plan has no place 4.", _farm.Apply(SpotOn(Ripe, 570, new QueuePlace.InPlan(4))));
-        Assert.Equal("The plan has no place -1.", _farm.Apply(SpotOn(Ripe, 570, new QueuePlace.InPlan(-1))));
-    }
-
-    [Fact]
-    public void Moving_a_step_across_the_plans_start_changes_what_it_is()
-    {
-        Do(SpotOn(Ripe, 550, QueuePlace.Now));
-        Do(SpotOn(Ripe, 560, QueuePlace.EndOfPlan));
-        Do(SpotOn(Ripe, 570, QueuePlace.EndOfPlan));
-        Do(new MoveStep(Cultivator, Tractor1.Steps[2].Id, 0));
-        Assert.Equal(2, Tractor1.DirectCount);
-        Do(new MoveStep(Cultivator, Tractor1.Steps[0].Id, 2));
-        Assert.Equal(1, Tractor1.DirectCount);
-        Do(new MoveStep(Cultivator, Tractor1.Steps[0].Id, 0));
-        Assert.Equal(1, Tractor1.DirectCount);
-        Do(new RemoveStep(Cultivator, Tractor1.Steps[0].Id));
-        Assert.Equal((0, 2), (Tractor1.DirectCount, Tractor1.Steps.Count));
-    }
-
-    [Fact]
-    public void Clearing_the_plan_leaves_direct_orders()
-    {
-        Assert.Equal("Tractor 1 has no plan.", _farm.Apply(new ClearPlan(Cultivator)));
-        StartPlan();
-        Do(SpotOn(Ripe, 550, QueuePlace.Now));
-        Do(new ClearPlan(Cultivator));
-        Assert.IsType<DriveToSpot>(Assert.Single(Tractor1.Steps));
+        Do(SpotOn(Ripe, 550, QueuePlace.Front));
+        Do(SpotOn(Ripe, 580, QueuePlace.Instead));
+        Assert.Equal(580, Assert.IsType<DriveToSpot>(Assert.Single(Tractor1.Steps)).XPx);
         // The ground that is left stays in the job.
         Assert.Single(_farm.AbandonedJobs());
     }
 
-    private void DoAll(IEnumerable<Command> commands)
+    [Fact]
+    public void Orders_in_front_can_follow_each_other()
     {
-        foreach (var command in commands) Do(command);
+        StartPlan();
+        Do(SpotOn(Ripe, 550, QueuePlace.Front));
+        var first = _farm.LastStep;
+        Do(SpotOn(Ripe, 560, new QueuePlace.First(first)));
+        var second = _farm.LastStep;
+        Do(SpotOn(Ripe, 570, new QueuePlace.First(second)));
+        Assert.Equal([550, 560, 570], Tractor1.Steps.Take(3).Cast<DriveToSpot>().Select(s => s.XPx));
+        Assert.Equal(5, Tractor1.Steps.Count);
+
+        // Once the one before is done, the next goes to the very front.
+        AdvanceUntil(() => Tractor1.Steps.All(s => s.Id != second));
+        Do(SpotOn(Ripe, 580, new QueuePlace.First(second)));
+        Assert.Equal(580, Assert.IsType<DriveToSpot>(Tractor1.Steps[0]).XPx);
+    }
+
+    [Fact]
+    public void Steps_go_where_they_are_told_in_the_queue()
+    {
+        StartPlan();
+        Do(SpotOn(Ripe, 560, new QueuePlace.InQueue(1)));
+        Do(SpotOn(Ripe, 570, QueuePlace.End));
+        Assert.Equal([typeof(WorkField), typeof(DriveToSpot), typeof(DriveToFarmyard), typeof(DriveToSpot)], Tractor1.Steps.Select(s => s.GetType()));
+        Assert.Equal("The queue has no place 5.", _farm.Apply(SpotOn(Ripe, 570, new QueuePlace.InQueue(5))));
+        Assert.Equal("The queue has no place -1.", _farm.Apply(SpotOn(Ripe, 570, new QueuePlace.InQueue(-1))));
+    }
+
+    [Fact]
+    public void Clearing_the_queue_leaves_nothing_to_do()
+    {
+        Assert.Equal("Tractor 1 has nothing to do.", _farm.Apply(new ClearQueue(Cultivator)));
+        StartPlan();
+        Do(new ClearQueue(Cultivator));
+        Assert.Empty(Tractor1.Steps);
+        Assert.Single(_farm.AbandonedJobs());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_full_combine_goes_on_with_its_job_after_emptying(bool isJobAlone)
+    {
+        var farm = new FarmSimulation(Map(), LargerConfig);
+        var combine = farm.Vehicles[0];
+        GrainTests.Do(farm, new AddJob(Combine, Ripe) { At = isJobAlone ? QueuePlace.Instead : QueuePlace.End });
+        GrainTests.AdvanceUntil(farm, () => combine.Activity is Standing { Reason: WaitReason.TankFull });
+        var cut = CutPixels(farm);
+        GrainTests.Do(farm, new AddEmptyAtFarmyard(Combine) { At = QueuePlace.Front });
+        GrainTests.AdvanceUntil(farm, () => CutPixels(farm) > cut);
+        Assert.NotEqual(0, farm.FarmyardGrain.Grams);
+        AssertNothingIsLost(farm);
+    }
+
+    [Fact]
+    public void Several_steps_are_added_together_or_not_at_all()
+    {
+        StartPlan();
+        var before = _farm.StateHash();
+        StepCommand drive = new AddDriveToFarmyard(Cultivator), noTank = new AddEmptyAtFarmyard(Cultivator);
+        Assert.Equal("Tractor 1 has no tank or trailer.", _farm.Apply(new AddSteps(Cultivator, [new AddJob(Cultivator, Young), drive, noTank]) { At = QueuePlace.Instead }));
+        Assert.Equal("The steps are for different vehicles.", _farm.Apply(new AddSteps(Cultivator, [drive, new AddDriveToFarmyard(Drill)])));
+        Assert.Equal("There is nothing to add.", _farm.Apply(new AddSteps(Cultivator, [])));
+        Assert.Equal("Tractor 1 has no tank or trailer.", _farm.ProblemWith(new AddEmptyAtFarmyard(Cultivator)));
+        Assert.Null(_farm.ProblemWith(new AddJob(Cultivator, Young)));
+        Assert.Equal(before, _farm.StateHash());
+    }
+
+    [Fact]
+    public void Several_steps_stay_together_in_front_though_the_first_is_done_at_once()
+    {
+        Attach(Cultivator, CultivatorImplement, Hitch);
+        Do(new AddWaitUntil(Cultivator, _farm.NowMs + HourMs));
+        // It is in the farmyard already.
+        Do(new AddSteps(Cultivator, [new AddDriveToFarmyard(Cultivator), new AddDetachImplement(Cultivator, CultivatorImplement)]) { At = QueuePlace.Front });
+        Assert.Equal([typeof(DetachImplement), typeof(WaitUntil)], Tractor1.Steps.Select(s => s.GetType()));
+    }
+
+    [Fact]
+    public void Later_steps_of_an_order_count_on_the_earlier_ones()
+    {
+        Do(new AddSteps(Cultivator, [new AddAttachImplement(Cultivator, CultivatorImplement, Hitch), new AddLeaveImplement(Cultivator, CultivatorImplement, Ripe, 565, 120)]));
+        AdvanceUntil(() => Tractor1.Steps.Count == 0);
+        Assert.Equal(Ripe, _farm.Implement(CultivatorImplement)!.LeftAt!.Field);
+    }
+
+    [Fact]
+    public void Taking_an_implement_leaves_the_other_vehicle_its_queue_and_its_work_waits()
+    {
+        StartPlan();
+        var plan = Tractor1.Steps.Select(s => s.Id).ToList();
+        Do(new AddWaitUntil(Cultivator2, _farm.NowMs + 48 * HourMs));
+        Assert.Equal([0], OrderCosts.Taking(Tractor1, CultivatorImplement));
+        Do(new TakeImplement(Cultivator2, CultivatorImplement, Hitch) { At = QueuePlace.Instead });
+        Assert.IsType<DetachInPlace>(Tractor1.Steps[0]);
+        Assert.Equal(plan, Tractor1.Steps.Skip(1).Select(s => s.Id));
+        Assert.IsType<AttachImplement>(Assert.Single(_farm.Vehicles[3].Steps));
+        AdvanceUntil(() => _farm.HolderOf(CultivatorImplement)?.Id == Cultivator2);
+        Assert.Equal(plan, Tractor1.Steps.Select(s => s.Id));
+        Assert.Equal(WaitReason.NoImplement, Assert.IsType<Standing>(Tractor1.Activity).Reason);
+
+        // With something else it waits too.
+        Do(new AddAttachImplement(Cultivator, Cultivator2Implement, Hitch) { At = QueuePlace.Front });
+        AdvanceUntil(() => Tractor1.Activity is Standing { Reason: WaitReason.ImplementsChanged });
+    }
+
+    [Fact]
+    public void Taking_an_implement_twice_doesnt_start_the_detaching_over()
+    {
+        StartPlan();
+        Do(new TakeImplement(Cultivator2, CultivatorImplement, Hitch) { At = QueuePlace.Instead });
+        var detaching = Tractor1.Activity;
+        Assert.IsType<ChangingImplement>(detaching);
+        _farm.AdvanceTo(_farm.NowMs + MinuteMs);
+        Do(new TakeImplement(Cultivator2, CultivatorImplement, Hitch) { At = QueuePlace.Instead });
+        Assert.Same(detaching, Tractor1.Activity);
+    }
+
+    [Fact]
+    public void An_implement_isnt_taken_on_a_road_and_both_queues_stay()
+    {
+        Attach(Cultivator, CultivatorImplement, Hitch);
+        Do(new AddJob(Cultivator, Ripe));
+        Do(new AddWaitUntil(Cultivator2, _farm.NowMs + 48 * HourMs));
+        _farm.AdvanceTo(_farm.NowMs + 10_000);
+        var before = _farm.StateHash();
+        Assert.Equal("Tractor 1 is on a road.", _farm.Apply(new TakeImplement(Cultivator2, CultivatorImplement, Hitch) { At = QueuePlace.Instead }));
+        Assert.Equal(before, _farm.StateHash());
+    }
+
+    [Fact]
+    public void Replacing_costs_nothing_worth_asking_about_for_a_single_errand()
+    {
+        Assert.Empty(OrderCosts.Replacing(Tractor1));
+        Do(SpotOn(Ripe, 550, QueuePlace.End));
+        Assert.Empty(OrderCosts.Replacing(Tractor1));
+        Do(SpotOn(Ripe, 560, QueuePlace.End));
+        Assert.Equal([0, 1], OrderCosts.Replacing(Tractor1));
+        Do(new AddJob(Cultivator, Ripe) { At = QueuePlace.Instead });
+        Assert.Equal([0], OrderCosts.Replacing(Tractor1));
+    }
+
+    [Fact]
+    public void Taking_costs_only_work_that_uses_the_implement()
+    {
+        Attach(Cultivator, Harrow, Rear);
+        Attach(Cultivator, DrillImplement, OnHarrow);
+        Do(new AddJob(Cultivator, Ripe));
+        Do(new AddJob(Cultivator, Young));
+        Do(new SwitchImplement(Cultivator, Tractor1.Steps[1].Id, DrillImplement, false));
+        Do(new AddDetachImplement(Cultivator, Harrow));
+        Do(new AddJob(Cultivator, Cultivated));
+        Assert.Equal([0], OrderCosts.Taking(Tractor1, DrillImplement));
+        Assert.Equal([0, 1], OrderCosts.Taking(Tractor1, Harrow));
+        Assert.Empty(OrderCosts.Taking(Tractor1, CultivatorImplement));
     }
 
     private void AssertFree(Vehicle vehicle)
@@ -130,40 +240,39 @@ public sealed class DirectOrderTests
     }
 
     [Fact]
-    public void Detaching_all_leaves_everything_in_the_farmyard_and_keeps_the_plan()
+    public void Detaching_all_leaves_everything_in_the_farmyard_and_keeps_the_rest()
     {
         Attach(Cultivator, Harrow, Rear);
         Attach(Cultivator, DrillImplement, OnHarrow);
         Do(new AddJob(Cultivator, Ripe));
         AdvanceUntil(() => Tractor1.Activity is Working);
         // The drill comes off with the harrow.
-        Assert.Equal(Harrow, Assert.IsType<AddDetachImplement>(Assert.Single(CombinedOrders.DetachAll(Tractor1, QueuePlace.Now))).Implement);
-        DoAll(CombinedOrders.DetachAll(Tractor1, QueuePlace.Now));
+        Assert.Equal(Harrow, Assert.IsType<AddDetachImplement>(Assert.Single(CombinedOrders.DetachAll(Tractor1, QueuePlace.Front).Steps)).Implement);
+        Do(CombinedOrders.DetachAll(Tractor1, QueuePlace.Front));
         AdvanceUntil(() => Tractor1.Mounted.Items.Count == 0);
         Assert.NotNull(Tractor1.ParkedIn);
         Assert.IsType<WorkField>(Assert.Single(Tractor1.Steps));
     }
 
     [Fact]
-    public void Detaching_all_after_other_direct_orders_counts_what_they_change()
+    public void Detaching_all_after_other_steps_counts_what_they_change()
     {
         Attach(Cultivator, Harrow, Rear);
-        Do(new AddAttachImplement(Cultivator, FrontCultivator, new MountPlace(MountPoint.FrontThreePoint)) { At = QueuePlace.Now });
-        DoAll(CombinedOrders.DetachAll(Tractor1, QueuePlace.AfterDirect));
+        Do(new AddAttachImplement(Cultivator, FrontCultivator, new MountPlace(MountPoint.FrontThreePoint)) { At = QueuePlace.Front });
+        Do(CombinedOrders.DetachAll(Tractor1, QueuePlace.End));
         Assert.Equal([FrontCultivator, Harrow], Tractor1.Steps.OfType<DetachImplement>().Select(s => s.Implement));
-        Assert.Equal((3, 3), (Tractor1.DirectCount, Tractor1.Steps.Count));
+        Assert.Equal(3, Tractor1.Steps.Count);
         AdvanceUntil(() => Tractor1.Steps.Count == 0);
         Assert.Empty(Tractor1.Mounted.Items);
     }
 
     [Fact]
-    public void Detaching_all_in_the_plan_goes_where_it_was_added()
+    public void Detaching_all_in_the_queue_goes_where_it_was_added()
     {
         Attach(Cultivator, Harrow, Rear);
         Do(new AddAttachImplement(Cultivator, FrontCultivator, new MountPlace(MountPoint.FrontThreePoint)));
         Do(new AddDriveToFarmyard(Cultivator));
-        DoAll(CombinedOrders.DetachAll(Tractor1, new QueuePlace.InPlan(1)));
-        Assert.Equal(0, Tractor1.DirectCount);
+        Do(CombinedOrders.DetachAll(Tractor1, new QueuePlace.InQueue(1)));
         Assert.Collection(Tractor1.Steps,
             s => Assert.IsType<AttachImplement>(s),
             s => Assert.Equal(FrontCultivator, Assert.IsType<DetachImplement>(s).Implement),
@@ -175,23 +284,23 @@ public sealed class DirectOrderTests
     public void Freeing_up_a_tractor_clears_its_queue_and_brings_it_home_bare()
     {
         StartPlan();
-        Do(SpotOn(Ripe, 550, QueuePlace.Now));
-        DoAll(CombinedOrders.FreeUp(Tractor1));
-        Assert.False(Tractor1.HasPlan);
+        Do(SpotOn(Ripe, 550, QueuePlace.Front));
+        Do(CombinedOrders.FreeUp(Tractor1));
+        Assert.DoesNotContain(Tractor1.Steps, s => s is WorkField);
         AdvanceUntil(() => Tractor1.Steps.Count == 0);
         AssertFree(Tractor1);
         // It is free already, so there is nothing to do.
-        DoAll(CombinedOrders.FreeUp(Tractor1));
+        Do(CombinedOrders.FreeUp(Tractor1));
         AssertFree(Tractor1);
     }
 
     [Fact]
-    public void Freeing_up_a_parked_tractor_works_though_its_plan_would_be_done_at_once()
+    public void Freeing_up_a_parked_tractor_works()
     {
         Attach(Cultivator, CultivatorImplement, Hitch);
-        Do(new AddWaitUntil(Cultivator, _farm.NowMs + HourMs) { At = QueuePlace.Now });
+        Do(new AddWaitUntil(Cultivator, _farm.NowMs + HourMs) { At = QueuePlace.Front });
         Do(new AddDriveToFarmyard(Cultivator));
-        DoAll(CombinedOrders.FreeUp(Tractor1));
+        Do(CombinedOrders.FreeUp(Tractor1));
         AdvanceUntil(() => Tractor1.Steps.Count == 0);
         AssertFree(Tractor1);
     }
@@ -206,7 +315,7 @@ public sealed class DirectOrderTests
         Do(new AddJob(Combine, Ripe));
         AdvanceUntil(() => combine.Activity is Working);
         _farm.AdvanceTo(_farm.NowMs + minutes * MinuteMs);
-        DoAll(CombinedOrders.FreeUp(combine));
+        Do(CombinedOrders.FreeUp(combine));
         AdvanceUntil(() => combine.Steps.Count == 0);
         AssertFree(combine);
         Assert.NotEqual(0, _farm.FarmyardGrain.Grams);
@@ -217,25 +326,25 @@ public sealed class DirectOrderTests
     public void Planned_work_doesnt_start_with_other_implements_until_the_player_says_so()
     {
         StartPlan();
-        Do(new AddAttachImplement(Cultivator, Cultivator2Implement, Hitch) { At = QueuePlace.Now });
+        Do(new AddAttachImplement(Cultivator, Cultivator2Implement, Hitch) { At = QueuePlace.Front });
         Assert.Contains(Forecast.Run(_farm.Copy()).Of(Cultivator), e => e is { Reason: WaitReason.ImplementsChanged, EndMs: null });
         AdvanceUntil(() => Tractor1.Activity is Standing { Reason: WaitReason.ImplementsChanged });
         _farm.AdvanceTo(_farm.NowMs + HourMs);
         Assert.False(IsAll(Ripe, GroundCover.Cultivated));
 
-        Do(new ContinuePlan(Cultivator));
+        Do(new ContinueWork(Cultivator));
         AdvanceUntil(() => Tractor1.Steps.Count == 0);
         Assert.True(IsAll(Ripe, GroundCover.Cultivated));
-        Assert.Equal("Tractor 1 already goes on with its plan.", _farm.Apply(new ContinuePlan(Cultivator)));
+        Assert.Equal("Tractor 1 already goes on with its work.", _farm.Apply(new ContinueWork(Cultivator)));
     }
 
     [Fact]
     public void Planned_work_goes_on_by_itself_once_the_implements_are_back()
     {
         StartPlan();
-        Do(new AddAttachImplement(Cultivator, Cultivator2Implement, Hitch) { At = QueuePlace.Now });
+        Do(new AddAttachImplement(Cultivator, Cultivator2Implement, Hitch) { At = QueuePlace.Front });
         AdvanceUntil(() => Tractor1.Activity is Standing { Reason: WaitReason.ImplementsChanged });
-        Do(new AddAttachImplement(Cultivator, CultivatorImplement, Hitch) { At = QueuePlace.Now });
+        Do(new AddAttachImplement(Cultivator, CultivatorImplement, Hitch) { At = QueuePlace.Front });
         AdvanceUntil(() => Tractor1.Steps.Count == 0);
         Assert.True(IsAll(Ripe, GroundCover.Cultivated));
     }
@@ -244,7 +353,7 @@ public sealed class DirectOrderTests
     public void Only_implements_that_would_work_matter()
     {
         StartPlan();
-        Do(new AddAttachImplement(Cultivator, FrontCultivator, Front) { At = QueuePlace.Now });
+        Do(new AddAttachImplement(Cultivator, FrontCultivator, Front) { At = QueuePlace.Front });
         AdvanceUntil(() => Tractor1.Activity is Standing { Reason: WaitReason.ImplementsChanged });
         Do(new SwitchImplement(Cultivator, Tractor1.Steps[0].Id, FrontCultivator, false));
         AdvanceUntil(() => Tractor1.Steps.Count == 0);
@@ -252,13 +361,13 @@ public sealed class DirectOrderTests
     }
 
     [Fact]
-    public void Work_planned_with_a_change_of_implements_after_a_direct_order_starts()
+    public void Work_queued_with_a_change_of_implements_starts()
     {
         StartPlan();
-        Do(new AddAttachImplement(Cultivator, Cultivator2Implement, Hitch) { At = QueuePlace.Now });
-        // Both the work added later and the work behind a change in the plan are meant as they are now.
+        Do(new AddAttachImplement(Cultivator, Cultivator2Implement, Hitch) { At = QueuePlace.Front });
+        // Both the work added later and the work behind a change the player put there are meant as they are now.
         Do(new AddJob(Cultivator, Young));
-        Do(new AddAttachImplement(Cultivator, FrontCultivator, Front) { At = new QueuePlace.InPlan(0) });
+        Do(new AddAttachImplement(Cultivator, FrontCultivator, Front) { At = new QueuePlace.InQueue(0) });
         Assert.All(Tractor1.Steps.OfType<WorkField>(), w => Assert.Null(w.PlannedWith));
         AdvanceUntil(() => Tractor1.Steps.Count == 0);
         Assert.True(IsAll(Ripe, GroundCover.Cultivated));
@@ -269,10 +378,11 @@ public sealed class DirectOrderTests
     {
         StartPlan();
         Do(new AddJob(Cultivator, Young));
-        Do(SpotOn(Ripe, 550, QueuePlace.Now));
+        // Work there would still be with what it was planned with, because the front cultivator comes off again.
+        Do(new AddSteps(Cultivator, [new AddAttachImplement(Cultivator, FrontCultivator, Front), new AddDetachImplement(Cultivator, FrontCultivator)]) { At = QueuePlace.Front });
         AdvanceUntil(() => Tractor1.Activity is Working);
         var working = Tractor1.Activity;
-        Do(new ContinuePlan(Cultivator));
+        Do(new ContinueWork(Cultivator));
         Assert.Same(working, Tractor1.Activity);
     }
 
@@ -282,7 +392,7 @@ public sealed class DirectOrderTests
         StartPlan();
         Assert.IsType<Working>(Tractor1.Activity);
         var pose = Tractor1.PoseAt(_farm.NowMs);
-        Do(new AddDetachInPlace(Cultivator, CultivatorImplement) { At = QueuePlace.Now });
+        Do(new AddDetachInPlace(Cultivator, CultivatorImplement) { At = QueuePlace.Front });
         var startMs = _farm.NowMs;
         _farm.AdvanceTo(startMs + 5 * MinuteMs - 1);
         Assert.Equal((pose.XPx, pose.YPx), (Tractor1.StandsAt!.Pose.XPx, Tractor1.StandsAt.Pose.YPx));
@@ -301,12 +411,12 @@ public sealed class DirectOrderTests
     }
 
     [Fact]
-    public void An_order_during_detaching_leaves_the_implement_on()
+    public void An_order_instead_of_detaching_leaves_the_implement_on()
     {
         StartPlan();
-        Do(new AddDetachInPlace(Cultivator, CultivatorImplement) { At = QueuePlace.Now });
+        Do(new AddDetachInPlace(Cultivator, CultivatorImplement) { At = QueuePlace.Front });
         _farm.AdvanceTo(_farm.NowMs + MinuteMs);
-        Do(SpotOn(Ripe, 550, QueuePlace.Now));
+        Do(SpotOn(Ripe, 550, QueuePlace.Instead));
         AdvanceUntil(() => Tractor1.Steps.Count == 0);
         Assert.True(Tractor1.Mounted.Has(CultivatorImplement));
         Assert.Null(_farm.Implement(CultivatorImplement)!.LeftAt);
@@ -343,7 +453,7 @@ public sealed class DirectOrderTests
     public void In_the_farmyard_an_implement_detached_on_the_spot_is_kept_there()
     {
         Attach(Cultivator, CultivatorImplement, Hitch);
-        Do(new AddDetachInPlace(Cultivator, CultivatorImplement) { At = QueuePlace.Now });
+        Do(new AddDetachInPlace(Cultivator, CultivatorImplement) { At = QueuePlace.Front });
         AdvanceUntil(() => Tractor1.Steps.Count == 0);
         Assert.Same(_farm.Farmyards[0], _farm.FarmyardOf(_farm.Implement(CultivatorImplement)!));
     }
@@ -356,8 +466,8 @@ public sealed class DirectOrderTests
         _farm.AdvanceTo(_farm.NowMs + 10_000);
         Assert.IsType<Driving>(Tractor1.Activity);
         var before = _farm.StateHash();
-        Assert.Equal("Tractor 1 is on a road.", _farm.Apply(new AddDetachInPlace(Cultivator, CultivatorImplement) { At = QueuePlace.Now }));
-        Assert.Equal("Tractor 1 won't have Seed drill 1 then.", _farm.Apply(new AddDetachInPlace(Cultivator, DrillImplement) { At = QueuePlace.Now }));
+        Assert.Equal("Tractor 1 is on a road.", _farm.Apply(new AddDetachInPlace(Cultivator, CultivatorImplement) { At = QueuePlace.Front }));
+        Assert.Equal("Tractor 1 won't have Seed drill 1 then.", _farm.Apply(new AddDetachInPlace(Cultivator, DrillImplement) { At = QueuePlace.Front }));
         Assert.Equal(before, _farm.StateHash());
 
         // After the work it stands beside the field, on the road.
@@ -391,7 +501,7 @@ public sealed class DirectOrderTests
         AssertNothingIsLost(farm);
     }
 
-    /// <summary>Two combines and three tractors whose plans are interrupted in every way there is.</summary>
+    /// <summary>Two combines and three tractors whose queues are interrupted in every way there is.</summary>
     private static FarmSimulation Play(long endMs, Func<long> step)
     {
         var farm = new FarmSimulation(Map(), LargerConfig);
@@ -407,13 +517,14 @@ public sealed class DirectOrderTests
             (0, new AddLeaveImplement(Tractor2, Trailer1, Ripe, x, y)),
             (0, new AddAttachImplement(Drill, DrillImplement, Rear)),
             (0, new AddLeaveImplement(Drill, DrillImplement, Ripe, x, y + 40)),
-            (10 * MinuteMs, new AddDriveToSpot(Combine, Ripe, x, y - 40) { At = QueuePlace.Now }),
-            (12 * MinuteMs + 345, new AddAttachImplement(Tractor, Harrow, Rear) { At = QueuePlace.Now }),
-            (12 * MinuteMs + 345, new AddAttachImplement(Tractor, Trailer2, Hitch) { At = QueuePlace.AfterDirect }),
-            (50 * MinuteMs, new AddAttachImplement(Tractor2, Trailer1, Hitch) { At = QueuePlace.Now }),
-            (50 * MinuteMs, new AddEmptyAtFarmyard(Tractor2) { At = QueuePlace.AfterDirect }),
-            (90 * MinuteMs, new ContinuePlan(Tractor)),
-            (100 * MinuteMs + 77, new AddDetachInPlace(Tractor, Harrow) { At = QueuePlace.Now }),
+            (10 * MinuteMs, new AddDriveToSpot(Combine, Ripe, x, y - 40) { At = QueuePlace.Front }),
+            (12 * MinuteMs + 345, new AddAttachImplement(Tractor, Harrow, Rear) { At = QueuePlace.Front }),
+            (12 * MinuteMs + 345, new AddAttachImplement(Tractor, Trailer2, Hitch) { At = QueuePlace.End }),
+            (50 * MinuteMs, new AddAttachImplement(Tractor2, Trailer1, Hitch) { At = QueuePlace.Front }),
+            (50 * MinuteMs, new AddEmptyAtFarmyard(Tractor2) { At = QueuePlace.End }),
+            (90 * MinuteMs, new ContinueWork(Tractor)),
+            (100 * MinuteMs + 77, new AddDetachInPlace(Tractor, Harrow) { At = QueuePlace.Front }),
+            (101 * MinuteMs, new TakeImplement(Drill, Trailer2, Hitch) { At = QueuePlace.Instead }),
         ];
         foreach (var (atMs, command) in game.Append((endMs, null!)))
         {

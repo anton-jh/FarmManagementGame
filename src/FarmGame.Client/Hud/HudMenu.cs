@@ -2,7 +2,7 @@ using Godot;
 
 namespace FarmGame.Client.Hud;
 
-/// <param name="Timing">Finds when the order takes effect if it is chosen now. Null for something that isn't an order.</param>
+/// <param name="Timing">Finds when the order takes effect if it is chosen now. Null for something that adds nothing to a queue.</param>
 /// <param name="IsChecked">Null for an item without a check mark.</param>
 /// <param name="Job">Finds, once it was chosen, the job it was about, for other vehicles to be given too. Null for something that isn't about a job.</param>
 public sealed record HudMenuItem(string Text, Action Chosen, Func<OrderTiming>? Timing = null, bool? IsChecked = null, Func<GrabbedJob?>? Job = null);
@@ -47,10 +47,10 @@ public static class HudMenu
         ShowTimings(popup, items);
     }
 
-    /// <summary>Shows for every item when it would take effect. The edge is that of the first one.</summary>
+    /// <summary>Shows for every item when it would take effect. The edge is that of the first that does.</summary>
     public static void ShowTimings(PopupMenu popup, IReadOnlyList<HudMenuItem> items)
     {
-        popup.ThemeTypeVariation = items.Count > 0 && items[0].Timing is { } first ? HudTheme.MenuOf(first()) : "";
+        popup.ThemeTypeVariation = items.FirstOrDefault(i => i.Timing is not null)?.Timing is { } first ? HudTheme.MenuOf(first()) : "";
         for (var i = 0; i < items.Count; i++)
             if (items[i].Timing is { } timing) popup.SetItemIcon(i, OrderMark.Icon(timing(), popup));
     }

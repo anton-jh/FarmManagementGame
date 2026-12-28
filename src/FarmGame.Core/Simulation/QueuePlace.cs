@@ -1,27 +1,23 @@
 namespace FarmGame.Core.Simulation;
 
-/// <summary>Where a new step goes in a vehicle's queue, which is its direct orders and then its plan (07, Queue and jobs).</summary>
+/// <summary>Where new steps go in a vehicle's queue (07, Queue and jobs).</summary>
 public abstract record QueuePlace
 {
-    /// <summary>At once, instead of all direct orders there are. The plan stays.</summary>
-    public static Direct Now { get; } = new Direct(AfterOthers: false);
+    /// <summary>At once, instead of everything in the queue.</summary>
+    public static Replace Instead { get; } = new Replace();
 
-    /// <summary>After the other direct orders, before the plan.</summary>
-    public static Direct AfterDirect { get; } = new Direct(AfterOthers: true);
+    /// <summary>At once. The vehicle goes on with the rest afterwards.</summary>
+    public static First Front { get; } = new First();
 
-    public static InPlan EndOfPlan { get; } = new InPlan(null);
+    public static InQueue End { get; } = new InQueue(null);
 
-    /// <summary>The place that follows, once this many steps have been added from here on.</summary>
-    public abstract QueuePlace After(int added);
+    public sealed record Replace : QueuePlace;
 
-    public sealed record Direct(bool AfterOthers) : QueuePlace
-    {
-        public override QueuePlace After(int added) => added == 0 ? this : AfterDirect;
-    }
+    /// <summary>In front of what the vehicle had to do. Work behind it waits if the vehicle has other implements by then.</summary>
+    /// <param name="Behind">Right behind this step, which came in front earlier. If it isn't in the queue any more, or null, the place is the very front.</param>
+    public sealed record First(StepId? Behind = null) : QueuePlace;
 
-    /// <param name="Position">Counted from 0 at the start of the plan, or null for its end.</param>
-    public sealed record InPlan(int? Position) : QueuePlace
-    {
-        public override QueuePlace After(int added) => new InPlan(Position + added);
-    }
+    /// <summary>Where the player wants it among the others. What comes later is meant to be done with the implements the vehicle has by then.</summary>
+    /// <param name="Position">Counted from 0, or null for the end.</param>
+    public sealed record InQueue(int? Position) : QueuePlace;
 }

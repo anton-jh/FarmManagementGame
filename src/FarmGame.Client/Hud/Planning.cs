@@ -22,7 +22,7 @@ public sealed class Planning
 
     public Vehicle? Vehicle { get; private set; }
 
-    /// <summary>The step that is selected, or null for the end of the plan. It may be done by now.</summary>
+    /// <summary>The step that is selected, or null for the end of the queue. It may be done by now.</summary>
     public StepId? Step { get; private set; }
 
     public void Select(Vehicle vehicle, StepId? step = null)

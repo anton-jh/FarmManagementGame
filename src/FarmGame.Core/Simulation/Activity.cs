@@ -18,7 +18,7 @@ public enum WaitReason
     /// <summary>Its implements can't work the ground as it is, such as a crop that isn't ripe.</summary>
     GroundNotReady,
 
-    /// <summary>Direct orders have left it with other implements than its work was planned with. The player has to put that right or tell it to go on.</summary>
+    /// <summary>Orders in front of its work have left it with other implements than that was planned with. The player has to put that right or tell it to go on.</summary>
     ImplementsChanged,
 
     /// <summary>It is to detach an implement where it stands, which is on a road. Only a change to its queue helps.</summary>

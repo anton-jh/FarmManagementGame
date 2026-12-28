@@ -20,6 +20,8 @@ public sealed partial class HudView : CanvasLayer
     private readonly BottomPanel _bottom;
     private readonly PlanView _plan;
     private readonly OrderDrag _drag;
+    private readonly SpotOrders _spotOrders;
+    private readonly FarmyardOrders _farmyardOrders;
     private readonly Planning _planning = new();
 
     public HudView(
@@ -35,11 +37,12 @@ public sealed partial class HudView : CanvasLayer
 
         var legend = new OverlayWindow(overlay, heightScale) { SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd, SizeFlagsVertical = Control.SizeFlags.ShrinkEnd };
         var readout = new DebugReadout(clock, tiles, camera) { Position = Vector2.One * HudTheme.Gap };
-        var farmyardOrders = new FarmyardOrders(orders);
-        var dropOrders = new DropOrders(simulation, orders, farmyardOrders);
+        _spotOrders = new SpotOrders(simulation, orders);
+        _farmyardOrders = new FarmyardOrders(_spotOrders);
+        var dropOrders = new DropOrders(simulation, orders, _spotOrders, _farmyardOrders);
         _drag = new OrderDrag(simulation, dropOrders, TargetsAt, SpotAt);
-        var menu = new VehicleMenu(simulation, orders, farmyardOrders) { MouseFilter = Control.MouseFilterEnum.Ignore };
-        Windows = new InfoWindows(simulation, orders, _planning, menu, _drag, surface.Heights, vehicles.Models, [legend, readout]);
+        var menu = new VehicleMenu(simulation, orders, _spotOrders, _farmyardOrders) { MouseFilter = Control.MouseFilterEnum.Ignore };
+        Windows = new InfoWindows(simulation, orders, _spotOrders, _planning, menu, _drag, surface.Heights, vehicles.Models, [legend, readout]);
         Labels = new MapLabels(simulation, vehicles, Windows, orders, surface, fields, fieldMiddles);
         Pointer = new MapPointer(simulation, fields, overlay, surface, camera, vehicles, Labels, Windows, _planning, menu, _drag) { PinnedLens = pinnedLens, PinnedHover = pinnedHover };
         AddLayer(root, Pointer);
@@ -68,6 +71,7 @@ public sealed partial class HudView : CanvasLayer
 
         root.AddChild(readout);
         root.AddChild(menu);
+        root.AddChild(_spotOrders);
         AddLayer(root, _drag);
     }
 
@@ -85,6 +89,7 @@ public sealed partial class HudView : CanvasLayer
         if (@event is not InputEventKey { Pressed: true, Echo: false } key) return;
         if (key.PhysicalKeycode == Key.Space) _clock.TogglePause();
         else if (key.PhysicalKeycode is >= Key.Key1 and <= Key.Key6) _clock.Speed = GameClock.Speeds[(int)(key.PhysicalKeycode - Key.Key0)];
+        else if (key.PhysicalKeycode == Key.Home && Windows.FrontVehicle is { } vehicle) _farmyardOrders.GoTo(_spotOrders.Direct(vehicle));
         else if (key.PhysicalKeycode == Key.P) _planning.IsOpen = !_planning.IsOpen;
         else if (key.PhysicalKeycode == Key.Tab) _overlay.Shown = (Overlay)(((int)_overlay.Shown + 1) % Enum.GetValues<Overlay>().Length);
         else if (key.PhysicalKeycode != Key.Escape || !Windows.Escape()) return;

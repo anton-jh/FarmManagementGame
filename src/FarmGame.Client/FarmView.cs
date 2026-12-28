@@ -35,7 +35,6 @@ public sealed partial class FarmView : Node3D
     private readonly HoverMark _hoverMark;
     private readonly MapCamera _camera;
     private readonly HudView _hud;
-    private readonly PlayerOrders _orders;
     private readonly DirectionalLight3D _sun;
     private readonly DevRun? _devRun;
     private int _vehicle;
@@ -54,13 +53,13 @@ public sealed partial class FarmView : Node3D
         _marks = new MapMarks(surface, map.Fields);
         _hoverMark = new HoverMark(surface, _vehicles);
         _camera = new MapCamera(surface);
-        _orders = new PlayerOrders(simulation);
-        _hud = new HudView(simulation, _orders, _clock, _overlay, heightScale, _tiles, _camera, _vehicles, surface, map.Fields, fieldMiddles, options.Lens, options.Hover);
+        var orders = new PlayerOrders(simulation);
+        _hud = new HudView(simulation, orders, _clock, _overlay, heightScale, _tiles, _camera, _vehicles, surface, map.Fields, fieldMiddles, options.Lens, options.Hover);
         _sun = Sun();
         _vehicle = options.Vehicle;
 
         foreach (var node in (ReadOnlySpan<Node>)
-                 [Sky(), _sun, new TerrainView(surface, simulation.Ground, _tiles, heightScale), new Backdrop(surface, heightScale), new SceneryView(surface, map), _crops, _vehicles, _marks, _hoverMark, _camera, _orders, _hud])
+                 [Sky(), _sun, new TerrainView(surface, simulation.Ground, _tiles, heightScale), new Backdrop(surface, heightScale), new SceneryView(surface, map), _crops, _vehicles, _marks, _hoverMark, _camera, orders, _hud])
             AddChild(node);
 
         Vector3? lookAt = options.At is { } at ? surface.At(at.X, at.Y) : _vehicle < simulation.Vehicles.Count ? _vehicles.MiddleOf(simulation.Vehicles[_vehicle]) : null;
@@ -99,9 +98,6 @@ public sealed partial class FarmView : Node3D
         {
             case Key.M:
                 _camera.ShowWholeMap();
-                break;
-            case Key.Home when _hud.Windows.FrontVehicle is { } selected:
-                _orders.Give(new AddDriveToFarmyard(selected.Id) { At = PlayerOrders.DirectPlace });
                 break;
             case Key.F when _simulation.Vehicles.Count > 0:
                 _vehicle = (_vehicle + 1) % _simulation.Vehicles.Count;

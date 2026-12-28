@@ -6,7 +6,7 @@ using static FarmGame.Tests.Simulation.TrailerTests;
 
 namespace FarmGame.Tests.Simulation;
 
-/// <summary>Moving a step to another vehicle's plan, and what the forecast says of the vehicles (07, Queue and jobs and Forecast).</summary>
+/// <summary>Moving a step to another vehicle's queue, and what the forecast says of the vehicles (07, Queue and jobs and Forecast).</summary>
 public sealed class GiveStepTests
 {
     private readonly FarmSimulation _farm = new(Map(), Config);
@@ -25,7 +25,7 @@ public sealed class GiveStepTests
         var job = _farm.Field(Ripe)!.Jobs[0].Id;
         Do(new AddDriveToFarmyard(Tractor2.Id));
         Do(new AddWaitUntil(Tractor2.Id, 7_200_000));
-        Do(new GiveStep(Tractor1.Id, Tractor1.Steps[1].Id, Tractor2.Id, new QueuePlace.InPlan(0)));
+        Do(new GiveStep(Tractor1.Id, Tractor1.Steps[1].Id, Tractor2.Id, new QueuePlace.InQueue(0)));
         Assert.IsType<WaitUntil>(Assert.Single(Tractor1.Steps));
         Assert.Equal(job, Assert.IsType<WorkField>(Tractor2.Steps[0]).Job);
         Assert.Equal(job, Assert.Single(_farm.Field(Ripe)!.Jobs).Id);
@@ -40,7 +40,7 @@ public sealed class GiveStepTests
         _farm.AdvanceTo(_farm.NowMs + 300_000);
         var job = _farm.Field(Ripe)!.Jobs[0];
         var share = job.WorkedShareAt(_farm.NowMs);
-        Do(new GiveStep(Tractor1.Id, Tractor1.Steps[0].Id, Tractor2.Id, QueuePlace.EndOfPlan));
+        Do(new GiveStep(Tractor1.Id, Tractor1.Steps[0].Id, Tractor2.Id, QueuePlace.End));
         Assert.Empty(Tractor1.Steps);
         Assert.Equal(job.Id, Assert.IsType<WorkField>(Assert.Single(Tractor2.Steps)).Job);
         Assert.InRange(job.WorkedShareAt(_farm.NowMs), share * 0.9, share);
@@ -54,10 +54,10 @@ public sealed class GiveStepTests
         Do(new AddWaitUntil(Tractor1.Id, 3_600_000));
         var hash = _farm.StateHash();
         var wait = Tractor1.Steps[0].Id;
-        Assert.NotNull(_farm.Apply(new GiveStep(Tractor1.Id, wait, Tractor1.Id, QueuePlace.EndOfPlan)));
-        Assert.NotNull(_farm.Apply(new GiveStep(Tractor1.Id, wait, new VehicleId(99), QueuePlace.EndOfPlan)));
-        Assert.NotNull(_farm.Apply(new GiveStep(Tractor1.Id, wait, Tractor2.Id, new QueuePlace.InPlan(5))));
-        Assert.NotNull(_farm.Apply(new GiveStep(Tractor2.Id, wait, Tractor1.Id, QueuePlace.EndOfPlan)));
+        Assert.NotNull(_farm.Apply(new GiveStep(Tractor1.Id, wait, Tractor1.Id, QueuePlace.End)));
+        Assert.NotNull(_farm.Apply(new GiveStep(Tractor1.Id, wait, new VehicleId(99), QueuePlace.End)));
+        Assert.NotNull(_farm.Apply(new GiveStep(Tractor1.Id, wait, Tractor2.Id, new QueuePlace.InQueue(5))));
+        Assert.NotNull(_farm.Apply(new GiveStep(Tractor2.Id, wait, Tractor1.Id, QueuePlace.End)));
         Assert.Equal(hash, _farm.StateHash());
     }
 
@@ -66,7 +66,7 @@ public sealed class GiveStepTests
     {
         Do(new AddWaitUntil(_farm.Vehicles[0].Id, 3_600_000));
         Do(new AddEmptyAtFarmyard(_farm.Vehicles[0].Id));
-        Assert.NotNull(_farm.Apply(new GiveStep(_farm.Vehicles[0].Id, _farm.Vehicles[0].Steps[1].Id, Tractor1.Id, QueuePlace.EndOfPlan)));
+        Assert.NotNull(_farm.Apply(new GiveStep(_farm.Vehicles[0].Id, _farm.Vehicles[0].Steps[1].Id, Tractor1.Id, QueuePlace.End)));
         Assert.Equal(2, _farm.Vehicles[0].Steps.Count);
     }
 

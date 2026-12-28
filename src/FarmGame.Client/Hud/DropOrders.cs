@@ -5,35 +5,38 @@ using FarmGame.Core.Simulation;
 
 namespace FarmGame.Client.Hud;
 
-/// <summary>What can be done with something that is dragged to something else. On the map and in windows that gives direct orders, and in the planning view it changes the plan.</summary>
-public sealed class DropOrders(FarmSimulation simulation, PlayerOrders orders, FarmyardOrders farmyard)
+/// <summary>What can be done with something that is dragged to something else. On the map and in windows, the keys held say where in the queue that goes. In the planning view, it goes where it is dropped.</summary>
+public sealed class DropOrders(FarmSimulation simulation, PlayerOrders orders, SpotOrders spotOrders, FarmyardOrders farmyard)
 {
     /// <param name="inHand">A <see cref="Vehicle"/>, the <see cref="PlanSpot"/> of a vehicle to be sent later, a <see cref="FarmImplement"/>, <see cref="GrabbedField"/>, <see cref="GrabbedJob"/> or <see cref="PlannedStep"/>.</param>
     /// <param name="target">A <see cref="Vehicle"/>, <see cref="FarmImplement"/>, <see cref="FarmyardArea"/>, <see cref="FieldPixels"/> or <see cref="PlanSpot"/>.</param>
     /// <param name="spot">Where on the map, in map pixels, if it is over the map.</param>
-    /// <param name="detachFirst">Whether a vehicle takes off everything else before it attaches something.</param>
-    public IReadOnlyList<HudMenuItem> At(object inHand, object target, (double X, double Y)? spot, bool detachFirst) => (inHand, target) switch
+    public IReadOnlyList<HudMenuItem> At(object inHand, object target, (double X, double Y)? spot) => (inHand, target) switch
     {
-        (Vehicle vehicle, _) => Send(new DirectSpot(vehicle), target, spot, detachFirst),
-        (PlanSpot from, _) => Send(from, target, spot, detachFirst),
-        (FarmImplement implement, Vehicle vehicle) => ToAttach(new DirectSpot(vehicle), implement, detachFirst),
-        (FarmImplement implement, PlanSpot to) => ToAttach(to, implement, detachFirst),
-        (FarmImplement implement, FieldPixels field) when simulation.HolderOf(implement.Implement.Id) is { } holder && SpotOn(simulation.Field(field.Field.Id)!, spot) is var (x, y) =>
-            [Item("Leave here", new AddLeaveImplement(holder.Id, implement.Implement.Id, field.Field.Id, x, y), new DirectSpot(holder))],
-        (FarmImplement implement, FarmyardArea) when simulation.HolderOf(implement.Implement.Id) is { } holder =>
-            [Item("Detach in farmyard", new AddDetachImplement(holder.Id, implement.Implement.Id), new DirectSpot(holder))],
+        (Vehicle vehicle, _) => Send(spotOrders.Direct(vehicle), target, spot),
+        (PlanSpot from, _) => Send(from, target, spot),
+        (FarmImplement implement, Vehicle vehicle) => ToAttach(spotOrders.Direct(vehicle), implement),
+        (FarmImplement implement, PlanSpot to) => ToAttach(to, implement),
+        (FarmImplement implement, FieldPixels field) when HolderAt(implement) is { } holder && SpotOn(simulation.Field(field.Field.Id)!, spot) is var (x, y) =>
+            [Item("Leave here", new AddLeaveImplement(holder.Vehicle.Id, implement.Implement.Id, field.Field.Id, x, y), holder)],
+        (FarmImplement implement, FarmyardArea) when HolderAt(implement) is { } holder =>
+            [Item("Detach in farmyard", new AddDetachImplement(holder.Vehicle.Id, implement.Implement.Id), holder)],
         (GrabbedField grabbed, PlanSpot to) => InPlan(grabbed, to),
         (GrabbedJob grabbed, PlanSpot to) => !grabbed.IsQueuedFor(to.Vehicle) && OnJob(to, grabbed.Job, grabbed.Role) is { } item ? [item] : [],
         (PlannedStep moved, PlanSpot to) => ToMove(moved, to),
         _ => [],
     };
 
+    /// <summary>The place for an order to the vehicle that has an implement, if it still has it there.</summary>
+    private DirectSpot? HolderAt(FarmImplement implement) =>
+        simulation.HolderOf(implement.Implement.Id) is { } holder && spotOrders.Direct(holder) is var at && at.Mounted.Has(implement.Implement.Id) ? at : null;
+
     /// <summary>What a vehicle can do at something, as an order in that place of its queue.</summary>
-    private IReadOnlyList<HudMenuItem> Send(OrderSpot at, object target, (double X, double Y)? spot, bool detachFirst) => target switch
+    private IReadOnlyList<HudMenuItem> Send(OrderSpot at, object target, (double X, double Y)? spot) => target switch
     {
         FieldPixels field => OnField(at, simulation.Field(field.Field.Id)!, spot),
         FarmyardArea => farmyard.Visit(at).ToList(),
-        FarmImplement implement => ToAttach(at, implement, detachFirst),
+        FarmImplement implement => ToAttach(at, implement),
         _ => [],
     };
 
@@ -86,31 +89,25 @@ public sealed class DropOrders(FarmSimulation simulation, PlayerOrders orders, F
 
     private bool IsHarvested(FieldJob job) => simulation.Vehicles.Any(v => v.Tank is not null && v.Steps.Any(s => s is WorkField work && work.Job == job.Id));
 
-    /// <summary>Every place an implement fits, and what would make way for it.</summary>
-    private List<HudMenuItem> ToAttach(OrderSpot at, FarmImplement subject, bool detachFirst)
+    /// <summary>Every place an implement fits, and what would make way for it. If something else would stay attached, that can come off first.</summary>
+    private List<HudMenuItem> ToAttach(OrderSpot at, FarmImplement subject)
     {
-        var implement = subject.Implement;
-        var mounted = at.Mounted;
+        var (vehicle, implement, mounted) = (at.Vehicle, subject.Implement, at.Mounted);
         if (mounted.Has(implement.Id)) return [];
-        if (detachFirst) mounted = mounted.Items.Aggregate(mounted, (left, item) => left.Without(item.Implement.Id));
         var places = mounted.PlacesFor(implement).ToList();
-        return places.Select(place =>
+        var items = places.Select(place =>
         {
             var instead = mounted.At(place) is { } taken ? $" instead of {taken.Implement.Name}" : "";
-            return new HudMenuItem($"{(places.Count == 1 ? "Attach" : HudText.Name(place, simulation))}{instead}", () => Attach(place), at.Timing);
+            return new HudMenuItem($"{(places.Count == 1 ? "Attach" : HudText.Name(place, simulation))}{instead}", () => spotOrders.Give(at, spot => Attach(place, spot) with { At = spot.Place }), () => at.Timing);
         }).ToList();
+        var ownPlaces = places.Where(p => p.Carrier is null && mounted.With(implement, p).Items.Count > 1).ToList();
+        items.AddRange(ownPlaces.Select(place =>
+            new HudMenuItem($"Detach all, then attach{(ownPlaces.Count == 1 ? "" : $": {HudText.Name(place, simulation)}")}", () => spotOrders.Give(at, spot => CombinedOrders.DetachAll(vehicle, spot.Place, Attach(place, spot))), () => at.Timing)));
+        return items;
 
-        void Attach(MountPlace place)
-        {
-            var (vehicle, first) = (at.Vehicle, at.Place);
-            var commands = new List<Command>();
-            // For a direct order, whoever has it leaves it where it is.
-            if (at is DirectSpot && simulation.HolderOf(implement.Id) is { } holder && holder != vehicle) commands.Add(new AddDetachInPlace(holder.Id, implement.Id) { At = first });
-            var detaches = detachFirst ? CombinedOrders.DetachAll(vehicle, first) : [];
-            commands.AddRange(detaches);
-            commands.Add(new AddAttachImplement(vehicle.Id, implement.Id, place) { At = first.After(detaches.Count) });
-            orders.Give(commands);
-        }
+        // What comes later waits until nobody has it.
+        StepCommand Attach(MountPlace place, OrderSpot spot) =>
+            spot.Timing is OrderTiming.Replace or OrderTiming.First ? new TakeImplement(vehicle.Id, implement.Id, place) : new AddAttachImplement(vehicle.Id, implement.Id, place);
     }
 
     private List<HudMenuItem> InPlan(GrabbedField grabbed, PlanSpot to)
@@ -133,9 +130,9 @@ public sealed class DropOrders(FarmSimulation simulation, PlayerOrders orders, F
         {
             var commands = new List<Command> { isOwn ? new MoveStep(from.Id, id, position) : new GiveStep(from.Id, id, to.Vehicle.Id, to.Place) };
             // The step is the last one by then.
-            if (to.WaitUntilMs is { } untilMs) commands.Add(new AddWaitUntil(to.Vehicle.Id, untilMs) { At = new QueuePlace.InPlan(to.Vehicle.PlanCount - (isOwn ? 1 : 0)) });
+            if (to.WaitUntilMs is { } untilMs) commands.Add(new AddWaitUntil(to.Vehicle.Id, untilMs) { At = new QueuePlace.InQueue(to.Vehicle.Steps.Count - (isOwn ? 1 : 0)) });
             orders.Give(commands);
-        }, to.Timing)];
+        }, () => to.Timing)];
     }
 
     private static (double X, double Y)? SpotOn(FarmField field, (double X, double Y)? spot) => spot is var (x, y) && field.Has(x, y) ? (x, y) : null;
@@ -144,8 +141,8 @@ public sealed class DropOrders(FarmSimulation simulation, PlayerOrders orders, F
     private HudMenuItem JobItem(string text, StepCommand command, OrderSpot at, Func<GrabbedJob> given)
     {
         GrabbedJob? job = null;
-        return new HudMenuItem(text, () => job = orders.Give(command with { At = at.Place }) ? given() : null, at.Timing, Job: at is PlanSpot ? () => job : null);
+        return new HudMenuItem(text, () => job = spotOrders.Give(at, spot => command with { At = spot.Place }) ? given() : null, () => at.Timing, Job: at is PlanSpot ? () => job : null);
     }
 
-    private HudMenuItem Item(string text, StepCommand command, OrderSpot at) => new(text, () => orders.Give(command with { At = at.Place }), at.Timing);
+    private HudMenuItem Item(string text, StepCommand command, OrderSpot at) => new(text, () => spotOrders.Give(at, spot => command with { At = spot.Place }), () => at.Timing);
 }

@@ -2,9 +2,8 @@
 
 How the player gets field work done: vehicles, implements, jobs and the timeline. Queues, driving, shared jobs, following, waits, trailers, support jobs, blocking and the forecast are built. For now:
 
-- The interface only adds to the end of the plan. Direct orders have no controls yet (02, Giving orders).
 - Vehicles drive to the first farmyard only, and all implements are kept there.
-- Waits are for a job or a full trailer, without a time limit. A wait until a time comes only from leaving a gap in the plan (02, Giving orders).
+- Waits are for a job or a full trailer, without a time limit. A wait until a time comes only from leaving a gap in the planning view (02, Giving orders).
 - Headers can't be moved on trailers.
 - Every pixel of ripe crop gives the same amount of grain, set in the prototype's config.
 - Each implement works certain ground covers, listed in the prototype's config.
@@ -14,7 +13,7 @@ How the player gets field work done: vehicles, implements, jobs and the timeline
 - **The player plans and dispatches every job.** This is the core of what the player does. Automation may come later if it's needed.
 - **There are no drivers.** Nobody has to be hired, assigned or rested.
 - **Implements are separate from tractors.** While attached, an implement counts as part of its tractor, both on the map and in the timeline.
-- **Vehicles do exactly what the player says, within reason.** A tractor never fetches or swaps an implement on its own, and never takes one from another vehicle. Having the right one for each job is up to the player.
+- **Vehicles do exactly what the player says, within reason.** A tractor never fetches or swaps an implement on its own, and never takes one from another vehicle unless the player orders just that (Implements). Having the right one for each job is up to the player.
 - **Attaching and detaching** take a fixed time, in the farmyard and on a field alike. It belongs to the implement and is set in the config: 30 seconds for a trailer, 5 minutes for anything else (decided, 2026-12-28). Driving to the implement comes on top.
 - **Self-propelled machines,** such as combines, are the same kind of vehicle and are planned the same way.
 - **The timeline is a forecast,** not a guarantee. What actually happens is still deterministic.
@@ -30,6 +29,9 @@ How the player gets field work done: vehicles, implements, jobs and the timeline
 ## Implements (decided, 2026-12-27)
 
 - **The player chooses which implement a tractor attaches.** If another vehicle has it or is just attaching it, the tractor waits in the farmyard until it is free.
+- **Taking an implement from another vehicle** (decided, 2026-12-28): an order to attach it at once has the vehicle that has it detach it on the spot, before anything else it has to do. It keeps the rest of its queue, and work that needs the implement waits.
+  - It is refused while that vehicle is on a road.
+  - Attaching that comes later in the queue never takes an implement.
 - **Swapping:** if something is on the mounting point already, it comes off, as long as the tractor is in the farmyard. So does anything attached to it. The whole swap is one step and takes as long as attaching.
 - **Breaking off:** if the step is removed or no longer first before the time is up, nothing has changed.
 - **On a field,** the mounting point has to be free; otherwise the tractor waits and the timeline shows a warning.
@@ -61,15 +63,16 @@ For example, two cultivators share a job, a drill follows them, and a roller wai
 ## Queue and jobs (decided, 2026-12-27)
 
 - **Each vehicle owns an ordered queue of steps.** The queue is its row in the timeline.
-- **Direct orders and the plan** (decided, 2026-12-28): the queue starts with the player's direct orders, and the plan follows.
-  - A direct order is done at once. It takes the place of all direct orders that aren't finished, but never of the plan.
-  - The player can also add an order after the other direct ones, or anywhere in the plan.
-  - What is under way in the plan is broken off and taken up again later. The rest of the strip goes back to the job.
-  - The player can clear the plan. Direct orders stay.
-- **Planned work doesn't start with the wrong implements** (decided, 2026-12-28):
-  - It counts what the vehicle would have worked with when the direct order was given. If the working implements differ, the vehicle waits off the field, and the timeline shows a warning.
+- **Where an order goes** (decided, 2026-12-28): the player chooses every time. Once it is in the queue, a step is like any other, however it was given.
+  - **Replace:** at once, instead of everything in the queue.
+  - **First:** at once, in front of the rest. What is under way is broken off and taken up again later. The rest of the strip goes back to the job.
+  - **Last:** after everything else.
+  - **Planned:** at any place in the queue, in the planning view.
+- **An order can have several steps,** such as detaching everything. Either all of them are added or none, and a refused order changes nothing.
+- **Work doesn't start with the wrong implements** (decided, 2026-12-28), if they were changed by an order that came first or by another vehicle that took one.
+  - It counts what the vehicle would have worked with otherwise. If the working implements differ, the vehicle waits off the field, and the timeline shows a warning.
   - It goes on once they match, for example because the right one is back or the wrong one is switched off for the step, or when the player tells it to go on anyway.
-  - Work added after the direct order isn't checked, and neither is work behind a planned change of implements that the player adds, moves or removes.
+  - Work behind a change of implements that the player adds, moves or removes in the planning view isn't checked.
 - **A job is one pass over a whole field,** done with whatever the vehicle has attached. It asks for no kind of implement. The queue shows what will be used, worked out from the steps before it.
 - **A job belongs to a field.** It holds its settings (such as working depth) and the ground that is left. A work step is one vehicle's part in a job.
 - **The job outlives its vehicles.** If a vehicle breaks down or is sent elsewhere, the remaining ground stays in the job.
@@ -104,7 +107,7 @@ A trailer is collected by attaching it and then emptying at the farmyard.
 - **Quick to use:** dragging fields from the map into a vehicle's row in the planning view fills its queue.
 - **Work can be queued before the field is ready.** The vehicle waits for it at the entrance. Work that the forecast never sees becoming ready is marked.
 - **Changing the queue:** steps can be moved and removed. If the first step is no longer first, the vehicle breaks it off where it is and turns to the new one.
-- **Giving a step to another vehicle** (decided, 2026-12-28): it leaves one queue and enters the other's plan. Work stays on the same job, with nothing switched off. It is refused if the other vehicle couldn't be given such a step.
+- **Giving a step to another vehicle** (decided, 2026-12-28): it leaves one queue and enters the other's. Work stays on the same job, with nothing switched off. It is refused if the other vehicle couldn't be given such a step.
 
 ### Claiming ground
 

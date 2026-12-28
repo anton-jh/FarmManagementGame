@@ -40,8 +40,8 @@ public static class HudTheme
     public static readonly Color Drive = new("7d8a88");
     public static readonly Color Alert = new("f0876a");
 
-    /// <summary>Only for direct orders, and only for planned ones.</summary>
-    public static readonly Color Direct = new("ffc247"), Planned = new("6fb4f0");
+    /// <summary>Only for orders done at once, and only for those done later.</summary>
+    public static readonly Color AtOnce = new("ffc247"), Later = new("6fb4f0");
 
     private const int OrderEdgePx = 2;
 
@@ -51,11 +51,12 @@ public static class HudTheme
     /// <summary>The controls that look like buttons.</summary>
     private static readonly string[] ButtonTypes = ["Button", "MenuButton"];
 
-    /// <summary>A play sign for now, one behind a bar for after the others, and a clock for planned.</summary>
+    /// <summary>A play sign, in front of a bar for first and behind it for last, and a clock for planned.</summary>
     private static readonly (OrderTiming Timing, StringName Name, StringName Tag, StringName Menu, string Shape)[] Orders =
     [
-        (OrderTiming.Now, "Now", "NowTag", "NowMenu", "<path d='M4 2 L14 8 L4 14 Z' fill='{0}'/>"),
-        (OrderTiming.AfterDirect, "AfterDirect", "AfterDirectTag", "AfterDirectMenu", "<path d='M1 2 H4 V14 H1 Z M6 2 L15 8 L6 14 Z' fill='{0}'/>"),
+        (OrderTiming.Replace, "Replace", "ReplaceTag", "ReplaceMenu", "<path d='M4 2 L14 8 L4 14 Z' fill='{0}'/>"),
+        (OrderTiming.First, "First", "FirstTag", "FirstMenu", "<path d='M1 2 L10 8 L1 14 Z M12 2 H15 V14 H12 Z' fill='{0}'/>"),
+        (OrderTiming.Last, "Last", "LastTag", "LastMenu", "<path d='M1 2 H4 V14 H1 Z M6 2 L15 8 L6 14 Z' fill='{0}'/>"),
         (OrderTiming.Planned, "Planned", "PlannedTag", "PlannedMenu", "<circle cx='8' cy='8' r='6.2' fill='none' stroke='{0}' stroke-width='1.8'/><path d='M8 4.2 V8.4 H11' fill='none' stroke='{0}' stroke-width='1.8'/>"),
     ];
 
@@ -81,7 +82,7 @@ public static class HudTheme
         theme.SetStylebox("panel", "PanelContainer", Box(Surface, 12, border: true));
         AddPanel(theme, BottomBar, Box(new Color(Surface, 1), 0, border: false));
         var planningBar = Box(new Color(Surface, 1), 0, border: false);
-        (planningBar.BorderWidthTop, planningBar.BorderColor) = (3, Planned);
+        (planningBar.BorderWidthTop, planningBar.BorderColor) = (3, Later);
         AddPanel(theme, PlanningBar, planningBar);
         AddPanel(theme, Tag, Box(new Color(Surface, 0.9f), 6, border: false));
         var hoverTag = Box(Hover, 6, border: true);
@@ -116,7 +117,7 @@ public static class HudTheme
         }
 
         theme.SetTypeVariation(PlanToggle, "Button");
-        var planToggled = Box(Planned, 5, border: false);
+        var planToggled = Box(Later, 5, border: false);
         planToggled.ContentMarginLeft = planToggled.ContentMarginRight = 11;
         foreach (var state in new[] { "pressed", "hover_pressed" }) theme.SetStylebox(state, PlanToggle, planToggled);
 
@@ -172,7 +173,7 @@ public static class HudTheme
         return box;
     }
 
-    /// <summary>The edge shows when an order takes effect: solid for direct orders and dashed for planned ones.</summary>
+    /// <summary>The edge shows when an order takes effect: dashed for planned ones and solid for all others.</summary>
     private static StyleBox OrderBox(OrderTiming timing, int margin)
     {
         var colour = OrderMark.Colour(timing);

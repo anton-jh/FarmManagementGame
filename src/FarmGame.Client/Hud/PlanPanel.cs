@@ -9,7 +9,7 @@ namespace FarmGame.Client.Hud;
 
 /// <summary>
 /// The planning view's side: how the selected vehicle is after the selected step, its queue, and what can be added
-/// there. Without a selected step, that is the end of its plan.
+/// there. Without a selected step, that is the end of its queue.
 /// </summary>
 public sealed partial class PlanPanel : PanelContainer
 {
@@ -67,7 +67,7 @@ public sealed partial class PlanPanel : PanelContainer
         Refresh();
     }
 
-    /// <summary>The place in the queue of the selected step, or null for the end of the plan.</summary>
+    /// <summary>The place in the queue of the selected step, or null for its end.</summary>
     private int? SelectedPlace(Vehicle vehicle)
     {
         for (var i = 0; i < vehicle.Steps.Count; i++)
@@ -91,8 +91,7 @@ public sealed partial class PlanPanel : PanelContainer
         {
             var step = vehicle.Steps[i];
             var (time, isAlert) = HudText.StepTime(step, vehicle, _orders, _simulation);
-            var isPlanned = i >= vehicle.DirectCount;
-            return new QueueRow<StepId>(step.Id, HudText.Name(vehicle, i, _simulation), time, isAlert, isPlanned && i > vehicle.DirectCount, isPlanned && i < vehicle.Steps.Count - 1, Switches(vehicle, i), OrderMark.Of(vehicle, i));
+            return new QueueRow<StepId>(step.Id, HudText.Name(vehicle, i, _simulation), time, isAlert, i > 0, i < vehicle.Steps.Count - 1, Switches(vehicle, i));
         });
 
         _addHeading.Text = selected is { } place ? $"Add after {HudText.Name(vehicle.Steps[place], _simulation)}" : "Add at the end";
@@ -109,7 +108,7 @@ public sealed partial class PlanPanel : PanelContainer
             var selected = SelectedPlace(vehicle) is { } place ? vehicle.Steps[place] : null;
             var last = selected is null ? entries.LastOrDefault() : entries.LastOrDefault(e => e.Step?.Id == selected.Id);
             var after = last?.After ?? atStart;
-            var name = selected is null ? "its plan" : HudText.Name(selected, _simulation);
+            var name = selected is null ? "its queue" : HudText.Name(selected, _simulation);
             _when.Text = last switch
             {
                 null when selected is null => "Now",
@@ -141,7 +140,7 @@ public sealed partial class PlanPanel : PanelContainer
     {
         var place = 0;
         while (place < vehicle.Steps.Count && vehicle.Steps[place].Id != step) place++;
-        return new MoveStep(vehicle.Id, step, Math.Clamp(place + places, Math.Min(vehicle.DirectCount, vehicle.Steps.Count - 1), Math.Max(0, vehicle.Steps.Count - 1)));
+        return new MoveStep(vehicle.Id, step, Math.Clamp(place + places, 0, Math.Max(0, vehicle.Steps.Count - 1)));
     });
 
     /// <summary>Every implement that can go on the vehicle there, with the vehicle that has it now. One that can go in several places is listed for each.</summary>

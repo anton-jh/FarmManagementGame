@@ -36,7 +36,7 @@ public sealed partial class MapLabels : Control
            select (side.X, side.Y, step * StepPx),
     ];
 
-    private enum Look { Normal, Hovered, Front, DropNow, DropAfterDirect, DropPlanned }
+    private enum Look { Normal, Hovered, Front, DropReplace, DropFirst, DropLast, DropPlanned }
 
     private sealed class Entry
     {
@@ -150,8 +150,9 @@ public sealed partial class MapLabels : Control
     {
         _hoveredLook = dropTiming switch
         {
-            OrderTiming.Now => Look.DropNow,
-            OrderTiming.AfterDirect => Look.DropAfterDirect,
+            OrderTiming.Replace => Look.DropReplace,
+            OrderTiming.First => Look.DropFirst,
+            OrderTiming.Last => Look.DropLast,
             OrderTiming.Planned => Look.DropPlanned,
             _ => Look.Hovered,
         };
@@ -283,8 +284,9 @@ public sealed partial class MapLabels : Control
         {
             Look.Front => HudTheme.FrontTag,
             Look.Hovered => HudTheme.HoverTag,
-            Look.DropNow => HudTheme.TagOf(OrderTiming.Now),
-            Look.DropAfterDirect => HudTheme.TagOf(OrderTiming.AfterDirect),
+            Look.DropReplace => HudTheme.TagOf(OrderTiming.Replace),
+            Look.DropFirst => HudTheme.TagOf(OrderTiming.First),
+            Look.DropLast => HudTheme.TagOf(OrderTiming.Last),
             Look.DropPlanned => HudTheme.TagOf(OrderTiming.Planned),
             _ => HudTheme.Tag,
         };

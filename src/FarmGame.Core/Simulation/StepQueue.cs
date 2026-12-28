@@ -4,8 +4,8 @@ using FarmGame.Core.FieldWork;
 namespace FarmGame.Core.Simulation;
 
 /// <summary>
-/// What a vehicle is to do, in order: the player's direct orders first, then the plan (07, Queue and jobs). Before a
-/// direct order comes in front of planned field work, the work notes what it was planned with.
+/// What a vehicle is to do, in order (07, Queue and jobs). When an order that changes the implements comes in front,
+/// the field work behind it notes what it was planned with.
 /// </summary>
 internal sealed class StepQueue(FarmSimulation farm)
 {
@@ -15,21 +15,17 @@ internal sealed class StepQueue(FarmSimulation farm)
         : this(farm)
     {
         _steps.AddRange(other._steps);
-        DirectCount = other.DirectCount;
     }
 
     public IReadOnlyList<VehicleStep> Steps => _steps;
 
-    /// <summary>How many of the steps are direct orders. They come first.</summary>
-    public int DirectCount { get; private set; }
-
-    public int PlanCount => _steps.Count - DirectCount;
-
     /// <summary>How many steps come before a new one in this place.</summary>
     public int IndexOf(QueuePlace place) => place switch
     {
-        QueuePlace.Direct direct => direct.AfterOthers ? DirectCount : 0,
-        QueuePlace.InPlan inPlan => DirectCount + (inPlan.Position ?? PlanCount),
+        QueuePlace.Replace => 0,
+        // Behind nothing that is there, this is the front.
+        QueuePlace.First first => _steps.FindIndex(s => s.Id == first.Behind) + 1,
+        QueuePlace.InQueue inQueue => inQueue.Position ?? _steps.Count,
         _ => throw new ArgumentException($"Unknown place {place}.", nameof(place)),
     };
 
@@ -47,22 +43,16 @@ internal sealed class StepQueue(FarmSimulation farm)
     };
 
     /// <param name="mounted">What is attached now.</param>
-    public void Add(VehicleStep step, QueuePlace place, MountedImplements mounted)
+    public void Add(IReadOnlyList<VehicleStep> steps, QueuePlace place, MountedImplements mounted)
     {
-        if (place is QueuePlace.Direct direct)
-        {
-            NotePlannedImplements(mounted);
-            if (!direct.AfterOthers)
-            {
-                _steps.RemoveRange(0, DirectCount);
-                DirectCount = 0;
-            }
-            _steps.Insert(DirectCount++, step);
-            return;
-        }
         var index = IndexOf(place);
-        _steps.Insert(index, step);
-        if (ChangesImplements(step)) ForgetPlannedImplements(index);
+        if (place is QueuePlace.Replace) _steps.Clear();
+        else if (steps.Any(ChangesImplements))
+        {
+            if (place is QueuePlace.First) NotePlannedImplements(index, mounted);
+            else ForgetPlannedImplements(index);
+        }
+        _steps.InsertRange(index, steps);
     }
 
     public void Remove(Predicate<VehicleStep> which)
@@ -72,47 +62,35 @@ internal sealed class StepQueue(FarmSimulation farm)
             var step = _steps[i];
             if (!which(step)) continue;
             _steps.RemoveAt(i);
-            if (i < DirectCount) DirectCount--;
-            else if (ChangesImplements(step)) ForgetPlannedImplements(i);
+            if (ChangesImplements(step)) ForgetPlannedImplements(i);
         }
     }
 
-    public void RemoveFirst()
-    {
-        _steps.RemoveAt(0);
-        if (DirectCount > 0) DirectCount--;
-    }
-
-    public void RemovePlan() => _steps.RemoveRange(DirectCount, PlanCount);
+    public void RemoveFirst() => _steps.RemoveAt(0);
 
     public void Replace(VehicleStep step, VehicleStep by) => _steps[_steps.IndexOf(step)] = by;
 
-    /// <summary>Moves a step. It becomes a direct order in front of one, and part of the plan behind a planned step.</summary>
-    /// <param name="position">Counted from 0 over the whole queue.</param>
+    /// <param name="position">Counted from 0.</param>
     public void Move(VehicleStep step, int position)
     {
         var from = _steps.IndexOf(step);
-        var wasDirect = from < DirectCount;
         _steps.RemoveAt(from);
-        if (wasDirect) DirectCount--;
-        var isDirect = position < DirectCount || (position == DirectCount && wasDirect);
         _steps.Insert(position, step);
-        if (isDirect) DirectCount++;
-        if (from != position && !(wasDirect && isDirect) && ChangesImplements(step)) ForgetPlannedImplements(Math.Min(from, position));
+        if (from != position && ChangesImplements(step)) ForgetPlannedImplements(Math.Min(from, position));
     }
 
-    /// <summary>Has planned work from this place in the queue on go ahead with whatever is attached by then.</summary>
+    /// <summary>Has work from this place in the queue on go ahead with whatever is attached by then.</summary>
     public void ForgetPlannedImplements(int from)
     {
-        for (var i = Math.Max(from, DirectCount); i < _steps.Count; i++)
+        for (var i = from; i < _steps.Count; i++)
             if (_steps[i] is WorkField { PlannedWith: not null } work) _steps[i] = work with { PlannedWith = null };
     }
 
-    private void NotePlannedImplements(MountedImplements mounted)
+    private void NotePlannedImplements(int from, MountedImplements mounted)
     {
         for (var i = 0; i < _steps.Count; i++)
         {
-            if (i >= DirectCount && _steps[i] is WorkField { PlannedWith: null } work)
+            if (i >= from && _steps[i] is WorkField { PlannedWith: null } work)
                 _steps[i] = work with { PlannedWith = mounted.Items.Where(m => m.Implement.Work is not null).Select(m => m.Implement.Id).ToValueList() };
             mounted = MountedAfter(mounted, _steps[i]);
         }

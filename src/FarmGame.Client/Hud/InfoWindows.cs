@@ -17,6 +17,7 @@ public sealed partial class InfoWindows : Control
 
     private readonly FarmSimulation _simulation;
     private readonly PlayerOrders _orders;
+    private readonly SpotOrders _spotOrders;
     private readonly Planning _planning;
     private readonly VehicleMenu _menu;
     private readonly OrderDrag _drag;
@@ -32,10 +33,11 @@ public sealed partial class InfoWindows : Control
     private ulong _escapedAtMs;
 
     /// <param name="keepClearOf">What else is shown over the map where windows can be.</param>
-    public InfoWindows(FarmSimulation simulation, PlayerOrders orders, Planning planning, VehicleMenu menu, OrderDrag drag, HeightField heights, MachineModels models, IReadOnlyList<Control> keepClearOf)
+    public InfoWindows(FarmSimulation simulation, PlayerOrders orders, SpotOrders spotOrders, Planning planning, VehicleMenu menu, OrderDrag drag, HeightField heights, MachineModels models, IReadOnlyList<Control> keepClearOf)
     {
         _simulation = simulation;
         _orders = orders;
+        _spotOrders = spotOrders;
         _planning = planning;
         _menu = menu;
         _drag = drag;
@@ -55,7 +57,7 @@ public sealed partial class InfoWindows : Control
     public Vehicle? FrontVehicle => FrontSubject as Vehicle;
 
     /// <param name="spot">Where the player clicked on the map for it, if they did.</param>
-    public InfoWindow Open(Vehicle vehicle, Vector2? spot = null) => Open(vehicle, spot, () => new VehicleWindow(vehicle, _simulation, _orders, _planning, _models, _drag));
+    public InfoWindow Open(Vehicle vehicle, Vector2? spot = null) => Open(vehicle, spot, () => new VehicleWindow(vehicle, _simulation, _orders, _spotOrders, _planning, _models, _drag));
 
     /// <inheritdoc cref="Open(Vehicle, Vector2?)"/>
     public InfoWindow Open(FarmImplement implement, Vector2? spot = null) => Open(implement, spot, () => new ImplementWindow(implement, _simulation, _orders));

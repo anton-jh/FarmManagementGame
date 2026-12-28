@@ -31,9 +31,6 @@ public sealed partial class PlayerOrders : Node
     /// <summary>Raised when the forecast shows that something is wrong with work or a wait just queued, or that something will stand in the way of work for good.</summary>
     public event Action<Vehicle, ForecastEntry>? Warned;
 
-    /// <summary>Where a direct order given now goes: at once, or after the other direct ones while Shift is held.</summary>
-    public static QueuePlace.Direct DirectPlace => Input.IsKeyPressed(Key.Shift) ? QueuePlace.AfterDirect : QueuePlace.Now;
-
     /// <summary>What the vehicles will do, or null until the first forecast is ready or if it failed.</summary>
     public Forecast? Forecast { get; private set; }
 
@@ -55,20 +52,29 @@ public sealed partial class PlayerOrders : Node
             refusal = _simulation.Apply(command);
             if (refusal is not null) break;
             isAnyApplied = true;
+            var steps = StepsOf(command);
             VehicleId? hasNewStep = command switch
             {
-                AddJob or JoinJob or AddWaitForJob or AddWaitForTrailer or AddSupportJob => ((StepCommand)command).Vehicle,
+                QueueCommand add when steps.Any(s => s is AddJob or JoinJob or AddWaitForJob or AddWaitForTrailer or AddSupportJob) => add.Vehicle,
                 GiveStep give => give.To,
                 _ => null,
             };
-            if (hasNewStep is { } to && _simulation.Vehicles.First(v => v.Id == to) is { Steps.Count: > 0 } vehicle) _unchecked.Add((vehicle, vehicle.Steps.MaxBy(s => s.Id.Value)!.Id));
-            _hasNewObstacle |= command is AddDriveToSpot or AddLeaveImplement or AddDetachInPlace;
+            if (hasNewStep is { } to) _unchecked.Add((_simulation.Vehicles.First(v => v.Id == to), _simulation.LastStep));
+            _hasNewObstacle |= steps.Any(s => s is AddDriveToSpot or AddLeaveImplement or AddDetachInPlace or TakeImplement);
         }
         if (isAnyApplied) StartForecast();
         Given?.Invoke(refusal);
         foreach (var job in _simulation.AbandonedJobs().Except(abandonedBefore)) JobAbandoned?.Invoke(job);
         return refusal is null;
     }
+
+    /// <summary>What a command adds to a queue, one by one.</summary>
+    public static IReadOnlyList<StepCommand> StepsOf(Command command) => command switch
+    {
+        AddSteps several => several.Steps,
+        StepCommand one => [one],
+        _ => [],
+    };
 
     public override void _Process(double delta)
     {

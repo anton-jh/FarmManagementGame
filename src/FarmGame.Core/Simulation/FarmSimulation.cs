@@ -214,6 +214,9 @@ public sealed class FarmSimulation
         return null;
     }
 
+    /// <summary>Why adding something to a vehicle's queue would be refused now, or null if it wouldn't.</summary>
+    public string? ProblemWith(QueueCommand command) => _stepCommands.ProblemWith(command, Vehicle(command.Vehicle));
+
     private string? Apply(AddVehicle command)
     {
         if (TypeOf(command.Type) is not { } type) return $"There is no vehicle type '{command.Type}'.";
@@ -255,19 +258,19 @@ public sealed class FarmSimulation
         VehicleStep? StepWith(StepId id) => vehicle.Steps.FirstOrDefault(s => s.Id == id);
         switch (command)
         {
-            case StepCommand add:
+            case QueueCommand add:
                 return _stepCommands.Apply(add, vehicle);
             case RemoveStep remove:
                 if (StepWith(remove.Step) is not { } removed) return stepIsGone;
                 vehicle.Remove(s => s == removed);
                 return null;
-            case ClearPlan:
-                if (!vehicle.HasPlan) return $"{vehicle.Name} has no plan.";
-                vehicle.ClearPlan();
+            case ClearQueue:
+                if (vehicle.Steps.Count == 0) return $"{vehicle.Name} has nothing to do.";
+                vehicle.Remove(_ => true);
                 return null;
-            case ContinuePlan:
-                if (!vehicle.Steps.Any(s => s is WorkField { PlannedWith: not null })) return $"{vehicle.Name} already goes on with its plan.";
-                vehicle.ContinuePlan();
+            case ContinueWork:
+                if (!vehicle.Steps.Any(s => s is WorkField { PlannedWith: not null })) return $"{vehicle.Name} already goes on with its work.";
+                vehicle.ContinueWork();
                 return null;
             case GiveStep give:
                 if (StepWith(give.Step) is not { } given) return stepIsGone;
@@ -313,6 +316,9 @@ public sealed class FarmSimulation
 
     /// <summary>Tells the player about a vehicle on a field.</summary>
     internal void Raise(AlertKind kind, Vehicle vehicle, FieldId field) => _alerts.Add(new Alert(NowMs, kind, vehicle.Id, field, vehicle.Tank?.Grams ?? 0));
+
+    /// <summary>The step added last, whether or not it is done.</summary>
+    public StepId LastStep => new(_stepsAdded);
 
     internal StepId NextStep() => new(++_stepsAdded);
 
