@@ -27,6 +27,8 @@ dotnet run --project src/FarmGame.Client
 
 The game doesn't start if the build fails. Only the Debug configuration can be run this way.
 
+It opens in windowed full screen: a window without borders that fills the screen. Alt+F4 closes it on Windows.
+
 ## Controls
 
 | Input | Action |
