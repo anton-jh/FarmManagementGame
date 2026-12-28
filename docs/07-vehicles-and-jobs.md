@@ -203,8 +203,13 @@ Anything standing still on a field blocks work. Anything driving through doesn't
 
 - **Vehicles prefer roads.** A route's cost is its driving time, and time on a field counts several times over. Vehicles are also slower on fields than on roads.
 - **Crossing a field isn't forbidden.** It happens when the way by road is much longer, for example to a field right behind another one.
+- **On the field it is already on, a vehicle stays there** (decided, 2026-12-29). It doesn't cut over a neighbouring field, and takes the road only when that is faster and ruins no more crop.
+  - It also leaves the field when there is no way within it, or when that way goes through a good stretch of standing crop that another way spares.
 - **When crossing, vehicles keep to the headland.** Driving further inside costs more again.
-- **Standing crops are avoided.** Driving through one costs more still, so it happens only when there is hardly any other way. The wheels destroy the crop they run over.
+- **What is on the ground counts too** (decided, 2026-12-29). Each ground cover has a weight in the config, whoever left it. Stubble and drilled ground cost the least.
+  - **Cultivated ground costs more,** so that vehicles don't press soil that has just been loosened. A cultivated headland costs as much as the inside of a stubble field, so a vehicle on the stubble stays there.
+  - **Standing crops cost the most.** Vehicles drive through one only when there is hardly any other way. The wheels destroy the crop they run over.
+  - The weights stand in for the state of the soil until there is a soil model.
 - Vehicles never cross a boundary or an island. They go between roads and fields only where there is access (02, Access).
 - Speed is constant on each surface. The weights, the headland's width and the speeds are placeholders to tune.
 

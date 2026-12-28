@@ -4,7 +4,7 @@ using FarmGame.Core.Maps.Content;
 namespace FarmGame.Core.Routing;
 
 /// <summary>
-/// Finds the cheapest way through a <see cref="TravelGraph"/> for the crops standing now. Equal costs are decided by
+/// Finds the cheapest way through a <see cref="TravelGraph"/> for the ground as it is now. Equal costs are decided by
 /// the graph's numbering, so the same question always has the same answer. Keeps its working memory between searches,
 /// so it must not be used by two threads at once.
 /// </summary>
@@ -21,6 +21,9 @@ internal sealed class RouteSearch
     private readonly TravelGraph _graph;
     private readonly DrivingRules _rules;
     private readonly GroundLayer _ground;
+
+    // Weighted for where on a field a way goes, as its cost is. What is on the ground only makes a way cost more, so this
+    // gives the least that is left.
     private readonly WaysToRoad _toRoad;
     private readonly LastStretch _lastStretch;
 
@@ -34,7 +37,7 @@ internal sealed class RouteSearch
     private int _searches;
 
     public RouteSearch(TravelGraph graph, DrivingRules rules, GroundLayer ground)
-        : this(graph, rules, ground, new WaysToRoad(graph, rules))
+        : this(graph, rules, ground, new WaysToRoad(graph, cell => rules.WeightOf(cell.IsHeadland)))
     {
     }
 
@@ -84,7 +87,29 @@ internal sealed class RouteSearch
     /// The vertices of the cheapest way to the nearest goal, both ends included. Looks first where the cost so far plus
     /// the least it can still cost is lowest.
     /// </summary>
-    public List<int> Find(Place from, DrivingSpeeds speeds, Goal goal)
+    public List<int> Find(Place from, DrivingSpeeds speeds, Goal goal) =>
+        Find(from, speeds, goal, -1) ?? throw new InvalidOperationException($"There is no way from {from}.");
+
+    /// <summary>Like <see cref="Find(Place, DrivingSpeeds, Goal)"/>, but never leaves the field that both ends are on. Null if there is no such way.</summary>
+    public List<int>? FindWithinField(GroundPlace from, DrivingSpeeds speeds, Goal goal) => Find(from, speeds, goal, _graph.Cells[goal.Cell].Field);
+
+    /// <summary>How much of a way goes through a standing crop, in map pixels.</summary>
+    public double CropPx(List<int> vertices)
+    {
+        var cropPx = 0.0;
+        for (var i = 1; i < vertices.Count; i++)
+        {
+            var (from, to) = (_graph.Positions[vertices[i - 1]], _graph.Positions[vertices[i]]);
+            var lengthPx = Math.Sqrt((to.X - from.X) * (to.X - from.X) + (to.Y - from.Y) * (to.Y - from.Y));
+            cropPx += lengthPx * ((IsCrop(vertices[i - 1]) ? 0.5 : 0) + (IsCrop(vertices[i]) ? 0.5 : 0));
+        }
+        return cropPx;
+
+        bool IsCrop(int vertex) => _graph.CellOf(vertex) is var cell and >= 0 && _ground[_graph.Cells[cell].X, _graph.Cells[cell].Y].IsStandingCrop();
+    }
+
+    /// <param name="onlyField">The index of a field to stay on, or -1.</param>
+    private List<int>? Find(Place from, DrivingSpeeds speeds, Goal goal, int onlyField)
     {
         _searches++;
         _open.Clear();
@@ -142,10 +167,11 @@ internal sealed class RouteSearch
             else
             {
                 var cell = _graph.CellOf(vertex);
-                foreach (var b in _graph.AccessesOf(cell)) Reach(_graph.AccessVertex(b), vertex, _cost[vertex] + _graph.LengthOf(_graph.Accesses[b]) * fieldCost);
+                if (onlyField < 0)
+                    foreach (var b in _graph.AccessesOf(cell)) Reach(_graph.AccessVertex(b), vertex, _cost[vertex] + _graph.LengthOf(_graph.Accesses[b]) * fieldCost);
                 var weight = costs.WeightOf(cell);
                 foreach (var next in _graph.Neighbours(cell))
-                    if (!IsDone(_graph.CellVertex(next.Cell))) Reach(_graph.CellVertex(next.Cell), vertex, _cost[vertex] + costs.To(next, weight));
+                    if ((onlyField < 0 || _graph.Cells[next.Cell].Field == onlyField) && !IsDone(_graph.CellVertex(next.Cell))) Reach(_graph.CellVertex(next.Cell), vertex, _cost[vertex] + costs.To(next, weight));
             }
 
             void Along(int segment, int stop, int step)
@@ -156,7 +182,7 @@ internal sealed class RouteSearch
                 Reach(next.Vertex, vertex, _cost[vertex] + Math.Abs(next.DistancePx - stops[stop].DistancePx) * roadCost);
             }
         }
-        throw new InvalidOperationException($"There is no way from {from}.");
+        return null;
 
         void Reach(int vertex, int previous, double cost)
         {
@@ -185,6 +211,7 @@ internal sealed class RouteSearch
             var (x, y) = _graph.Positions[vertex];
             double dx = Math.Clamp(x, area.Left, area.Right) - x, dy = Math.Clamp(y, area.Top, area.Bottom) - y;
             var left = Math.Sqrt(dx * dx + dy * dy);
+            if (onlyField >= 0) return left * fieldCost;
             var toRoad = _toRoad.OfVertex(vertex);
             // Either the way gets to a road and leaves it again, or from ground, all of it is over ground.
             var least = left * leastCost + (toRoad + area.FromRoadPx) * (fieldCost - leastCost);

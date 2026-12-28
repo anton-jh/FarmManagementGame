@@ -13,7 +13,7 @@ public sealed class RouteSearchTests
 {
     private const int Width = 700, Height = 700, FieldPx = 200, FieldsDown = 3;
 
-    private static readonly DrivingRules Rules = new(3, 4, 4, 5, 12);
+    private static readonly DrivingRules Rules = new(3, 4, new GroundWeights(1, 4, 1, 8, 8), 2.5, 12);
 
     /// <summary>Three columns of fields with slanted edges, each with a road beside it. Some fields are reached only across others.</summary>
     private static CheckedMap Map(Random random)
@@ -58,7 +58,12 @@ public sealed class RouteSearchTests
             var map = Map(random);
             var ground = new GroundLayer(Width, Height);
             foreach (var field in map.Fields.Fields)
-                ground.Set(new FieldLines(field.Pixels, WorkDirection.For(field.Field), 1, Width).Cells, random.Next(3) == 0 ? GroundCover.RipeCrop : GroundCover.Stubble);
+            {
+                // Half worked, as while a job is going on.
+                var cells = new FieldLines(field.Pixels, WorkDirection.For(field.Field), 1, Width).Cells;
+                ground.Set(cells[..(cells.Length / 2)], (GroundCover)random.Next(1, 6));
+                ground.Set(cells[(cells.Length / 2)..], (GroundCover)random.Next(1, 6));
+            }
             var graph = new TravelGraph(map, Rules.HeadlandMetres);
             var search = new RouteSearch(graph, Rules, ground);
             var speeds = new DrivingSpeeds(random.Next(20, 50), random.Next(8, 20));
@@ -76,6 +81,17 @@ public sealed class RouteSearchTests
                 // Vehicles mostly drive to ground.
                 var spot = graph.CellVertex(random.Next(graph.Cells.Length));
                 if (double.IsFinite(costs[spot])) AssertCheapest(search.At(spot));
+
+                // Between two places on one field, without leaving it.
+                var field = graph.Cells[graph.CellOf(spot)].Field;
+                var other = Enumerable.Range(0, 50).Select(_ => graph.CellVertex(random.Next(graph.Cells.Length))).FirstOrDefault(v => graph.Cells[graph.CellOf(v)].Field == field, spot);
+                var inside = ways.Select((next, v) => IsInside(v) ? next.Where(w => IsInside(w.To)).ToList() : []).ToArray();
+                var within = search.FindWithinField((GroundPlace)PlaceOf(graph, spot), speeds, search.At(other));
+                Assert.NotNull(within);
+                Assert.All(within, v => Assert.True(IsInside(v)));
+                Assert.Equal(CheapestFrom(spot, inside)[other], within.Zip(within.Skip(1), (a, b) => inside[a].Where(w => w.To == b).Min(w => w.Cost)).Sum(), 9);
+
+                bool IsInside(int v) => graph.CellOf(v) is var c and >= 0 && graph.Cells[c].Field == field;
 
                 void AssertCheapest(RouteSearch.Goal goal)
                 {
@@ -148,7 +164,7 @@ public sealed class RouteSearchTests
             ways[b].Add((a, cost));
         }
         double roadCost = 1 / speeds.RoadKmPerHour, fieldCost = Rules.FieldWeight / speeds.FieldKmPerHour;
-        double WeightOf(TravelGraph.Cell cell) => (cell.IsHeadland ? 1 : Rules.AwayFromHeadlandWeight) * (ground[cell.X, cell.Y] == GroundCover.RipeCrop ? Rules.StandingCropWeight : 1);
+        double WeightOf(TravelGraph.Cell cell) => (cell.IsHeadland ? 1 : Rules.AwayFromHeadlandWeight) * Rules.GroundWeights.Of(ground[cell.X, cell.Y]);
 
         foreach (var stops in graph.Stops)
             for (var i = 1; i < stops.Length; i++) Add(stops[i - 1].Vertex, stops[i].Vertex, (stops[i].DistancePx - stops[i - 1].DistancePx) * roadCost);

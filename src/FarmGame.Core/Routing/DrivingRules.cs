@@ -1,3 +1,5 @@
+using FarmGame.Core.Ground;
+
 namespace FarmGame.Core.Routing;
 
 /// <summary>
@@ -6,12 +8,26 @@ namespace FarmGame.Core.Routing;
 /// </summary>
 /// <param name="FieldWeight">For any driving on a field.</param>
 /// <param name="AwayFromHeadlandWeight">Also for driving further than <paramref name="HeadlandMetres"/> from the field's edge.</param>
-/// <param name="StandingCropWeight">Also for driving through a standing crop.</param>
+/// <param name="GroundWeights">Also for what is on the ground.</param>
 /// <param name="SupportStandingCropWeight">Also for driving through a standing crop on a support job.</param>
-public sealed record DrivingRules(double FieldWeight, double AwayFromHeadlandWeight, double StandingCropWeight, double SupportStandingCropWeight, double HeadlandMetres)
+public sealed record DrivingRules(double FieldWeight, double AwayFromHeadlandWeight, GroundWeights GroundWeights, double SupportStandingCropWeight, double HeadlandMetres)
 {
-    /// <summary>What driving on ground without a crop counts, on top of <see cref="FieldWeight"/>.</summary>
+    /// <summary>What driving counts for where on a field it is, on top of <see cref="FieldWeight"/>.</summary>
     internal double WeightOf(bool isHeadland) => isHeadland ? 1 : AwayFromHeadlandWeight;
+}
+
+/// <summary>How much driving over each ground cover is avoided. 1 is not at all.</summary>
+public sealed record GroundWeights(double Stubble, double Cultivated, double Drilled, double YoungCrop, double RipeCrop)
+{
+    internal double Of(GroundCover cover) => cover switch
+    {
+        GroundCover.Stubble => Stubble,
+        GroundCover.Cultivated => Cultivated,
+        GroundCover.Drilled => Drilled,
+        GroundCover.YoungCrop => YoungCrop,
+        GroundCover.RipeCrop => RipeCrop,
+        _ => throw new ArgumentOutOfRangeException(nameof(cover), cover, "Not the ground of a field."),
+    };
 }
 
 /// <summary>How a vehicle drives when it isn't working.</summary>

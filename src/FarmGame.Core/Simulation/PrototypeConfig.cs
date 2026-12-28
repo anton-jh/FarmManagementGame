@@ -57,8 +57,11 @@ public sealed record PrototypeConfig(
     private string? Validate()
     {
         if (ForecastDays is < 1 or > 3650) return $"'forecastDays' must be from 1 to 3650, got {ForecastDays.ToString(Inv)}.";
-        foreach (var (name, weight) in new[] { ("fieldWeight", Driving.FieldWeight), ("awayFromHeadlandWeight", Driving.AwayFromHeadlandWeight), ("standingCropWeight", Driving.StandingCropWeight), ("supportStandingCropWeight", Driving.SupportStandingCropWeight) })
+        foreach (var (name, weight) in new[] { ("fieldWeight", Driving.FieldWeight), ("awayFromHeadlandWeight", Driving.AwayFromHeadlandWeight), ("supportStandingCropWeight", Driving.SupportStandingCropWeight) })
             if (!(weight >= 1) || !double.IsFinite(weight)) return $"'driving' must have a '{name}' of at least 1, got {weight.ToString(Inv)}.";
+        foreach (var cover in Enum.GetValues<GroundCover>())
+            if (cover != GroundCover.Unfarmed && Driving.GroundWeights.Of(cover) is var weight && (!(weight >= 1) || !double.IsFinite(weight)))
+                return $"'groundWeights' must have a '{JsonNamingPolicy.CamelCase.ConvertName(cover.ToString())}' of at least 1, got {weight.ToString(Inv)}.";
         if (!IsPositive(Driving.HeadlandMetres)) return $"'driving' must have a positive 'headlandMetres', got {Driving.HeadlandMetres.ToString(Inv)}.";
         if (!IsPositive(Grain.YieldKgPerHa)) return $"'grain' must have a positive 'yieldKgPerHa', got {Grain.YieldKgPerHa.ToString(Inv)}.";
         if (!IsPositive(Grain.KgPerCubicMetre)) return $"'grain' must have a positive 'kgPerCubicMetre', got {Grain.KgPerCubicMetre.ToString(Inv)}.";

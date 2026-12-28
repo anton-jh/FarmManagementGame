@@ -1,9 +1,8 @@
 namespace FarmGame.Core.Routing;
 
 /// <summary>
-/// The least way over ground between everywhere and a road, in map pixels, weighted as a route's cost is without any
-/// crops. Crops only make a way cost more, so a search can use it for the least that is left. Never changes, so copies
-/// of a simulation share it.
+/// The least way over ground between everywhere and a road, in map pixels, with some ground counting more
+/// than other ground. Never changes, so copies of a simulation share it.
 /// </summary>
 internal sealed class WaysToRoad
 {
@@ -11,7 +10,8 @@ internal sealed class WaysToRoad
     private readonly double[] _ofCell;
     private readonly double[] _ofField;
 
-    public WaysToRoad(TravelGraph graph, DrivingRules rules)
+    /// <param name="weightOf">How many times a map pixel of a cell counts.</param>
+    public WaysToRoad(TravelGraph graph, Func<TravelGraph.Cell, double> weightOf)
     {
         _firstCell = graph.CellVertex(0);
         _ofCell = new double[graph.Cells.Length];
@@ -22,7 +22,7 @@ internal sealed class WaysToRoad
         {
             if (key.Way > _ofCell[cell]) continue;
             foreach (var (next, lengthPx) in graph.Neighbours(cell))
-                Reach(next, key.Way + lengthPx * (rules.WeightOf(graph.Cells[cell].IsHeadland) + rules.WeightOf(graph.Cells[next].IsHeadland)) / 2);
+                Reach(next, key.Way + lengthPx * (weightOf(graph.Cells[cell]) + weightOf(graph.Cells[next])) / 2);
         }
 
         _ofField = new double[graph.FieldCount];

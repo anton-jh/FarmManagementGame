@@ -5,7 +5,7 @@ using FarmGame.Core.Maps.Content;
 namespace FarmGame.Core.Routing;
 
 /// <summary>
-/// Plans the cheapest routes over a <see cref="TravelGraph"/> for the crops standing now (07, Driving). One planner
+/// Plans the cheapest routes over a <see cref="TravelGraph"/> for the ground as it is now (07, Driving). One planner
 /// must not be used by two threads at once, because of its <see cref="RouteSearch"/>.
 /// </summary>
 internal sealed class RoutePlanner
@@ -14,33 +14,66 @@ internal sealed class RoutePlanner
     private readonly RouteSearch _search;
     private readonly GroundPath _path;
 
+    // Without any weights.
+    private readonly WaysToRoad _toRoad;
+
     public RoutePlanner(TravelGraph graph, DrivingRules rules, GroundLayer ground)
-        : this(graph, new RouteSearch(graph, rules, ground))
+        : this(graph, new RouteSearch(graph, rules, ground), new WaysToRoad(graph, _ => 1))
     {
     }
 
     /// <summary>A planner like another one, for a copy of the ground.</summary>
     public RoutePlanner(RoutePlanner other, GroundLayer ground)
-        : this(other._graph, new RouteSearch(other._search, ground))
+        : this(other._graph, new RouteSearch(other._search, ground), other._toRoad)
     {
     }
 
-    private RoutePlanner(TravelGraph graph, RouteSearch search)
+    private RoutePlanner(TravelGraph graph, RouteSearch search, WaysToRoad toRoad)
     {
         _graph = graph;
+        _toRoad = toRoad;
         _search = search;
         _path = new GroundPath(graph);
     }
 
     public TravelGraph Graph => _graph;
 
-    /// <summary>To an exact spot on or right beside a field, in map pixels.</summary>
+    /// <summary>
+    /// To an exact spot on or right beside a field, in map pixels. A vehicle that is on the field already stays there,
+    /// unless a way by road is faster or another way spares a standing crop (07, Driving).
+    /// </summary>
     public Route ToField(VehiclePose from, Place at, DrivingSpeeds speeds, FieldId field, double x, double y)
     {
         var goal = _graph.NearestGround(field, x, y);
         var cell = _graph.CellAt(goal.X, goal.Y);
-        var vertices = _search.Find(at, speeds, _search.At(_graph.CellVertex(cell)));
-        return Build(from, at, vertices, goal, (x, y), speeds);
+        var target = _search.At(_graph.CellVertex(cell));
+
+        if (at is not GroundPlace start || _graph.Cells[_graph.CellAt(start.X, start.Y)].Field != _graph.Cells[cell].Field || _search.FindWithinField(start, speeds, target) is not { } within)
+            return Along(_search.Find(at, speeds, target));
+        var stay = Along(within);
+        var cropPx = _search.CropPx(within);
+        var isThroughCrop = cropPx > CropTolerancePx;
+        if (!isThroughCrop && stay.DurationMs <= LeastMsByRoad(_graph.CellAt(start.X, start.Y), cell, speeds)) return stay;
+        var cheapest = _search.Find(at, speeds, target);
+        var moreCropPx = _search.CropPx(cheapest) - cropPx;
+        if (moreCropPx < -CropTolerancePx) return Along(cheapest);
+        if (moreCropPx > CropTolerancePx || !cheapest.Any(v => _graph.CellOf(v) < 0)) return stay;
+        return Along(cheapest) is var leave && leave.DurationMs < stay.DurationMs ? leave : stay;
+
+        Route Along(List<int> vertices) => Build(from, at, vertices, goal, (x, y), speeds);
+    }
+
+    /// <summary>Ways are compared cell by cell, so a difference in crop smaller than a cell says nothing.</summary>
+    private const double CropTolerancePx = TravelGraph.LargestCellPx;
+
+    /// <summary>About the least time between two cells for any way that uses a road.</summary>
+    private double LeastMsByRoad(int from, int to, DrivingSpeeds speeds)
+    {
+        var (a, b) = (_graph.Cells[from], _graph.Cells[to]);
+        double dx = b.X - a.X, dy = b.Y - a.Y;
+        var groundPx = _toRoad.OfVertex(_graph.CellVertex(from)) + _toRoad.OfVertex(_graph.CellVertex(to));
+        var roadPx = Math.Max(0, Math.Sqrt(dx * dx + dy * dy) - groundPx);
+        return (groundPx / speeds.FieldKmPerHour + roadPx / speeds.RoadKmPerHour) * _graph.MetresPerPixel * 3600;
     }
 
     /// <summary>To the first farmyard.</summary>

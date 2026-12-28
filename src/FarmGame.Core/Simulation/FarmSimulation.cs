@@ -341,7 +341,7 @@ public sealed class FarmSimulation
         return hash;
     }
 
-    /// <summary>Finds routes for the crops standing now.</summary>
+    /// <summary>Finds routes for the ground as it is now.</summary>
     internal RoutePlanner Routes(long nowMs)
     {
         BringGroundUpToDate(nowMs);

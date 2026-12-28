@@ -1,8 +1,8 @@
 namespace FarmGame.Core.Routing;
 
 /// <summary>
-/// The least that the last stretch of a way costs, from where it comes onto the goal's field for good. Counts the crop
-/// that stands around the goal, so a search doesn't look everywhere for a way around what every way has to cross.
+/// The least that the last stretch of a way costs, from where it comes onto the goal's field for good. Counts what
+/// is on the ground around the goal, so a search doesn't look everywhere for a way around what every way has to cross.
 /// </summary>
 internal sealed class LastStretch(TravelGraph graph)
 {
