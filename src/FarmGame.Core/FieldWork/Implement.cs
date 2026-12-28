@@ -41,11 +41,12 @@ public sealed record GroundWork(
 
 /// <summary>What a vehicle works a field or carries grain with.</summary>
 /// <param name="Fits">The mounting points it can be attached to.</param>
+/// <param name="ChangeSeconds">How long attaching or detaching it takes.</param>
 /// <param name="Work">Null for a trailer, which never works.</param>
 /// <param name="Tank">What a trailer holds. Null for anything else.</param>
 /// <param name="Offers">Mounting points it has itself, for an implement right behind it.</param>
 public sealed record Implement(
-    ImplementId Id, string Name, ImplementKind Kind, ValueList<MountPoint> Fits, GroundWork? Work = null, TankConfig? Tank = null, ValueList<MountPoint>? Offers = null);
+    ImplementId Id, string Name, ImplementKind Kind, ValueList<MountPoint> Fits, double ChangeSeconds, GroundWork? Work = null, TankConfig? Tank = null, ValueList<MountPoint>? Offers = null);
 
 internal sealed class ImplementIdJsonConverter : JsonConverter<ImplementId>
 {

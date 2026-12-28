@@ -11,7 +11,7 @@ internal sealed class FieldWorker(Vehicle vehicle, FarmSimulation farm)
     /// <summary>The step is first in the queue: goes to the field if there is something to do.</summary>
     public void Begin(WorkField work, long nowMs)
     {
-        if (HasWork(work) && WorkingFor(work).Count > 0 && !vehicle.IsOn(work.Field)) vehicle.DriveToEntrance(work, work.Field, nowMs);
+        if (HasWork(work) && WorkingFor(work).Count > 0 && HasPlannedImplements(work) && !vehicle.IsOn(work.Field)) vehicle.DriveToEntrance(work, work.Field, nowMs);
         else Arrive(work, nowMs);
     }
 
@@ -20,6 +20,7 @@ internal sealed class FieldWorker(Vehicle vehicle, FarmSimulation farm)
     {
         if (!HasWork(work)) Finish(work, nowMs);
         else if (WorkingFor(work).Count == 0) vehicle.StandOffField(work, WaitReason.NoImplement, nowMs);
+        else if (!HasPlannedImplements(work)) vehicle.StandOffField(work, WaitReason.ImplementsChanged, nowMs);
         else if (!TryStart(work, out var reason, nowMs)) vehicle.StandOffField(work, reason, nowMs);
     }
 
@@ -180,6 +181,13 @@ internal sealed class FieldWorker(Vehicle vehicle, FarmSimulation farm)
     private bool HasWork(WorkField work) => JobOf(work) is { HasGroundToClaim: true };
 
     private List<Implement> WorkingFor(WorkField work) => vehicle.Mounted.Items.Select(i => i.Implement).Where(i => i.Work is not null && !work.SwitchedOff.Contains(i.Id)).ToList();
+
+    /// <summary>Whether it has what the work was planned with, if that matters.</summary>
+    private bool HasPlannedImplements(WorkField work)
+    {
+        var planned = (work.PlannedWith ?? []).Where(i => !work.SwitchedOff.Contains(i)).ToList();
+        return planned.Count == 0 || planned.SequenceEqual(WorkingFor(work).Select(i => i.Id));
+    }
 
     /// <summary>Claims a first strip and sets off for it. False if it has to wait, and what for.</summary>
     private bool TryStart(WorkField work, out WaitReason reason, long nowMs)

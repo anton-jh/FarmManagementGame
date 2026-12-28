@@ -2,7 +2,7 @@
 
 How the player gets field work done: vehicles, implements, jobs and the timeline. Queues, driving, shared jobs, following, waits, trailers, support jobs, blocking and the forecast are built. For now:
 
-- Only trailers can be left on a field. Other implements are kept in the farmyard.
+- The interface only adds to the end of the plan. Direct orders have no controls yet (02, Giving orders).
 - Vehicles drive to the first farmyard only, and all implements are kept there.
 - Waits are for a time, a job or a full trailer, without a time limit.
 - Headers can't be moved on trailers.
@@ -15,7 +15,7 @@ How the player gets field work done: vehicles, implements, jobs and the timeline
 - **There are no drivers.** Nobody has to be hired, assigned or rested.
 - **Implements are separate from tractors.** While attached, an implement counts as part of its tractor, both on the map and in the timeline.
 - **Vehicles do exactly what the player says, within reason.** A tractor never fetches or swaps an implement on its own, and never takes one from another vehicle. Having the right one for each job is up to the player.
-- **Attaching and detaching** take a fixed time in the farmyard: 5 minutes for each step, set in the config (decided, 2026-12-28). On a field, picking up or leaving a trailer is instant. Driving to the implement takes time.
+- **Attaching and detaching** take a fixed time, in the farmyard and on a field alike. It belongs to the implement and is set in the config: 30 seconds for a trailer, 5 minutes for anything else (decided, 2026-12-28). Driving to the implement comes on top.
 - **Self-propelled machines,** such as combines, are the same kind of vehicle and are planned the same way.
 - **The timeline is a forecast,** not a guarantee. What actually happens is still deterministic.
 - **Waiting is an entry in the timeline,** like any other work. Only short stops that belong to the work, such as emptying into a trailer, count as part of it (Forecast).
@@ -33,6 +33,8 @@ How the player gets field work done: vehicles, implements, jobs and the timeline
 - **Swapping:** if something is on the mounting point already, it comes off, as long as the tractor is in the farmyard. So does anything attached to it. The whole swap is one step and takes as long as attaching.
 - **Breaking off:** if the step is removed or no longer first before the time is up, nothing has changed.
 - **On a field,** the mounting point has to be free; otherwise the tractor waits and the timeline shows a warning.
+- **Any implement can be left on a field,** at a spot the player chooses or where the vehicle is. What is attached to it comes off with it and stands at the same spot; each can be fetched by itself (decided, 2026-12-28).
+- **Detaching on the spot:** in the farmyard the implement is kept there, and on a field it stays there. It can't be done on a road: the order is refused, and a vehicle that gets to such a step on a road waits with a warning (decided, 2026-12-28).
 - **Kinds are broad,** such as tillage, seeding and harvesting. Tractors with different tillage implements can work on the same job, and the game doesn't mind.
 - **Combines** attach and detach their headers like any other implement. A header can also be moved on a trailer, towed by the combine or by a tractor.
 - **Every attached implement works** unless the player switches it off for a step, for example to harrow without seeding.
@@ -57,6 +59,15 @@ For example, two cultivators share a job, a drill follows them, and a roller wai
 ## Queue and jobs (decided, 2026-12-27)
 
 - **Each vehicle owns an ordered queue of steps.** The queue is its row in the timeline.
+- **Direct orders and the plan** (decided, 2026-12-28): the queue starts with the player's direct orders, and the plan follows.
+  - A direct order is done at once. It takes the place of all direct orders that aren't finished, but never of the plan.
+  - The player can also add an order after the other direct ones, or anywhere in the plan.
+  - What is under way in the plan is broken off and taken up again later. The rest of the strip goes back to the job.
+  - The player can clear the plan. Direct orders stay.
+- **Planned work doesn't start with the wrong implements** (decided, 2026-12-28):
+  - It counts what the vehicle would have worked with when the direct order was given. If the working implements differ, the vehicle waits off the field, and the timeline shows a warning.
+  - It goes on once they match, for example because the right one is back or the wrong one is switched off for the step, or when the player tells it to go on anyway.
+  - Work added after the direct order isn't checked, and neither is work behind a planned change of implements that the player adds, moves or removes.
 - **A job is one pass over a whole field,** done with whatever the vehicle has attached. It asks for no kind of implement. The queue shows what will be used, worked out from the steps before it.
 - **A job belongs to a field.** It holds its settings (such as working depth) and the ground that is left. A work step is one vehicle's part in a job.
 - **The job outlives its vehicles.** If a vehicle breaks down or is sent elsewhere, the remaining ground stays in the job.
@@ -66,7 +77,8 @@ For example, two cultivators share a job, a drill follows them, and a roller wai
 | Work | No ground is left to claim. What other vehicles have claimed is theirs to finish |
 | Attach implement | The vehicle has reached the implement, in the farmyard or on a field, it is free, and it is attached |
 | Detach implement | The implement is off, in the farmyard |
-| Leave trailer | The trailer is parked at the chosen spot |
+| Detach on the spot | The implement is off, where the vehicle stands |
+| Leave implement | The implement is off, at the chosen spot on a field |
 | Drive to spot | The vehicle has reached the chosen spot on a field |
 | Wait | Its condition is met |
 | Support | The harvest it serves is done and all grain it has collected is at the bin site |
@@ -111,6 +123,7 @@ Anything standing still on a field blocks work. Anything driving through doesn't
 - **What stands is a single point.** It blocks every strip that the point lies in, for everybody else.
 - **A claimed strip belongs to one vehicle,** across all jobs on the field, until it is finished or given back. Working vehicles therefore never meet.
 - **What blocks:** parked trailers and other implements, and any vehicle standing on the field, whether it is waiting, paused, emptying or being filled.
+- An implement that is being attached blocks until that is done.
 - **What doesn't:** vehicles driving without working, and anything standing on a road, at an entrance or in a farmyard.
 - **A blocked vehicle** works up to the obstacle and stops. It keeps its strip and carries on by itself when the obstacle is gone. Other vehicles on the job continue with their own strips.
 - **Something that stops in a strip being worked** changes the working vehicle's plan, not the other way round. The stopping point is then known in advance.
@@ -147,7 +160,7 @@ Anything standing still on a field blocks work. Anything driving through doesn't
 - With no trailer to empty into, it pauses its work until there is one, and the player is alerted.
 - A combine never drives to a bin site by itself.
 - **A combine that finishes its work with grain in its tank** empties into a trailer on the field if one has room. Otherwise it takes the grain along. The timeline shows how much, and the player is alerted unless emptying is its next step.
-- **A trailer is an implement.** Leaving one on a field, and collecting it and emptying it at a bin site, are steps in a tractor's queue. One tractor can keep several trailers moving. A trailer can't be attached while a combine empties into it.
+- **A trailer is an implement.** Leaving one on a field, and collecting it and emptying it at a bin site, are steps in a tractor's queue. One tractor can keep several trailers moving. A trailer can't be attached while a combine empties into it, and no combine empties into one that is being attached.
 - The player chooses where a trailer is left: anywhere on the field.
 - If several trailers on the field have room, the combine uses the nearest by driving distance. Ties are broken in a fixed order.
 

@@ -9,15 +9,21 @@ public abstract record Command;
 /// <summary>A command to one vehicle.</summary>
 public abstract record VehicleCommand(VehicleId Vehicle) : Command;
 
+/// <summary>A command that adds a step to a vehicle's queue.</summary>
+public abstract record StepCommand(VehicleId Vehicle) : VehicleCommand(Vehicle)
+{
+    public QueuePlace At { get; init; } = QueuePlace.EndOfPlan;
+}
+
 /// <summary>A command about a job on a field.</summary>
 public abstract record JobCommand(FieldId Field, JobId Job) : Command;
 
-/// <summary>Adds a new job to a field, after all the others there, and work on it to the end of a vehicle's queue.</summary>
+/// <summary>Adds a new job to a field, after all the others there, and work on it to a vehicle's queue.</summary>
 /// <param name="Start">Matters only if the field has other jobs.</param>
-public sealed record AddJob(VehicleId Vehicle, FieldId Field, JobStart Start = JobStart.AfterEarlier) : VehicleCommand(Vehicle);
+public sealed record AddJob(VehicleId Vehicle, FieldId Field, JobStart Start = JobStart.AfterEarlier) : StepCommand(Vehicle);
 
-/// <summary>Adds work on a job there is already to the end of a vehicle's queue.</summary>
-public sealed record JoinJob(VehicleId Vehicle, FieldId Field, JobId Job) : VehicleCommand(Vehicle);
+/// <summary>Adds work on a job there is already to a vehicle's queue.</summary>
+public sealed record JoinJob(VehicleId Vehicle, FieldId Field, JobId Job) : StepCommand(Vehicle);
 
 /// <summary>Switches an implement off or on for one step of field work.</summary>
 public sealed record SwitchImplement(VehicleId Vehicle, StepId Step, ImplementId Implement, bool IsOn) : VehicleCommand(Vehicle);
@@ -28,40 +34,49 @@ public sealed record MoveJob(FieldId Field, JobId Job, int Position) : JobComman
 /// <summary>Removes a job, and the steps for it from every queue. Vehicles working on it break it off where they are, and waits for it are over.</summary>
 public sealed record RemoveJob(FieldId Field, JobId Job) : JobCommand(Field, Job);
 
-/// <summary>Adds a drive to the farmyard to the end of a vehicle's queue.</summary>
-public sealed record AddDriveToFarmyard(VehicleId Vehicle) : VehicleCommand(Vehicle);
+/// <summary>Adds a drive to the farmyard to a vehicle's queue.</summary>
+public sealed record AddDriveToFarmyard(VehicleId Vehicle) : StepCommand(Vehicle);
 
-/// <summary>Adds emptying its grain at the farmyard to the end of a vehicle's queue.</summary>
-public sealed record AddEmptyAtFarmyard(VehicleId Vehicle) : VehicleCommand(Vehicle);
+/// <summary>Adds emptying its grain at the farmyard to a vehicle's queue.</summary>
+public sealed record AddEmptyAtFarmyard(VehicleId Vehicle) : StepCommand(Vehicle);
 
-/// <summary>Adds attaching an implement to the end of a vehicle's queue.</summary>
-public sealed record AddAttachImplement(VehicleId Vehicle, ImplementId Implement, MountPlace Place) : VehicleCommand(Vehicle);
+/// <summary>Adds attaching an implement to a vehicle's queue.</summary>
+public sealed record AddAttachImplement(VehicleId Vehicle, ImplementId Implement, MountPlace Place) : StepCommand(Vehicle);
 
-/// <summary>Adds detaching an implement to the end of a vehicle's queue.</summary>
-public sealed record AddDetachImplement(VehicleId Vehicle, ImplementId Implement) : VehicleCommand(Vehicle);
+/// <summary>Adds detaching an implement to a vehicle's queue.</summary>
+public sealed record AddDetachImplement(VehicleId Vehicle, ImplementId Implement) : StepCommand(Vehicle);
 
-/// <summary>Adds leaving an attached trailer on a field to the end of a vehicle's queue.</summary>
+/// <summary>Adds detaching an implement where the vehicle stands by then to a vehicle's queue.</summary>
+public sealed record AddDetachInPlace(VehicleId Vehicle, ImplementId Implement) : StepCommand(Vehicle);
+
+/// <summary>Adds leaving an attached implement at a spot on a field to a vehicle's queue.</summary>
 /// <param name="XPx">In map pixels, like <paramref name="YPx"/>.</param>
-public sealed record AddLeaveTrailer(VehicleId Vehicle, ImplementId Trailer, FieldId Field, double XPx, double YPx) : VehicleCommand(Vehicle);
+public sealed record AddLeaveImplement(VehicleId Vehicle, ImplementId Implement, FieldId Field, double XPx, double YPx) : StepCommand(Vehicle);
 
-/// <summary>Adds a drive to a spot on a field to the end of a vehicle's queue.</summary>
+/// <summary>Adds a drive to a spot on a field to a vehicle's queue.</summary>
 /// <param name="XPx">In map pixels, like <paramref name="YPx"/>.</param>
-public sealed record AddDriveToSpot(VehicleId Vehicle, FieldId Field, double XPx, double YPx) : VehicleCommand(Vehicle);
+public sealed record AddDriveToSpot(VehicleId Vehicle, FieldId Field, double XPx, double YPx) : StepCommand(Vehicle);
 
-/// <summary>Adds supporting the combines on a job to the end of a vehicle's queue.</summary>
-public sealed record AddSupportJob(VehicleId Vehicle, FieldId Field, JobId Job) : VehicleCommand(Vehicle);
+/// <summary>Adds supporting the combines on a job to a vehicle's queue.</summary>
+public sealed record AddSupportJob(VehicleId Vehicle, FieldId Field, JobId Job) : StepCommand(Vehicle);
 
-/// <summary>Adds a wait until its trailer is full to the end of a vehicle's queue. It has to stand on a field by then.</summary>
-public sealed record AddWaitForTrailer(VehicleId Vehicle) : VehicleCommand(Vehicle);
+/// <summary>Adds a wait until its trailer is full to a vehicle's queue. It has to stand on a field by then.</summary>
+public sealed record AddWaitForTrailer(VehicleId Vehicle) : StepCommand(Vehicle);
 
-/// <summary>Adds a wait until a time to the end of a vehicle's queue.</summary>
-public sealed record AddWaitUntil(VehicleId Vehicle, long UntilMs) : VehicleCommand(Vehicle);
+/// <summary>Adds a wait until a time to a vehicle's queue.</summary>
+public sealed record AddWaitUntil(VehicleId Vehicle, long UntilMs) : StepCommand(Vehicle);
 
-/// <summary>Adds a wait until a job is done to the end of a vehicle's queue.</summary>
-public sealed record AddWaitForJob(VehicleId Vehicle, FieldId Field, JobId Job) : VehicleCommand(Vehicle);
+/// <summary>Adds a wait until a job is done to a vehicle's queue.</summary>
+public sealed record AddWaitForJob(VehicleId Vehicle, FieldId Field, JobId Job) : StepCommand(Vehicle);
 
 /// <summary>Takes a step out of a vehicle's queue. If it is under way, the vehicle breaks it off where it is.</summary>
 public sealed record RemoveStep(VehicleId Vehicle, StepId Step) : VehicleCommand(Vehicle);
+
+/// <summary>Takes the whole plan out of a vehicle's queue. Direct orders stay.</summary>
+public sealed record ClearPlan(VehicleId Vehicle) : VehicleCommand(Vehicle);
+
+/// <summary>Has a vehicle do its planned field work with what is attached by then, though it was planned with something else.</summary>
+public sealed record ContinuePlan(VehicleId Vehicle) : VehicleCommand(Vehicle);
 
 /// <summary>Moves a step to another place in its vehicle's queue, counted from 0.</summary>
 public sealed record MoveStep(VehicleId Vehicle, StepId Step, int Position) : VehicleCommand(Vehicle);

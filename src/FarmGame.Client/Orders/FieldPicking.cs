@@ -18,8 +18,8 @@ public abstract record PickPurpose
     /// <summary>Drive to the spot clicked.</summary>
     public sealed record Drive : PickPurpose;
 
-    /// <summary>Leave a trailer at the spot clicked.</summary>
-    public sealed record Leave(ImplementId Trailer) : PickPurpose;
+    /// <summary>Leave an implement at the spot clicked.</summary>
+    public sealed record Leave(ImplementId Implement) : PickPurpose;
 }
 
 /// <summary>While it is on, clicked fields are for one vehicle's queue instead of opening their window.</summary>

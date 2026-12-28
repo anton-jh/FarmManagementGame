@@ -65,7 +65,7 @@ public sealed partial class Notice : PanelContainer
             PickPurpose.Wait => $"{vehicle.Name}: click the field with the job to wait for. Esc to cancel.",
             PickPurpose.Support => $"{vehicle.Name}: click the field with the harvest to support. Esc to cancel.",
             PickPurpose.Drive => $"{vehicle.Name}: click where on a field to drive. Esc to cancel.",
-            PickPurpose.Leave leave => $"{vehicle.Name}: click where on a field to leave {_simulation.Implement(leave.Trailer)!.Implement.Name}. Esc to cancel.",
+            PickPurpose.Leave leave => $"{vehicle.Name}: click where on a field to leave {_simulation.Implement(leave.Implement)!.Implement.Name}. Esc to cancel.",
             _ => throw new InvalidOperationException($"Unknown purpose {purpose}."),
         };
         Visible = text is not null;

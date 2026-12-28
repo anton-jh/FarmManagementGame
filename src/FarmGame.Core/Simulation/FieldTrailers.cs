@@ -28,14 +28,20 @@ internal sealed class FieldTrailers(FarmSimulation farm)
     {
         var field = pass.Job.Field.Pixels.Field.Id;
         bool IsInTheWay(FieldSpot? spot) => spot is not null && spot.Field == field && pass.IsStoppedBy(spot.Pose);
-        if (farm.Implements.Any(i => IsInTheWay(i.LeftAt))) return null;
         var clearMs = farm.NowMs;
+        foreach (var implement in farm.Implements)
+        {
+            if (!IsInTheWay(implement.LeftAt)) continue;
+            if (farm.AttacherOf(implement.Implement.Id) is not { Activity: ChangingImplement change }) return null;
+            clearMs = Math.Max(clearMs, change.EndMs);
+        }
         foreach (var vehicle in farm.Vehicles)
         {
             if (vehicle == blocked || !IsInTheWay(vehicle.StandsAt)) continue;
             long? leavesMs = vehicle.Activity switch
             {
                 Emptying emptying => emptying.Transfer.EndMs,
+                ChangingImplement { Step: AttachImplement } change => change.EndMs,
                 Standing { Step: WaitUntil wait } => wait.UntilMs,
                 Standing { Reason: WaitReason.Collecting } => farm.Support.LeavesMs(vehicle),
                 Standing { Reason: WaitReason.OtherWorkFirst, Pass: { } waiting } => waiting.Job.Field.ReadyMs(waiting),
@@ -47,8 +53,8 @@ internal sealed class FieldTrailers(FarmSimulation farm)
         return clearMs;
     }
 
-    /// <summary>Where a trailer stands on a field for any combine to come to, or null if it doesn't: left there, or with a tractor that was sent there.</summary>
-    private FieldSpot? OpenSpotOf(FarmImplement trailer) => trailer.LeftAt ?? (farm.HolderOf(trailer.Implement.Id) is { IsAtChosenSpot: true } holder ? holder.StandsAt : null);
+    /// <summary>Where a trailer stands on a field for any combine to come to, or null if it doesn't: left there and not just being attached, or with a tractor that was sent there.</summary>
+    private FieldSpot? OpenSpotOf(FarmImplement trailer) => trailer.Load is null || farm.AttacherOf(trailer.Implement.Id) is not null ? null : trailer.LeftAt ?? (farm.HolderOf(trailer.Implement.Id) is { IsAtChosenSpot: true } holder ? holder.StandsAt : null);
 
     /// <summary>Where a trailer stands on a field and can be filled, also by a combine that its tractor has come to.</summary>
     private FieldSpot? SpotOf(FarmImplement trailer) => OpenSpotOf(trailer) ?? (farm.HolderOf(trailer.Implement.Id) is { Support.Meets: not null } holder ? holder.StandsAt : null);

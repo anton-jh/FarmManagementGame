@@ -193,9 +193,22 @@ An overlay is information the player turns on: ground cover or height. More foll
   - An attached implement counts as part of its vehicle, and a label as what it is about.
   - While fields are being picked, only fields are outlined.
   - The outline is equally wide on screen at any zoom, and never too small to see.
-- Vehicles have a label with their progress and when they are done. Trailers left on fields have a small one with their name. A farmyard has one with its name and how many vehicles are parked there; what is parked has none.
+- Vehicles have a label with their progress and when they are done. Implements left on fields have a small one with their name. A farmyard has one with its name and how many vehicles are parked there; what is parked has none.
 - Frame and simulation timing is always shown during development.
 - Things without a simulation behind them (soil, weather) are left out rather than shown empty.
+
+### Giving orders (decided, 2026-12-28; not built)
+
+- **The world and the windows are about now.** They show the current state, and orders given there are direct orders (07, Queue and jobs).
+  - Vehicles are dragged from the map or a window to a field or farmyard, where a menu offers what they can do there. Shift adds the order after the other direct ones.
+  - Implements are dragged onto vehicles to attach them. Ctrl has the vehicle detach everything else in the farmyard first.
+  - The vehicle's window shows it in 3D with what is attached now. An X on an implement detaches it on the spot.
+- **The planning view is about later.** It is the timeline made larger, with scrolling ahead, and it edits the plan. Changes apply at once.
+  - Every vehicle has two lanes: its work, and beside it the implements it has at each time, as blocks.
+  - Attaching and detaching are short entries in the work lane.
+  - The player can enter a mode to change a vehicle's implements from the end of its queue on.
+  - Work is dragged to reorder it or to give it to another vehicle.
+- **Fields** show their name and the jobs in progress on the map, except at the closest zoom.
 
 ## Camera and level of detail
 

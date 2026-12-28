@@ -23,6 +23,7 @@ public sealed class FarmSimulation
     private readonly List<Alert> _alerts = [];
     private readonly RoutePlanner _routes;
     private readonly PrototypeConfig _config;
+    private readonly StepCommands _stepCommands;
     private int _stepsAdded;
     private int _jobsAdded;
 
@@ -63,6 +64,7 @@ public sealed class FarmSimulation
             .ToArray();
         Trailers = new FieldTrailers(this);
         Support = new JobSupport(this);
+        _stepCommands = new StepCommands(this);
     }
 
     private FarmSimulation(FarmSimulation other)
@@ -84,6 +86,7 @@ public sealed class FarmSimulation
         Implements = other.Implements.Select(i => new FarmImplement(i)).ToArray();
         Trailers = new FieldTrailers(this);
         Support = new JobSupport(this);
+        _stepCommands = new StepCommands(this);
         _vehicles = other._vehicles.Select(v => new Vehicle(v, this)).ToArray();
     }
 
@@ -131,12 +134,12 @@ public sealed class FarmSimulation
     /// <summary>Who supports whom.</summary>
     internal JobSupport Support { get; }
 
-    /// <summary>How long attaching or detaching an implement takes in the farmyard.</summary>
-    internal long ImplementChangeMs => (long)(_config.ImplementChangeMinutes * 60_000);
-
     /// <summary>Whether a vehicle has or is just attaching an implement.</summary>
     internal bool IsInUse(ImplementId id, Vehicle except) =>
-        HolderOf(id) is { } holder && holder != except || _vehicles.Any(v => v != except && v.Activity is ChangingImplement { Step: AttachImplement attach } && attach.Implement == id);
+        HolderOf(id) is { } holder && holder != except || AttacherOf(id) is { } attacher && attacher != except;
+
+    /// <summary>The vehicle that is just attaching an implement, if there is one.</summary>
+    internal Vehicle? AttacherOf(ImplementId id) => Array.Find(_vehicles, v => v.Activity is ChangingImplement { Step: AttachImplement attach } && attach.Implement == id);
 
     /// <summary>How long a vehicle may be blocked without an alert for the player.</summary>
     internal long BlockedAlertMs => (long)(_config.BlockedAlertMinutes * 60_000);
@@ -214,69 +217,19 @@ public sealed class FarmSimulation
         VehicleStep? StepWith(StepId id) => vehicle.Steps.FirstOrDefault(s => s.Id == id);
         switch (command)
         {
-            case AddJob add:
-                if (Field(add.Field) is not { } field) return $"There is no field {add.Field.Value}.";
-                if (!TravelGraph.HasGround(add.Field)) return "No vehicle can drive on this field.";
-                var added = new JobId(++_jobsAdded);
-                field.AddJob(added, add.Start);
-                vehicle.Add(new WorkField(NextStep(), add.Field, added, ValueList<ImplementId>.Empty));
-                return null;
-            case JoinJob join:
-                if (Field(join.Field)?.Job(join.Job) is null) return "The job is already done.";
-                vehicle.Add(new WorkField(NextStep(), join.Field, join.Job, ValueList<ImplementId>.Empty));
-                return null;
-            case AddDriveToFarmyard:
-                vehicle.Add(new DriveToFarmyard(NextStep()));
-                return null;
-            case AddEmptyAtFarmyard:
-                if (vehicle.Tank is null && vehicle.MountedBefore(vehicle.Steps.Count).Items.All(i => i.Implement.Tank is null)) return $"{vehicle.Name} has no tank or trailer.";
-                vehicle.Add(new EmptyAtFarmyard(NextStep()));
-                return null;
-            case AddAttachImplement attach:
-                if (Implement(attach.Implement)?.Implement is not { } implement) return $"There is no implement '{attach.Implement}'.";
-                if (!implement.Fits.Contains(attach.Place.Point)) return $"{implement.Name} doesn't fit there.";
-                var hasPlace = attach.Place.Carrier is { } carrier
-                    ? carrier != implement.Id && Implement(carrier)?.Implement.Offers?.Contains(attach.Place.Point) == true
-                    : vehicle.MountPoints.Contains(attach.Place.Point);
-                if (!hasPlace) return $"{vehicle.Name} has nowhere to attach {implement.Name}.";
-                vehicle.Add(new AttachImplement(NextStep(), implement.Id, attach.Place));
-                return null;
-            case AddDetachImplement detach:
-                if (Implement(detach.Implement) is null) return $"There is no implement '{detach.Implement}'.";
-                vehicle.Add(new DetachImplement(NextStep(), detach.Implement));
-                return null;
-            case AddLeaveTrailer leave:
-                if (Implement(leave.Trailer)?.Implement is not { Tank: not null } trailer) return $"There is no trailer '{leave.Trailer}'.";
-                if (!vehicle.MountedBefore(vehicle.Steps.Count).Has(trailer.Id)) return $"{vehicle.Name} won't have {trailer.Name} then.";
-                if (ProblemWithSpot(leave.Field, leave.XPx, leave.YPx) is { } leaveProblem) return leaveProblem;
-                vehicle.Add(new LeaveTrailer(NextStep(), trailer.Id, leave.Field, leave.XPx, leave.YPx));
-                return null;
-            case AddDriveToSpot drive:
-                if (ProblemWithSpot(drive.Field, drive.XPx, drive.YPx) is { } driveProblem) return driveProblem;
-                vehicle.Add(new DriveToSpot(NextStep(), drive.Field, drive.XPx, drive.YPx));
-                return null;
-            case AddSupportJob support:
-                if (Field(support.Field)?.Job(support.Job) is null) return "The job is already done.";
-                if (!IsHarvestQueued(w => w.Job == support.Job)) return "No combine is to work on this job.";
-                if (vehicle.MountedBefore(vehicle.Steps.Count).Items.All(i => i.Implement.Tank is null)) return $"{vehicle.Name} won't have a trailer then.";
-                vehicle.Add(new SupportJob(NextStep(), support.Field, support.Job));
-                return null;
-            case AddWaitForTrailer:
-                if (vehicle.MountedBefore(vehicle.Steps.Count).Items.All(i => i.Implement.Tank is null)) return $"{vehicle.Name} won't have a trailer then.";
-                if (vehicle.WaitingFieldAfterSteps() is not { } waitingField) return $"{vehicle.Name} has to drive to a spot on a field first.";
-                vehicle.Add(new WaitForTrailer(NextStep(), waitingField));
-                return null;
-            case AddWaitUntil wait:
-                if (wait.UntilMs <= NowMs) return "That time has passed.";
-                vehicle.Add(new WaitUntil(NextStep(), wait.UntilMs));
-                return null;
-            case AddWaitForJob wait:
-                if (Field(wait.Field)?.Job(wait.Job) is null) return "The job is already done.";
-                vehicle.Add(new WaitForJob(NextStep(), wait.Field, wait.Job));
-                return null;
+            case StepCommand add:
+                return _stepCommands.Apply(add, vehicle);
             case RemoveStep remove:
                 if (StepWith(remove.Step) is not { } removed) return stepIsGone;
                 vehicle.Remove(s => s == removed);
+                return null;
+            case ClearPlan:
+                if (vehicle.Steps.Count == vehicle.DirectCount) return $"{vehicle.Name} has no plan.";
+                vehicle.ClearPlan();
+                return null;
+            case ContinuePlan:
+                if (!vehicle.Steps.Any(s => s is WorkField { PlannedWith: not null })) return $"{vehicle.Name} already goes on with its plan.";
+                vehicle.ContinuePlan();
                 return null;
             case MoveStep move:
                 if (StepWith(move.Step) is not { } moved) return stepIsGone;
@@ -293,13 +246,6 @@ public sealed class FarmSimulation
             default:
                 throw new ArgumentException($"Unknown command {command.GetType().Name}.", nameof(command));
         }
-    }
-
-    private string? ProblemWithSpot(FieldId id, double xPx, double yPx)
-    {
-        if (Field(id) is not { } field) return $"There is no field {id.Value}.";
-        if (!TravelGraph.HasGround(id)) return "No vehicle can drive on this field.";
-        return double.IsFinite(xPx) && double.IsFinite(yPx) && field.Has(xPx, yPx) ? null : "The spot isn't on the field.";
     }
 
     private string? Apply(JobCommand command, FarmField field, FieldJob job)
@@ -322,7 +268,9 @@ public sealed class FarmSimulation
     /// <summary>Tells the player about a vehicle on a field.</summary>
     internal void Raise(AlertKind kind, Vehicle vehicle, FieldId field) => _alerts.Add(new Alert(NowMs, kind, vehicle.Id, field, vehicle.Tank?.Grams ?? 0));
 
-    private StepId NextStep() => new(++_stepsAdded);
+    internal StepId NextStep() => new(++_stepsAdded);
+
+    internal JobId NextJob() => new(++_jobsAdded);
 
     /// <summary>A copy that goes on by itself. It can run on another thread.</summary>
     public FarmSimulation Copy() => new(this);

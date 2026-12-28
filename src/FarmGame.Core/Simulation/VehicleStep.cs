@@ -11,7 +11,8 @@ public readonly record struct StepId(int Value);
 public abstract record VehicleStep(StepId Id);
 
 /// <summary>Work on a job until there is no ground left to claim, with everything attached except what is switched off for this step.</summary>
-public sealed record WorkField(StepId Id, FieldId Field, JobId Job, ValueList<ImplementId> SwitchedOff) : VehicleStep(Id);
+/// <param name="PlannedWith">The working implements the vehicle would have had, from front to back, before direct orders came in front of the plan. It doesn't start with others. Null if any will do.</param>
+public sealed record WorkField(StepId Id, FieldId Field, JobId Job, ValueList<ImplementId> SwitchedOff, ValueList<ImplementId>? PlannedWith = null) : VehicleStep(Id);
 
 /// <summary>Drive to the farmyard and park there.</summary>
 public sealed record DriveToFarmyard(StepId Id) : VehicleStep(Id);
@@ -22,6 +23,9 @@ public sealed record AttachImplement(StepId Id, ImplementId Implement, MountPlac
 /// <summary>Drive to the farmyard and leave an implement there, with everything attached to it.</summary>
 public sealed record DetachImplement(StepId Id, ImplementId Implement) : VehicleStep(Id);
 
+/// <summary>Detach an implement where the vehicle stands, with everything attached to it. That has to be in the farmyard or on a field.</summary>
+public sealed record DetachInPlace(StepId Id, ImplementId Implement) : VehicleStep(Id);
+
 /// <summary>Stand off the fields until a time.</summary>
 public sealed record WaitUntil(StepId Id, long UntilMs) : VehicleStep(Id);
 
@@ -31,8 +35,8 @@ public sealed record WaitForJob(StepId Id, FieldId Field, JobId Job) : VehicleSt
 /// <summary>Drive to the farmyard and empty all grain at its bin site. Done at once if there is none.</summary>
 public sealed record EmptyAtFarmyard(StepId Id) : VehicleStep(Id);
 
-/// <summary>Drive to a spot on a field, in map pixels, and leave a trailer there.</summary>
-public sealed record LeaveTrailer(StepId Id, ImplementId Trailer, FieldId Field, double XPx, double YPx) : VehicleStep(Id);
+/// <summary>Drive to a spot on a field, in map pixels, and leave an implement there, with everything attached to it.</summary>
+public sealed record LeaveImplement(StepId Id, ImplementId Implement, FieldId Field, double XPx, double YPx) : VehicleStep(Id);
 
 /// <summary>Drive to a spot on a field, in map pixels. The vehicle stays there while it waits after that.</summary>
 public sealed record DriveToSpot(StepId Id, FieldId Field, double XPx, double YPx) : VehicleStep(Id);

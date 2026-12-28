@@ -126,7 +126,7 @@ public sealed partial class MapPointer : Control
                     break;
                 case PickPurpose.Leave leave when MapPixelAt(at) is var (x, y):
                     _picking.Stop();
-                    _orders.Give(new AddLeaveTrailer(picksFor.Id, leave.Trailer, picked.Field.Id, x, y));
+                    _orders.Give(new AddLeaveImplement(picksFor.Id, leave.Implement, picked.Field.Id, x, y));
                     break;
             }
             return;

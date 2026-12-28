@@ -85,7 +85,8 @@ public sealed partial class VehicleWindow(Vehicle vehicle, FarmSimulation simula
             if (simulation.Implement(implement.Id)!.Load is { } load) HudText.AddGrain(_grain, implement.Name, load, simulation);
         _grain.End();
         _grainHeading.Visible = vehicle.Tank is not null || TrailersOf(vehicle.Mounted).Any();
-        _addLeave.Visible = _addSupport.Visible = TrailersAfterQueue().Any();
+        _addLeave.Visible = AttachedAfterQueue().Any();
+        _addSupport.Visible = TrailersAfterQueue().Any();
         _addEmpty.Visible = vehicle.Tank is not null || TrailersAfterQueue().Any();
 
         _waitUntil.Refresh();
@@ -153,10 +154,9 @@ public sealed partial class VehicleWindow(Vehicle vehicle, FarmSimulation simula
         }
     }
 
-    private IEnumerable<HudMenuItem> ToDetach() => vehicle.MountedBefore(vehicle.Steps.Count).Items
-        .Select(i => new HudMenuItem(i.Implement.Name, () => orders.Give(new AddDetachImplement(vehicle.Id, i.Implement.Id))));
+    private IEnumerable<HudMenuItem> ToDetach() => AttachedAfterQueue().Select(i => new HudMenuItem(i.Name, () => orders.Give(new AddDetachImplement(vehicle.Id, i.Id))));
 
-    private IEnumerable<HudMenuItem> ToLeave() => TrailersAfterQueue().Select(t => new HudMenuItem(t.Name, () => picking.Start(vehicle, new PickPurpose.Leave(t.Id))));
+    private IEnumerable<HudMenuItem> ToLeave() => AttachedAfterQueue().Select(i => new HudMenuItem(i.Name, () => picking.Start(vehicle, new PickPurpose.Leave(i.Id))));
 
     private IEnumerable<HudMenuItem> ToWaitFor()
     {
@@ -168,6 +168,8 @@ public sealed partial class VehicleWindow(Vehicle vehicle, FarmSimulation simula
         yield return new HudMenuItem("Until a job is done", () => picking.Start(vehicle, new PickPurpose.Wait()));
         if (TrailersAfterQueue().Any()) yield return new HudMenuItem("Until the trailer is full or the harvest done", () => orders.Give(new AddWaitForTrailer(vehicle.Id)));
     }
+
+    private IEnumerable<Implement> AttachedAfterQueue() => vehicle.MountedBefore(vehicle.Steps.Count).Items.Select(i => i.Implement);
 
     private IEnumerable<Implement> TrailersAfterQueue() => TrailersOf(vehicle.MountedBefore(vehicle.Steps.Count));
 

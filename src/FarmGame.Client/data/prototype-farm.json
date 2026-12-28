@@ -9,42 +9,43 @@
   // "fits" says which mounting points an implement can be attached to, "offers" which ones it has itself for another
   // implement behind it. "passesOver" is ground it has no use for but can be driven over.
   // "minSpeedKmPerHour" is how slowly it can work when it has to wait for the job before.
+  // "changeSeconds" is how long attaching or detaching takes.
   // A trailer has a "tank" instead of "work".
   "implements": [
     {
-      "id": "cultivator1", "name": "Cultivator 1", "kind": "tillage", "fits": ["hitch"],
+      "id": "cultivator1", "name": "Cultivator 1", "kind": "tillage", "fits": ["hitch"], "changeSeconds": 300,
       "work": { "workingWidthMetres": 6, "speedKmPerHour": 10, "minSpeedKmPerHour": 5, "turnSeconds": 18, "worksOn": ["stubble", "cultivated", "drilled", "youngCrop", "ripeCrop"], "leaves": "cultivated" }
     },
     {
-      "id": "cultivator2", "name": "Cultivator 2", "kind": "tillage", "fits": ["hitch"],
+      "id": "cultivator2", "name": "Cultivator 2", "kind": "tillage", "fits": ["hitch"], "changeSeconds": 300,
       "work": { "workingWidthMetres": 6, "speedKmPerHour": 10, "minSpeedKmPerHour": 5, "turnSeconds": 18, "worksOn": ["stubble", "cultivated", "drilled", "youngCrop", "ripeCrop"], "leaves": "cultivated" }
     },
     {
-      "id": "drill1", "name": "Seed drill", "kind": "seeding", "fits": ["rearThreePoint"],
+      "id": "drill1", "name": "Seed drill", "kind": "seeding", "fits": ["rearThreePoint"], "changeSeconds": 300,
       "work": { "workingWidthMetres": 6, "speedKmPerHour": 10, "minSpeedKmPerHour": 5, "turnSeconds": 18, "worksOn": ["stubble", "cultivated"], "leaves": "drilled" }
     },
     {
-      "id": "harrow1", "name": "Power harrow", "kind": "tillage", "fits": ["rearThreePoint"], "offers": ["rearThreePoint"],
+      "id": "harrow1", "name": "Power harrow", "kind": "tillage", "fits": ["rearThreePoint"], "changeSeconds": 300, "offers": ["rearThreePoint"],
       "work": { "workingWidthMetres": 6, "speedKmPerHour": 8, "minSpeedKmPerHour": 4, "turnSeconds": 18, "worksOn": ["stubble", "cultivated", "drilled", "youngCrop", "ripeCrop"], "leaves": "cultivated" }
     },
     {
-      "id": "frontCultivator1", "name": "Front cultivator", "kind": "tillage", "fits": ["frontThreePoint"],
+      "id": "frontCultivator1", "name": "Front cultivator", "kind": "tillage", "fits": ["frontThreePoint"], "changeSeconds": 300,
       "work": { "workingWidthMetres": 6, "speedKmPerHour": 10, "minSpeedKmPerHour": 5, "turnSeconds": 18, "worksOn": ["stubble", "cultivated", "drilled", "youngCrop", "ripeCrop"], "leaves": "cultivated" }
     },
     {
-      "id": "header1", "name": "Header 1", "kind": "harvesting", "fits": ["header"],
+      "id": "header1", "name": "Header 1", "kind": "harvesting", "fits": ["header"], "changeSeconds": 300,
       "work": { "workingWidthMetres": 9, "speedKmPerHour": 6, "minSpeedKmPerHour": 3, "turnSeconds": 25, "worksOn": ["ripeCrop"], "leaves": "stubble", "passesOver": ["stubble"] }
     },
     {
-      "id": "header2", "name": "Header 2", "kind": "harvesting", "fits": ["header"],
+      "id": "header2", "name": "Header 2", "kind": "harvesting", "fits": ["header"], "changeSeconds": 300,
       "work": { "workingWidthMetres": 9, "speedKmPerHour": 6, "minSpeedKmPerHour": 3, "turnSeconds": 25, "worksOn": ["ripeCrop"], "leaves": "stubble", "passesOver": ["stubble"] }
     },
     {
-      "id": "trailer1", "name": "Trailer 1", "kind": "trailer", "fits": ["hitch"],
+      "id": "trailer1", "name": "Trailer 1", "kind": "trailer", "fits": ["hitch"], "changeSeconds": 30,
       "tank": { "capacityLitres": 26000, "capacityKg": 18000, "unloadKgPerSecond": 100 }
     },
     {
-      "id": "trailer2", "name": "Trailer 2", "kind": "trailer", "fits": ["hitch"],
+      "id": "trailer2", "name": "Trailer 2", "kind": "trailer", "fits": ["hitch"], "changeSeconds": 30,
       "tank": { "capacityLitres": 26000, "capacityKg": 18000, "unloadKgPerSecond": 100 }
     }
   ],
@@ -57,8 +58,6 @@
     { "name": "Tractor 2", "kind": "tractor", "roadSpeedKmPerHour": 40, "fieldSpeedKmPerHour": 15, "mountPoints": ["rearThreePoint", "hitch"] },
     { "name": "Tractor 3", "kind": "tractor", "roadSpeedKmPerHour": 40, "fieldSpeedKmPerHour": 15, "mountPoints": ["rearThreePoint", "hitch"] }
   ],
-  // How long attaching or detaching an implement takes in the farmyard.
-  "implementChangeMinutes": 5,
   // What the fields start with, in turn by field number.
   "startCovers": ["stubble", "cultivated", "drilled", "youngCrop", "ripeCrop"],
   // How long something may stand in a vehicle's way before the player is alerted.

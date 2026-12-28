@@ -41,7 +41,7 @@ public sealed class TrailerTests
     private static void QueueLeave(FarmSimulation farm, VehicleId tractor, ImplementId trailer, (double X, double Y) spot)
     {
         Do(farm, new AddAttachImplement(tractor, trailer, Hitch));
-        Do(farm, new AddLeaveTrailer(tractor, trailer, Ripe, spot.X, spot.Y));
+        Do(farm, new AddLeaveImplement(tractor, trailer, Ripe, spot.X, spot.Y));
     }
 
     private static void QueueHaul(FarmSimulation farm, VehicleId tractor, (double X, double Y) spot, int times)
@@ -216,8 +216,8 @@ public sealed class TrailerTests
         var farm = new FarmSimulation(Map(), ShippedConfig);
         Assert.Equal("The spot isn't on the field.", farm.Apply(new AddDriveToSpot(Tractor, Ripe, 1, 1)));
         Assert.Equal("The spot isn't on the field.", farm.Apply(new AddDriveToSpot(Tractor, Ripe, double.NaN, 100)));
-        Assert.Equal("Tractor 1 won't have Trailer 1 then.", farm.Apply(new AddLeaveTrailer(Tractor, Trailer1, Ripe, 550, 100)));
-        Assert.Equal("There is no trailer 'cultivator1'.", farm.Apply(new AddLeaveTrailer(Tractor, CultivatorImplement, Ripe, 550, 100)));
+        Assert.Equal("Tractor 1 won't have Trailer 1 then.", farm.Apply(new AddLeaveImplement(Tractor, Trailer1, Ripe, 550, 100)));
+        Assert.Equal("There is no implement 'plough'.", farm.Apply(new AddLeaveImplement(Tractor, new ImplementId("plough"), Ripe, 550, 100)));
         Assert.Equal("Tractor 1 won't have a trailer then.", farm.Apply(new AddWaitForTrailer(Tractor)));
         Do(farm, new AddAttachImplement(Tractor, Trailer1, Hitch));
         Assert.Equal("Tractor 1 has to drive to a spot on a field first.", farm.Apply(new AddWaitForTrailer(Tractor)));

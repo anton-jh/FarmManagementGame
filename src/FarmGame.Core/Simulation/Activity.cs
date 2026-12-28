@@ -18,6 +18,12 @@ public enum WaitReason
     /// <summary>Its implements can't work the ground as it is, such as a crop that isn't ripe.</summary>
     GroundNotReady,
 
+    /// <summary>Direct orders have left it with other implements than its work was planned with. The player has to put that right or tell it to go on.</summary>
+    ImplementsChanged,
+
+    /// <summary>It is to detach an implement where it stands, which is on a road. Only a change to its queue helps.</summary>
+    OnRoad,
+
     /// <summary>It has nothing attached that is switched on. Only a change to its queue helps.</summary>
     NoImplement,
 
@@ -76,8 +82,8 @@ public sealed record Driving(long StartMs, VehicleStep? Step, Route Route, Field
 /// <summary>Working on a job, one strip after another.</summary>
 public sealed record Working(long StartMs, VehicleStep Step, FieldPass Pass) : Activity(StartMs, Step, Pass);
 
-/// <summary>Standing in the farmyard while an implement is attached or detached. The change is made at the end.</summary>
-/// <param name="Step">An <see cref="AttachImplement"/> or a <see cref="DetachImplement"/>.</param>
+/// <summary>Standing while an implement is attached or detached. The change is made at the end.</summary>
+/// <param name="Step">An <see cref="AttachImplement"/>, a <see cref="DetachImplement"/>, a <see cref="DetachInPlace"/> or a <see cref="LeaveImplement"/>.</param>
 public sealed record ChangingImplement(long StartMs, VehicleStep Step, long EndMs) : Activity(StartMs, Step, null);
 
 /// <summary>Standing while its grain runs out.</summary>
