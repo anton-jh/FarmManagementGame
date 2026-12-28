@@ -29,7 +29,7 @@ internal sealed class JobOutlook
         _nowMs = nowMs;
         foreach (var pass in passes)
         {
-            _workers.Add(new Worker(pass, pass.End, Math.Max(nowMs, pass.StripEndMs)));
+            if (pass.StripEndMs is { } endMs) _workers.Add(new Worker(pass, pass.End, Math.Max(nowMs, endMs)));
             if (!pass.IsStripFinished) _claimed.Add(new Claimed(pass.Claimed.AcrossFrom, pass.StripEndMs));
         }
     }

@@ -130,7 +130,7 @@ while (simulation.Now < target && !frame.IsOverBudget) // fall behind, never coa
 
 These are the events that lower time acceleration (Time scale, above).
 
-- **Predicted, not polled.** For a constant rate (fuel burn while driving), the crossing time is solved when the activity starts and the event is scheduled there. For a rate that varies in space (yield as a combine moves), each pass piece is computed at its start. If the tank would fill inside the piece, the piece is cut at the crossing point and the event is scheduled there.
+- **Predicted, not polled.** For a constant rate (fuel burn while driving), the crossing time is solved when the activity starts and the event is scheduled there. For a rate that varies in space (yield as a combine moves), each pass piece is computed at its start. A machine stops after the last piece whose grain still fits into its tank, and the event is scheduled there. Pieces are never cut in two.
 - **Stopping.** The advance returns right after an interrupting event. Nothing later has been applied, so there's nothing to roll back or rerun.
 - **Slowing on approach.** Interrupts are in the queue ahead of time, so the clock can lower the speed when the next one is less than about 2 real seconds away. The player sees it coming.
 - **Random events** (breakdowns) roll their randomness when they're scheduled. They're then predictable too, and stay deterministic.
@@ -152,7 +152,7 @@ Movement is never stepped.
 
 ### Machines working together
 
-A joint activity, such as a combine unloading into a grain cart, is a segment of its own: "transfer from A to B at X kg/s, starting at t". Both machines refer to it. Its end (cart full or combine empty, whichever comes first) is predicted and scheduled like any other event.
+A joint activity, such as a combine unloading into a grain cart, is a segment of its own: "transfer from A to B at X kg/s, starting at t". Both machines refer to it. Its end (cart full or combine empty, whichever comes first) is predicted and scheduled like any other event. The amount moved so far is worked out from the start time, in whole grams, so grain is neither lost nor made.
 
 ### Only predictable things
 

@@ -11,6 +11,7 @@ public sealed partial class VehicleWindow(Vehicle vehicle, FarmSimulation simula
     private readonly List<FieldPixels> _fields = [];
     private InfoRows _implements = null!;
     private InfoRows _now = null!;
+    private InfoRows? _grain;
     private QueueRows<StepId> _queue = null!;
     private Label _empty = null!;
     private Button _addFields = null!;
@@ -29,6 +30,7 @@ public sealed partial class VehicleWindow(Vehicle vehicle, FarmSimulation simula
     {
         _implements = AddSection("Implements");
         _now = AddSection("Now");
+        if (vehicle.Tank is not null) _grain = AddSection("Grain tank");
 
         AddHeading("Queue");
         _queue = new QueueRows<StepId>(Move, step => orders.Give(new RemoveStep(vehicle.Id, step)),
@@ -42,6 +44,7 @@ public sealed partial class VehicleWindow(Vehicle vehicle, FarmSimulation simula
         buttons.AddChild(HudMenu.Create("Attach", "", ToAttach));
         buttons.AddChild(HudMenu.Create("Detach", "", ToDetach));
         AddButton(buttons, new Button(), "Drive to farmyard", () => orders.Give(new AddDriveToFarmyard(vehicle.Id)));
+        if (vehicle.Tank is not null) AddButton(buttons, new Button(), "Empty at farmyard", () => orders.Give(new AddEmptyAtFarmyard(vehicle.Id)));
         buttons.AddChild(HudMenu.Create("Wait", "", ToWaitFor));
         AddContent(buttons);
         AddContent(_waitUntil = new TimeChooser(simulation, untilMs => orders.Give(new AddWaitUntil(vehicle.Id, untilMs))));
@@ -65,6 +68,14 @@ public sealed partial class VehicleWindow(Vehicle vehicle, FarmSimulation simula
         if (HudText.EndMs(vehicle, orders) is { } endMs)
             _now.Add(vehicle.Activity is Driving ? "Arrives" : "Done", HudText.When(simulation.DateAt(endMs), simulation.DateAt(nowMs)));
         _now.End();
+
+        if (_grain is not null && vehicle.Tank is { CapacityGrams: { } capacityGrams } tank)
+        {
+            _grain.Begin();
+            _grain.Add("Mass", $"{HudText.Tonnes(tank.Grams)} of {HudText.Tonnes(capacityGrams)}");
+            _grain.Add("Volume", HudText.CubicMetres(simulation.Grain.Litres(tank.Grams)));
+            _grain.End();
+        }
 
         _waitUntil.Refresh();
 

@@ -14,7 +14,13 @@ public sealed class FarmSimulationTests
 
     private static readonly string ConfigPath = Path.Combine(AppContext.BaseDirectory, "prototype-farm.json");
 
-    internal static PrototypeConfig Config => PrototypeConfig.Parse(File.ReadAllText(ConfigPath), "prototype-farm.json");
+    internal static PrototypeConfig ShippedConfig => PrototypeConfig.Parse(File.ReadAllText(ConfigPath), "prototype-farm.json");
+
+    /// <summary>The shipped config with tanks that never fill, for tests that aren't about grain.</summary>
+    internal static PrototypeConfig Config => ShippedConfig with
+    {
+        Vehicles = ShippedConfig.Vehicles.Select(v => v with { Tank = v.Tank is { } tank ? tank with { CapacityLitres = 1e9, CapacityKg = 1e9 } : null }).ToValueList(),
+    };
 
     /// <summary>Four 3 ha fields along a road from the farmyard.</summary>
     internal static CheckedMap Map()
@@ -244,6 +250,13 @@ public sealed class FarmSimulationTests
     [InlineData("\"forecastDays\": 120", "\"forecastDays\": 0", "farm.json: 'forecastDays' must be from 1 to 3650, got 0.")]
     [InlineData("\"fieldWeight\": 3", "\"fieldWeight\": 0.5", "farm.json: 'driving' must have a 'fieldWeight' of at least 1, got 0.5.")]
     [InlineData("\"hours\": 240", "\"hours\": -1", "farm.json: 'growth' has a rule with 'hours' -1; it must be positive.")]
+    [InlineData("\"yieldKgPerHa\": 8000", "\"yieldKgPerHa\": 0", "farm.json: 'grain' must have a positive 'yieldKgPerHa', got 0.")]
+    [InlineData("\"capacityKg\": 9000", "\"capacityKg\": -1", "farm.json: 'Combine 1' must have a tank with a positive 'capacityKg', got -1.")]
+    [InlineData("\"capacityKg\": 9000", "\"capacityKg\": 50", "farm.json: 'Combine 1' has a tank that is too small for 10 m of harvest.")]
+    [InlineData("\"unloadKgPerSecond\": 100", "\"unloadKgPerSecond\": 0", "farm.json: 'Combine 1' must have a tank with an 'unloadKgPerSecond' of at least 0.001, got 0.")]
+    [InlineData("\"tank\"", "\"tanks\"", "farm.json: 'Combine 1' has a header mounting point and needs a 'tank'.")]
+    [InlineData("\"fits\": [\"header\"]", "\"fits\": [\"hitch\"]", "farm.json: 'header1' harvests, so it can only fit a 'header' mounting point.")]
+    [InlineData("\"from\": \"youngCrop\"", "\"from\": \"ripeCrop\"", "farm.json: 'growth' can't have a rule from 'ripeCrop', which is ready to harvest.")]
     public void A_bad_config_is_refused_naming_the_file_and_value(string good, string bad, string message)
     {
         var json = File.ReadAllText(ConfigPath);

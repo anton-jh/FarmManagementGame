@@ -26,6 +26,10 @@ public static class HudText
 
     public static string Hectares(double hectares) => string.Create(English, $"{hectares:0.0} ha");
 
+    public static string Tonnes(long grams) => string.Create(English, $"{grams / 1e6:0.0} t");
+
+    public static string CubicMetres(double litres) => string.Create(English, $"{litres / 1000:0.0} m³");
+
     public static string Metres(double metres) => string.Create(English, $"{metres:0.#} m");
 
     public static string KmPerHour(double speed) => string.Create(English, $"{speed:0.#} km/h");
@@ -107,6 +111,7 @@ public static class HudText
         AttachImplement attach => $"Attach {ImplementName(attach.Implement, simulation)}",
         DetachImplement detach => $"Detach {ImplementName(detach.Implement, simulation)}",
         DriveToFarmyard => "Drive to farmyard",
+        EmptyAtFarmyard => "Empty at farmyard",
         WaitUntil wait => $"Wait until {Until(wait, simulation)}",
         WaitForJob wait => $"Wait for {JobPlace(wait, simulation)}",
         _ => throw new ArgumentException($"Unknown step {step.GetType().Name}.", nameof(step)),
@@ -117,6 +122,8 @@ public static class HudText
     {
         Working { Step: WorkField work } => $"Working {FieldName(work, simulation)}",
         Driving { Step: var step } => DrivingFor(step, simulation),
+        Emptying => "Emptying at the farmyard",
+        Standing { Step: WorkField, Reason: WaitReason.TankFull } => "Stopped, tank full",
         Standing { Step: WorkField work, Pass: not null } => $"Waiting for ground on {FieldName(work, simulation)}",
         Standing { Step: { } step, Reason: { } reason } => WaitingFor(step, reason, simulation),
         Standing => "Nothing to do",
@@ -128,6 +135,7 @@ public static class HudText
     {
         Working => "working",
         Driving => "on its way",
+        Standing { Reason: WaitReason.TankFull } => "tank full",
         Standing => "waiting",
         var other => throw new ArgumentException($"Unknown activity {other.GetType().Name}.", nameof(vehicle)),
     };
@@ -136,6 +144,7 @@ public static class HudText
     {
         { Kind: ForecastKind.Work, Step: { } step } => Problem(entry) is { } problem ? $"{Name(step, simulation)}: {problem}" : Name(step, simulation),
         { Kind: ForecastKind.Wait, Step: { } step, Reason: { } reason } => WaitingFor(step, reason, simulation),
+        { Kind: ForecastKind.Empty } => "Emptying at the farmyard",
         { Kind: ForecastKind.Drive } => DrivingFor(entry.Step, simulation),
         _ => throw new ArgumentException($"Unknown entry {entry}.", nameof(entry)),
     };
@@ -152,6 +161,7 @@ public static class HudText
         },
         { Reason: WaitReason.NoImplement } => "No implement",
         { Reason: WaitReason.NoMountingPoint } => "Nowhere to attach it",
+        { Reason: WaitReason.TankFull } => "Tank full",
         { Reason: WaitReason.GroundNotReady } => "Field isn't ready",
         { Reason: WaitReason.ImplementInUse, EndMs: null } => "Implement in use",
         { Reason: WaitReason.OtherWorkFirst, EndMs: null } => "Job before isn't done",
@@ -159,14 +169,26 @@ public static class HudText
         _ => null,
     };
 
+    /// <summary>What the simulation wants the player to know.</summary>
+    public static string Describe(Alert alert, FarmSimulation simulation)
+    {
+        var where = $"{simulation.Vehicles.First(v => v.Id == alert.Vehicle).Name}, {FieldName(alert.Field, simulation)}";
+        return alert.Kind switch
+        {
+            AlertKind.TankFull => $"{where}: tank full, stopped",
+            AlertKind.LeftWithGrain => $"{where}: left with {Tonnes(alert.GrainGrams)} in the tank",
+            _ => throw new ArgumentOutOfRangeException(nameof(alert), alert.Kind, null),
+        };
+    }
+
     /// <summary>When a vehicle has arrived, or is done with the work it does now as things stand. Null if that isn't known.</summary>
     public static long? EndMs(Vehicle vehicle, PlayerOrders orders)
     {
         if (vehicle.Activity is Driving driving) return driving.EndMs;
+        if (vehicle.Activity is Emptying emptying) return emptying.Transfer.EndMs;
         if (vehicle.Activity is not { Pass: not null, Step: var step } || !orders.IsForecastCurrent) return null;
-        foreach (var entry in orders.Forecast!.Of(vehicle.Id))
-            if (entry.Kind == ForecastKind.Work && entry.Step == step) return entry.EndMs;
-        return null;
+        var entries = orders.Forecast!.Of(vehicle.Id);
+        return EndlessStop(entries, step!) is null ? entries.LastOrDefault(e => e.Kind == ForecastKind.Work && e.Step == step)?.EndMs : null;
     }
 
     /// <summary>When the forecast has a step start, or finish if it is under way or isn't field work.</summary>
@@ -185,8 +207,13 @@ public static class HudText
             if (entry.Step?.Id != step.Id) continue;
             problem = Problem(entry) ?? problem;
             if (entry is { Kind: ForecastKind.Wait, EndMs: null }) return (problem ?? "Unknown", true);
+            if (entry.Kind == ForecastKind.Work && EndlessStop(entries, step) is { } stop)
+            {
+                problem = Problem(stop);
+                return With(At(stop.StartMs));
+            }
             if (entry.Kind == ForecastKind.Work)
-                return With(entry.StartMs > simulation.NowMs ? At(entry.StartMs) : entry.EndMs is { } doneMs ? $"done {At(doneMs)}" : "");
+                return With(entry.StartMs > simulation.NowMs ? At(entry.StartMs) : entry.EndMs is { } doneMs ? $"done {At(doneMs)}{(entry.GrainGrams > 0 ? $", {Tonnes(entry.GrainGrams)} in tank" : "")}" : "");
             // Driving there, then perhaps waiting: the last of them says when it is done.
             finishedMs = entry.EndMs;
         }
@@ -195,6 +222,10 @@ public static class HudText
 
         (string, bool) With(string time) => problem is null ? (time, false) : (time.Length == 0 ? problem : $"{problem}, {time}", true);
     }
+
+    /// <summary>Where a step comes to a stop that the forecast never sees ending, if it does.</summary>
+    private static ForecastEntry? EndlessStop(IReadOnlyList<ForecastEntry> entries, VehicleStep step) =>
+        entries.FirstOrDefault(e => e.Step?.Id == step.Id && e is { Kind: ForecastKind.Wait, EndMs: null });
 
     private static string DrivingFor(VehicleStep? step, FarmSimulation simulation) => step switch
     {
@@ -205,6 +236,7 @@ public static class HudText
 
     private static string WaitingFor(VehicleStep step, WaitReason reason, FarmSimulation simulation) => (step, reason) switch
     {
+        (WorkField work, WaitReason.TankFull) => $"Tank full on {FieldName(work, simulation)}",
         (WorkField work, WaitReason.NoImplement) => $"No implement for {FieldName(work, simulation)}",
         (WorkField work, _) => $"Waiting for {FieldName(work, simulation)}",
         (AttachImplement attach, WaitReason.NoMountingPoint) => $"Nowhere to attach {ImplementName(attach.Implement, simulation)}",

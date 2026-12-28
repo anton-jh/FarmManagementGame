@@ -1,3 +1,4 @@
+using FarmGame.Core.Grain;
 using FarmGame.Core.Routing;
 
 namespace FarmGame.Core.Simulation;
@@ -30,11 +31,14 @@ public enum WaitReason
 
     /// <summary>It is to wait until a job is done.</summary>
     JobNotDone,
+
+    /// <summary>The next grain it would cut doesn't fit into its tank. It keeps its strip.</summary>
+    TankFull,
 }
 
 /// <summary>Standing still: waiting, or idle if it has no step.</summary>
 /// <param name="Reason">Null only if it is idle.</param>
-/// <param name="Pass">Set if it waits on the field, between two strips.</param>
+/// <param name="Pass">Set if it waits on the field to go on with its work.</param>
 public sealed record Standing(long StartMs, VehicleStep? Step, WaitReason? Reason, FieldPass? Pass = null) : Activity(StartMs, Step, Pass);
 
 /// <summary>Driving somewhere without working.</summary>
@@ -46,3 +50,6 @@ public sealed record Driving(long StartMs, VehicleStep? Step, Route Route, Field
 
 /// <summary>Working on a job, one strip after another.</summary>
 public sealed record Working(long StartMs, VehicleStep Step, FieldPass Pass) : Activity(StartMs, Step, Pass);
+
+/// <summary>Standing at the farmyard's bin site while its grain runs out.</summary>
+public sealed record Emptying(long StartMs, VehicleStep Step, GrainTransfer Transfer) : Activity(StartMs, Step, null);

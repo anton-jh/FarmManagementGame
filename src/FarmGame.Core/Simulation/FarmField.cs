@@ -121,8 +121,9 @@ public sealed class FarmField : IEventHandler
     /// <param name="arrivalMs">When it gets to the strip.</param>
     internal FieldPass Start(FieldJob job, Vehicle vehicle, WorkingImplements implements, Strip strip, long arrivalMs)
     {
-        var pass = new FieldPass(job, vehicle.Id, implements, strip, arrivalMs, vehicle.FieldSpeedKmPerHour, _farm.Ground);
+        var pass = new FieldPass(job, vehicle.Id, implements, strip, arrivalMs, vehicle.FieldSpeedKmPerHour, _farm.Grain.GramsPerPixel(MetresPerPixel), _farm.Ground);
         _passes.Add(pass);
+        PlanStop(pass);
         SlowDownIfNeeded(pass);
         WakeWaiting();
         return pass;
@@ -144,6 +145,7 @@ public sealed class FarmField : IEventHandler
                 return NextStrip.CantBeWorked;
             }
             pass.GoOnTo(strip, nowMs);
+            PlanStop(pass);
             SlowDownIfNeeded(pass);
         }
         // The strip it finished may be what a job that follows waits for, and the one it claimed the last there was.
@@ -166,7 +168,7 @@ public sealed class FarmField : IEventHandler
     internal void BringUpToDate(long nowMs)
     {
         var isWorked = false;
-        foreach (var pass in _passes) isWorked |= pass.BringUpToDate(nowMs);
+        foreach (var pass in _passes) isWorked |= pass.BringUpToDate(nowMs, _farm.Vehicle(pass.Vehicle).Tank);
         if (!isWorked || _growth is null) return;
         _growth = null;
         _farm.Events.Cancel(this);
@@ -186,6 +188,11 @@ public sealed class FarmField : IEventHandler
     internal IEnumerable<long> StateToHash() =>
         [Pixels.Field.Id.Value, GrownMs ?? -1, .. _jobs.SelectMany(j => j.StateToHash()), .. _passes.SelectMany(p => p.StateToHash())];
 
+    private void PlanStop(FieldPass pass)
+    {
+        if (_farm.Vehicle(pass.Vehicle).Tank is { } tank) pass.StopWhenFull(tank);
+    }
+
     /// <summary>How far across the field a job's ground may be claimed: what the job before has finished, if this one follows it.</summary>
     private long ReadyTo(FieldJob job) => JobBefore(job) is not { } before ? StripLedger.Everywhere : job.Start == JobStart.Following ? before.FinishedTo : long.MinValue;
 
@@ -202,7 +209,7 @@ public sealed class FarmField : IEventHandler
     private void WakeWaiting() => _farm.WakeVehiclesWaitingFor((vehicle, step) => step switch
     {
         WorkField work when work.Field == Pixels.Field.Id =>
-            Job(work.Job) is not { HasGroundToClaim: true } job || vehicle.WorkingWidthMetres(work) is { } width && job.CanClaim(width, ReadyTo(job)),
+            Job(work.Job) is not { HasGroundToClaim: true } job || vehicle.FieldWork.WorkingWidthMetres(work) is { } width && job.CanClaim(width, ReadyTo(job)),
         WaitForJob wait when wait.Field == Pixels.Field.Id => Job(wait.Job) is null,
         _ => false,
     });

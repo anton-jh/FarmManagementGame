@@ -131,7 +131,7 @@ public sealed class FollowingTests
         Do(farm, new AddJob(T2, Field, JobStart.Following));
         var follower = farm.Vehicles[1];
         AdvanceUntil(farm, () => farm.Field(Field)!.Passes.Count > 0 && follower.Activity is Standing);
-        var firstEndMs = farm.Field(Field)!.Passes[0].StripEndMs;
+        var firstEndMs = farm.Field(Field)!.Passes[0].StripEndMs!.Value;
         farm.AdvanceTo(firstEndMs - 1);
         // Until then it waits by the road.
         Assert.Equal(WaitReason.OtherWorkFirst, Assert.IsType<Standing>(follower.Activity).Reason);

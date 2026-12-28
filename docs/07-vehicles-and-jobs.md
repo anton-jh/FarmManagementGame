@@ -4,6 +4,8 @@ How the player gets field work done: vehicles, implements, jobs and the timeline
 
 - Implements are parked only in the farmyard, and nothing blocks work.
 - Waits are for a time or for a job, without a time limit.
+- A combine with a full tank stops until the player sends it to empty at the farmyard. There are no trailers yet.
+- Every pixel of ripe crop gives the same amount of grain, set in the prototype's config.
 - Each implement works certain ground covers, listed in the prototype's config.
 
 ## Principles (decided, 2026-12-27)
@@ -58,6 +60,7 @@ For example, two cultivators share a job, a drill follows them, and a roller wai
 | Leave trailer | The trailer is parked at the chosen spot |
 | Collect trailer | The trailer has been emptied at the bin site |
 | Wait | Its condition is met |
+| Empty at farmyard | All grain on the vehicle is at the bin site. Done at once if there is none |
 | Drive | The vehicle arrives |
 
 - **Likely mistakes,** such as cultivating a standing crop, get a warning when the work is queued and in the timeline. The vehicle still does it.
@@ -120,9 +123,14 @@ Anything standing still on a field blocks work. Anything driving through doesn't
 ### Emptying combines
 
 - A combine empties into a trailer: one that a support job brings to it, or one left on the field, with or without a tractor.
+- **Grain is counted by mass,** in whole grams. A crop's density gives the volume. A tank has a limit for each and is full at whichever comes first.
+- Only ripe crop that is harvested gives grain. A crop that is destroyed gives none.
+- **The bin site** is in the farmyard and has no limit. For now it is the first farmyard's.
+- A combine stops after the last piece of its strip whose grain still fits (03, Interrupting events), and keeps the strip.
 - When its tank is full, it drives to a trailer left on the field if one has room, empties into it, and then goes on with its work.
 - With no trailer to empty into, it pauses its work until there is one, and the player is alerted.
 - A combine never drives to a bin site by itself.
+- **A combine that finishes its work with grain in its tank** takes it along. The timeline shows how much, and the player is alerted unless emptying is its next step.
 - **A trailer is an implement.** Leaving one on a field, and collecting it and emptying it at a bin site, are steps in a tractor's queue. One tractor can keep several trailers moving.
 - The player chooses where a trailer is left: anywhere on the field.
 - If several trailers on the field have room, the combine uses the nearest by driving distance. Ties are broken in a fixed order.

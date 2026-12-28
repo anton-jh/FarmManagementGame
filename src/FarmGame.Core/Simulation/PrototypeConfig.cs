@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using FarmGame.Core.Collections;
 using FarmGame.Core.Routing;
 using FarmGame.Core.FieldWork;
+using FarmGame.Core.Grain;
 using FarmGame.Core.Ground;
 
 namespace FarmGame.Core.Simulation;
@@ -21,8 +22,9 @@ public enum VehicleKind
 
 /// <param name="MountPoints">From front to back.</param>
 /// <param name="Attached">What it starts with, each at the vehicle's mounting point.</param>
+/// <param name="Tank">Where it puts the grain it cuts. Every vehicle that can have a header needs one.</param>
 public sealed record VehicleConfig(
-    string Name, VehicleKind Kind, double RoadSpeedKmPerHour, double FieldSpeedKmPerHour, ValueList<MountPoint> MountPoints, ValueList<AttachedConfig>? Attached = null);
+    string Name, VehicleKind Kind, double RoadSpeedKmPerHour, double FieldSpeedKmPerHour, ValueList<MountPoint> MountPoints, ValueList<AttachedConfig>? Attached = null, TankConfig? Tank = null);
 
 public sealed record AttachedConfig(ImplementId Implement, MountPoint Point);
 
@@ -32,7 +34,7 @@ public sealed record AttachedConfig(ImplementId Implement, MountPoint Point);
 /// <param name="Implements">Every implement the farm has. Those no vehicle starts with are in the farmyard.</param>
 /// <param name="StartCovers">What the fields start with, taken in turn by field number.</param>
 public sealed record PrototypeConfig(
-    DateOnly StartDate, int ForecastDays, DrivingRules Driving, ValueList<Implement> Implements, ValueList<VehicleConfig> Vehicles, ValueList<GroundCover> StartCovers, ValueList<GrowthRule> Growth)
+    DateOnly StartDate, int ForecastDays, DrivingRules Driving, GrainConfig Grain, ValueList<Implement> Implements, ValueList<VehicleConfig> Vehicles, ValueList<GroundCover> StartCovers, ValueList<GrowthRule> Growth)
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
@@ -60,12 +62,19 @@ public sealed record PrototypeConfig(
         return config;
     }
 
+    /// <summary>A tank has to hold the grain of this many metres of travel, so that a combine always gets on.</summary>
+    private const double SmallestTankMetres = 10;
+
+    private double WidestCutMetres => Implements.Where(i => i.Kind == ImplementKind.Harvesting).Select(i => i.WorkingWidthMetres).DefaultIfEmpty().Max();
+
     private string? Validate()
     {
         if (ForecastDays is < 1 or > 3650) return $"'forecastDays' must be from 1 to 3650, got {ForecastDays.ToString(Inv)}.";
         foreach (var (name, weight) in new[] { ("fieldWeight", Driving.FieldWeight), ("awayFromHeadlandWeight", Driving.AwayFromHeadlandWeight), ("standingCropWeight", Driving.StandingCropWeight) })
             if (!(weight >= 1) || !double.IsFinite(weight)) return $"'driving' must have a '{name}' of at least 1, got {weight.ToString(Inv)}.";
         if (!IsPositive(Driving.HeadlandMetres)) return $"'driving' must have a positive 'headlandMetres', got {Driving.HeadlandMetres.ToString(Inv)}.";
+        if (!IsPositive(Grain.YieldKgPerHa)) return $"'grain' must have a positive 'yieldKgPerHa', got {Grain.YieldKgPerHa.ToString(Inv)}.";
+        if (!IsPositive(Grain.KgPerCubicMetre)) return $"'grain' must have a positive 'kgPerCubicMetre', got {Grain.KgPerCubicMetre.ToString(Inv)}.";
         foreach (var implement in Implements)
         {
             if (Implements.Count(i => i.Id == implement.Id) > 1) return $"there are two implements called '{implement.Id}'.";
@@ -80,6 +89,8 @@ public sealed record PrototypeConfig(
             if (implement.PassesOver?.Contains(GroundCover.Unfarmed) == true) return $"'{implement.Id}' can't pass over 'unfarmed' ground.";
             if (implement.PassesOver?.Any(implement.WorksOn.Contains) == true) return $"'{implement.Id}' has the same ground in 'worksOn' and 'passesOver'.";
             if (implement.Fits.Count == 0) return $"'{implement.Id}' has nothing in 'fits'.";
+            if (implement.Kind == ImplementKind.Harvesting && implement.Fits.Any(p => p != MountPoint.Header)) return $"'{implement.Id}' harvests, so it can only fit a 'header' mounting point.";
+            if (implement.Offers?.Contains(MountPoint.Header) == true) return $"'{implement.Id}' can't have 'header' in 'offers'.";
             if (implement.Offers is { } offers && offers.Distinct().Count() < offers.Count) return $"'{implement.Id}' has the same mounting point twice in 'offers'.";
         }
         foreach (var vehicle in Vehicles)
@@ -90,6 +101,14 @@ public sealed record PrototypeConfig(
             if (!(vehicle.RoadSpeedKmPerHour >= vehicle.FieldSpeedKmPerHour) || !double.IsFinite(vehicle.RoadSpeedKmPerHour))
                 return $"'{vehicle.Name}' must have a 'roadSpeedKmPerHour' no lower than its field speed, got {vehicle.RoadSpeedKmPerHour.ToString(Inv)}.";
             if (vehicle.MountPoints.Distinct().Count() < vehicle.MountPoints.Count) return $"'{vehicle.Name}' has the same mounting point twice in 'mountPoints'.";
+            if (vehicle.Tank is null && vehicle.MountPoints.Contains(MountPoint.Header)) return $"'{vehicle.Name}' has a header mounting point and needs a 'tank'.";
+            if (vehicle.Tank is { } tank)
+            {
+                if (!IsPositive(tank.CapacityLitres)) return $"'{vehicle.Name}' must have a tank with a positive 'capacityLitres', got {tank.CapacityLitres.ToString(Inv)}.";
+                if (!IsPositive(tank.CapacityKg)) return $"'{vehicle.Name}' must have a tank with a positive 'capacityKg', got {tank.CapacityKg.ToString(Inv)}.";
+                if (!(tank.UnloadKgPerSecond >= 0.001) || !double.IsFinite(tank.UnloadKgPerSecond)) return $"'{vehicle.Name}' must have a tank with an 'unloadKgPerSecond' of at least 0.001, got {tank.UnloadKgPerSecond.ToString(Inv)}.";
+                if (tank.CapacityGrams(Grain) < WidestCutMetres * SmallestTankMetres * Grain.GramsPerPixel(1)) return $"'{vehicle.Name}' has a tank that is too small for {SmallestTankMetres.ToString(Inv)} m of harvest.";
+            }
             foreach (var (id, point) in vehicle.Attached ?? [])
             {
                 if (Implements.FirstOrDefault(i => i.Id == id) is not { } implement) return $"'{vehicle.Name}' starts with an implement that doesn't exist: '{id}'.";
@@ -104,6 +123,7 @@ public sealed record PrototypeConfig(
         {
             if (Growth.Count(r => r.From == rule.From) > 1) return $"'growth' has two rules from '{rule.From}'.";
             if (!IsPositive(rule.Hours)) return $"'growth' has a rule with 'hours' {rule.Hours.ToString(Inv)}; it must be positive.";
+            if (rule.From == GroundCover.RipeCrop) return "'growth' can't have a rule from 'ripeCrop', which is ready to harvest.";
             if (rule.From == GroundCover.Unfarmed || rule.Becomes == GroundCover.Unfarmed) return "'growth' can't use 'unfarmed'.";
         }
         return null;

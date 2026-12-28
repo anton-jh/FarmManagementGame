@@ -82,7 +82,7 @@ public sealed class FieldJob
     {
         var unclaimed = new StripLedger(_unclaimed);
         foreach (var other in Field.Passes)
-            if (other.Job == this && other != pass && other.StripEndMs < pass.StripEndMs) unclaimed.Skip(other.Implements.Settings.WidthMetres);
+            if (other.Job == this && other != pass && (other.StripEndMs ?? long.MaxValue) < (pass.StripEndMs ?? long.MaxValue)) unclaimed.Skip(other.Implements.Settings.WidthMetres);
         return unclaimed.ReachOfNext(pass.Implements.Settings.WidthMetres);
     }
 

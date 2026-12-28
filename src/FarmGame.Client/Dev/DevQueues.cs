@@ -10,7 +10,7 @@ public static class DevQueues
 {
     /// <summary>
     /// Has every vehicle without an implement attach one, as far as there are enough, and queues for every vehicle the
-    /// nearest fields it can work with that now, each field once.
+    /// nearest fields it can work with that now, each field once. Vehicles with a tank empty it after each field.
     /// </summary>
     public static void Fill(FarmSimulation simulation, int fieldsEach)
     {
@@ -36,6 +36,7 @@ public static class DevQueues
                 if (free.Where(f => CanWork(simulation, implements, f)).MinBy(f => DistanceSquared(at, f.Pixels)) is not { } field) continue;
                 free.Remove(field);
                 Give(simulation, new AddJob(vehicle.Id, field.Pixels.Field.Id));
+                if (vehicle.Tank is not null) Give(simulation, new AddEmptyAtFarmyard(vehicle.Id));
             }
     }
 

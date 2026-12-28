@@ -31,6 +31,9 @@ public sealed record RemoveJob(FieldId Field, JobId Job) : JobCommand(Field, Job
 /// <summary>Adds a drive to the farmyard to the end of a vehicle's queue.</summary>
 public sealed record AddDriveToFarmyard(VehicleId Vehicle) : VehicleCommand(Vehicle);
 
+/// <summary>Adds emptying its grain at the farmyard to the end of a vehicle's queue.</summary>
+public sealed record AddEmptyAtFarmyard(VehicleId Vehicle) : VehicleCommand(Vehicle);
+
 /// <summary>Adds attaching an implement to the end of a vehicle's queue.</summary>
 public sealed record AddAttachImplement(VehicleId Vehicle, ImplementId Implement, MountPlace Place) : VehicleCommand(Vehicle);
 

@@ -1,6 +1,7 @@
 using FarmGame.Core.Collections;
 using FarmGame.Core.Routing;
 using FarmGame.Core.FieldWork;
+using FarmGame.Core.Grain;
 using FarmGame.Core.Ground;
 using FarmGame.Core.Maps;
 using FarmGame.Core.Maps.Content;
@@ -21,6 +22,7 @@ public sealed class FarmSimulation
     private readonly Dictionary<FieldId, FarmField> _fieldsById;
     private readonly Vehicle[] _vehicles;
     private readonly List<LoggedCommand> _commands;
+    private readonly List<Alert> _alerts = [];
     private readonly RoutePlanner _routes;
     private readonly PrototypeConfig _config;
     private int _stepsAdded;
@@ -41,21 +43,24 @@ public sealed class FarmSimulation
         TravelGraph = graph;
         _routes = new RoutePlanner(graph, config.Driving, Ground);
         _commands = [];
+        FarmyardGrain = new GrainContainer(capacityGrams: null);
 
         _fields = map.Fields.Fields
             .Select(f => new FarmField(this, f, config.StartCovers[f.Field.Id.Value % config.StartCovers.Count], config.Growth))
             .ToArray();
         _fieldsById = _fields.ToDictionary(f => f.Pixels.Field.Id);
 
-        // The vehicles are parked in a row at the first farmyard, with the implements in a row of their own.
+        // The vehicles are parked in a row at the first farmyard, with the implements in a row of their own. The bin site is behind them.
         var yard = map.Definition.Roads().Node(map.Definition.Farmyards[0].Node).Position;
         VehiclePose Spot(int row, int place) => new(yard.X + place * SpacingMetres / World.MetresPerPixel, yard.Y + row * SpacingMetres / World.MetresPerPixel, 0, -1, false);
         MountedImplements AtStart(VehicleConfig vehicle) => (vehicle.Attached ?? []).Aggregate(
             new MountedImplements(vehicle.MountPoints), (mounted, a) => mounted.With(config.Implements.First(i => i.Id == a.Implement), new MountPlace(a.Point)));
         _vehicles = config.Vehicles
-            .Select((v, i) => new Vehicle(this, new VehicleId(i + 1), v.Name, v.Kind, AtStart(v), new DrivingSpeeds(v.RoadSpeedKmPerHour, v.FieldSpeedKmPerHour), Spot(0, i), graph.Yard))
+            .Select((v, i) => new Vehicle(this, new VehicleId(i + 1), v.Name, v.Kind, AtStart(v), new DrivingSpeeds(v.RoadSpeedKmPerHour, v.FieldSpeedKmPerHour), Spot(0, i), graph.Yard,
+                v.Tank is { } tank ? new VehicleTank(new GrainContainer(tank.CapacityGrams(config.Grain)), tank.UnloadGramsPerSecond) : null))
             .ToArray();
         Implements = config.Implements.Select((implement, i) => new FarmImplement(implement, Spot(1, i))).ToArray();
+        BinSite = Spot(2, 0);
     }
 
     private FarmSimulation(FarmSimulation other)
@@ -67,6 +72,8 @@ public sealed class FarmSimulation
         TravelGraph = other.TravelGraph;
         _routes = new RoutePlanner(other._routes, Ground);
         _commands = [.. other._commands];
+        FarmyardGrain = new GrainContainer(other.FarmyardGrain);
+        BinSite = other.BinSite;
         _stepsAdded = other._stepsAdded;
         _jobsAdded = other._jobsAdded;
         _fields = other._fields.Select(f => new FarmField(f, this)).ToArray();
@@ -92,6 +99,18 @@ public sealed class FarmSimulation
 
     /// <summary>Every command applied so far. Starting again and applying them at their times gives the same state.</summary>
     public IReadOnlyList<LoggedCommand> Commands => _commands;
+
+    /// <summary>What the player should know of what has happened, in order. Not part of the state; a copy starts without any.</summary>
+    public IReadOnlyList<Alert> Alerts => _alerts;
+
+    /// <summary>The grain stored at the farmyard's bin site.</summary>
+    public GrainContainer FarmyardGrain { get; }
+
+    /// <summary>What a crop gives.</summary>
+    public GrainConfig Grain => _config.Grain;
+
+    /// <summary>Where vehicles stand to empty their grain at the farmyard.</summary>
+    internal VehiclePose BinSite { get; }
 
     /// <summary>How far ahead the forecast looks.</summary>
     public long ForecastMs => _config.ForecastDays * 86_400_000L;
@@ -130,6 +149,7 @@ public sealed class FarmSimulation
     {
         Events.AdvanceTo(ms);
         BringGroundUpToDate(ms);
+        foreach (var vehicle in _vehicles) (vehicle.Activity as Emptying)?.Transfer.BringUpToDate(ms);
     }
 
     /// <summary>Applies a command now, or changes nothing and returns why it can't be.</summary>
@@ -167,6 +187,10 @@ public sealed class FarmSimulation
                 return null;
             case AddDriveToFarmyard:
                 vehicle.Add(new DriveToFarmyard(NextStep()));
+                return null;
+            case AddEmptyAtFarmyard:
+                if (vehicle.Tank is null) return $"{vehicle.Name} has no tank.";
+                vehicle.Add(new EmptyAtFarmyard(NextStep()));
                 return null;
             case AddAttachImplement attach:
                 if (Implement(attach.Implement)?.Implement is not { } implement) return $"There is no implement '{attach.Implement}'.";
@@ -225,6 +249,11 @@ public sealed class FarmSimulation
         }
     }
 
+    internal Vehicle Vehicle(VehicleId id) => _vehicles[id.Value - 1];
+
+    /// <summary>Tells the player about a vehicle on a field.</summary>
+    internal void Raise(AlertKind kind, Vehicle vehicle, FieldId field) => _alerts.Add(new Alert(NowMs, kind, vehicle.Id, field, vehicle.Tank?.Grams ?? 0));
+
     private StepId NextStep() => new(++_stepsAdded);
 
     /// <summary>A copy that goes on by itself. It can run on another thread.</summary>
@@ -234,7 +263,7 @@ public sealed class FarmSimulation
     public ulong StateHash()
     {
         var hash = Ground.StateHash();
-        foreach (var value in new long[] { NowMs, _stepsAdded, _jobsAdded }.Concat(_fields.SelectMany(f => f.StateToHash())).Concat(_vehicles.SelectMany(v => v.StateToHash())))
+        foreach (var value in new long[] { NowMs, _stepsAdded, _jobsAdded, FarmyardGrain.Grams }.Concat(_fields.SelectMany(f => f.StateToHash())).Concat(_vehicles.SelectMany(v => v.StateToHash())))
             hash = (hash ^ (ulong)value) * 1099511628211UL;
         return hash;
     }

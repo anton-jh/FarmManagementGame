@@ -27,3 +27,6 @@ public sealed record WaitUntil(StepId Id, long UntilMs) : VehicleStep(Id);
 
 /// <summary>Stand off the fields until a job is done or removed.</summary>
 public sealed record WaitForJob(StepId Id, FieldId Field, JobId Job) : VehicleStep(Id);
+
+/// <summary>Drive to the farmyard's bin site and empty all grain there. Done at once if there is none.</summary>
+public sealed record EmptyAtFarmyard(StepId Id) : VehicleStep(Id);

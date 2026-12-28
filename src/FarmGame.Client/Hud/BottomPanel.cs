@@ -15,6 +15,8 @@ public sealed partial class BottomPanel : PanelContainer
     private readonly Label _behind = new() { Text = "Running behind", ThemeTypeVariation = HudTheme.Muted, Visible = false };
     private readonly Button[] _speeds;
     private readonly Button[] _overlays;
+    private readonly Label _stored = new() { ThemeTypeVariation = HudTheme.Muted, TooltipText = "Grain stored at the farmyard", MouseFilter = MouseFilterEnum.Stop };
+    private long _shownStoredGrams = -1;
     private long _shownMinute = -1;
     private int _shownSpeed = -1;
 
@@ -30,6 +32,7 @@ public sealed partial class BottomPanel : PanelContainer
         _speeds = GameClock.Speeds.Select(speed => Toggle(HudText.Speed(speed), () => clock.Speed = speed)).ToArray();
         strip.AddChild(Group(_speeds));
         strip.AddChild(_behind);
+        strip.AddChild(_stored);
         strip.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
         strip.AddChild(new Label { Text = "Overlay", ThemeTypeVariation = HudTheme.Muted });
         _overlays = Enum.GetValues<Overlay>().Select(o => Toggle(HudText.Name(o), () => overlay.Shown = o)).ToArray();
@@ -61,6 +64,11 @@ public sealed partial class BottomPanel : PanelContainer
         {
             _shownMinute = minute;
             _date.Text = HudText.DateTime(_simulation.DateAt(_simulation.NowMs));
+        }
+        if (_simulation.FarmyardGrain.Grams != _shownStoredGrams)
+        {
+            _shownStoredGrams = _simulation.FarmyardGrain.Grams;
+            _stored.Text = $"Stored {HudText.Tonnes(_shownStoredGrams)}";
         }
         if (_clock.Speed != _shownSpeed) ShowSpeed();
         _behind.Visible = _clock.IsBehind;

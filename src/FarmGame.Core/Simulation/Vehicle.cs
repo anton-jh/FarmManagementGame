@@ -1,5 +1,6 @@
 using FarmGame.Core.Routing;
 using FarmGame.Core.FieldWork;
+using FarmGame.Core.Grain;
 using FarmGame.Core.Maps.Content;
 
 namespace FarmGame.Core.Simulation;
@@ -21,12 +22,13 @@ public sealed class Vehicle : IEventHandler
     private readonly List<VehicleStep> _steps = [];
     private readonly DrivingSpeeds _speeds;
     private readonly VehiclePose _parking;
+    private readonly VehicleTank? _tank;
 
     // Where it stands or last stood. While it drives or works, the activity says where it is.
     private VehiclePose _pose;
     private Place _place;
 
-    internal Vehicle(FarmSimulation farm, VehicleId id, string name, VehicleKind kind, MountedImplements mounted, DrivingSpeeds speeds, VehiclePose parking, Place yard)
+    internal Vehicle(FarmSimulation farm, VehicleId id, string name, VehicleKind kind, MountedImplements mounted, DrivingSpeeds speeds, VehiclePose parking, Place yard, VehicleTank? tank)
     {
         _farm = farm;
         Id = id;
@@ -36,15 +38,22 @@ public sealed class Vehicle : IEventHandler
         _speeds = speeds;
         _parking = _pose = parking;
         _place = yard;
+        _tank = tank;
+        FieldWork = new FieldWorker(this, farm);
         Activity = new Standing(0, null, null);
     }
 
     internal Vehicle(Vehicle other, FarmSimulation farm)
-        : this(farm, other.Id, other.Name, other.Kind, other.Mounted, other._speeds, other._parking, other._place)
+        : this(farm, other.Id, other.Name, other.Kind, other.Mounted, other._speeds, other._parking, other._place, other._tank is { } tank ? tank with { Grain = new GrainContainer(tank.Grain) } : null)
     {
         _steps.AddRange(other._steps);
         _pose = other._pose;
-        Activity = other.Activity.Pass is { } pass ? other.Activity with { Pass = Own(pass) } : other.Activity;
+        Activity = other.Activity switch
+        {
+            Emptying emptying => emptying with { Transfer = new GrainTransfer(emptying.Transfer, Tank!, farm.FarmyardGrain) },
+            { Pass: { } pass } => other.Activity with { Pass = Own(pass) },
+            _ => other.Activity,
+        };
         if (other._farm.Events.NextMs(other) is { } nextMs) _farm.Events.Schedule(nextMs, this);
     }
 
@@ -59,6 +68,11 @@ public sealed class Vehicle : IEventHandler
 
     /// <summary>Its own mounting points, from front to back.</summary>
     public IEnumerable<MountPoint> MountPoints => Mounted.Places.Where(p => p.Carrier is null).Select(p => p.Point);
+
+    /// <summary>The grain in its own tank, or null if it has none.</summary>
+    public GrainContainer? Tank => _tank?.Grain;
+
+    internal FieldWorker FieldWork { get; }
 
     internal double FieldSpeedKmPerHour => _speeds.FieldKmPerHour;
 
@@ -109,43 +123,23 @@ public sealed class Vehicle : IEventHandler
     {
         switch (Activity)
         {
-            case Driving { Pass: { } claimed, Step: { } step }:
+            case Driving { Pass: { } claimed, Step: WorkField work }:
                 Stop(nowMs);
-                Begin(new Working(nowMs, step, claimed), claimed.StripEndMs);
+                FieldWork.StartStrip(work, claimed, nowMs);
                 break;
             case Driving driving:
                 Stop(nowMs);
                 Arrive(driving.Step, nowMs);
                 break;
-            case { Pass: { } pass, Step: { } step }:
-                GoOn(step, pass, nowMs);
+            case { Pass: { } pass, Step: WorkField work }:
+                FieldWork.GoOn(work, pass, nowMs);
+                break;
+            case Emptying:
+                Stop(nowMs);
+                FinishStep(nowMs);
                 break;
             case Standing standing:
                 Arrive(standing.Step, nowMs);
-                break;
-        }
-    }
-
-    /// <summary>Turns to its next strip. If that isn't ready, it waits where it is; if there is none it can work, it leaves the job.</summary>
-    private void GoOn(VehicleStep step, FieldPass pass, long nowMs)
-    {
-        var field = pass.Job.Field;
-        switch (field.GoOn(pass, nowMs))
-        {
-            case NextStrip.Claimed when Activity is Working:
-                _farm.Events.Schedule(pass.StripEndMs, this);
-                break;
-            case NextStrip.Claimed:
-                Begin(new Working(nowMs, step, pass), pass.StripEndMs);
-                break;
-            case NextStrip.NotReady:
-                Stop(nowMs);
-                Stand(step, WaitReason.OtherWorkFirst, nowMs, pass);
-                break;
-            default:
-                Stop(nowMs);
-                field.Release(pass, nowMs);
-                Arrive(step, nowMs);
                 break;
         }
     }
@@ -154,9 +148,10 @@ public sealed class Vehicle : IEventHandler
     {
         var pose = PoseAt(_farm.NowMs);
         yield return Id.Value;
-        yield return Activity switch { Standing => 0, Driving => 1, Working => 2, _ => throw new InvalidOperationException($"Unknown activity {Activity}.") };
+        yield return Activity switch { Standing => 0, Driving => 1, Working => 2, Emptying => 3, _ => throw new InvalidOperationException($"Unknown activity {Activity}.") };
         yield return Activity.StartMs;
         yield return _farm.Events.NextMs(this) ?? -1;
+        yield return Tank?.Grams ?? -1;
         yield return BitConverter.DoubleToInt64Bits(pose.XPx);
         yield return BitConverter.DoubleToInt64Bits(pose.YPx);
         foreach (var value in Mounted.Items.SelectMany(i => Numbers(i.Implement.Id, i.Place))) yield return value;
@@ -171,6 +166,7 @@ public sealed class Vehicle : IEventHandler
                 DriveToFarmyard => [4],
                 WaitUntil wait => [5, wait.UntilMs],
                 WaitForJob wait => [6, wait.Field.Value, wait.Job.Value],
+                EmptyAtFarmyard => [7],
                 _ => throw new InvalidOperationException($"Unknown step {step.GetType().Name}."),
             };
             foreach (var value in values) yield return value;
@@ -196,7 +192,7 @@ public sealed class Vehicle : IEventHandler
         StartFirstStep(nowMs);
     }
 
-    private void FinishStep(long nowMs)
+    internal void FinishStep(long nowMs)
     {
         _steps.RemoveAt(0);
         StartFirstStep(nowMs);
@@ -206,8 +202,14 @@ public sealed class Vehicle : IEventHandler
     {
         switch (_steps.FirstOrDefault())
         {
-            case WorkField work when HasWork(work) && WorkingFor(work).Count > 0 && !IsOn(work.Field):
-                DriveOrArrive(work, _farm.Routes(nowMs).ToEntrance(_pose, _place, _speeds, work.Field), nowMs);
+            case WorkField work:
+                FieldWork.Begin(work, nowMs);
+                break;
+            case EmptyAtFarmyard when Tank is not { Grams: > 0 }:
+                FinishStep(nowMs);
+                break;
+            case EmptyAtFarmyard step:
+                DriveToYard(step, _farm.BinSite, nowMs);
                 break;
             case DriveToFarmyard step:
                 DriveToYard(step, _parking, nowMs);
@@ -230,6 +232,12 @@ public sealed class Vehicle : IEventHandler
 
     private void DriveToYard(VehicleStep step, VehiclePose spot, long nowMs) =>
         DriveOrArrive(step, _farm.Routes(nowMs).ToFarmyard(_pose, _place, _speeds, spot.XPx, spot.YPx), nowMs);
+
+    internal void DriveToEntrance(VehicleStep step, FieldId field, long nowMs) =>
+        DriveOrArrive(step, _farm.Routes(nowMs).ToEntrance(_pose, _place, _speeds, field), nowMs);
+
+    internal Route RouteToStrip(FieldId field, Strip strip, long nowMs) =>
+        _farm.Routes(nowMs).ToField(_pose, _place, _speeds, field, strip.Start.XPx, strip.Start.YPx);
 
     private void DriveOrArrive(VehicleStep? step, Route route, long nowMs)
     {
@@ -261,16 +269,16 @@ public sealed class Vehicle : IEventHandler
                 Change(Mounted.Without(detach.Implement));
                 FinishStep(nowMs);
                 break;
-            case WorkField work when !HasWork(work):
             case WaitUntil until when nowMs >= until.UntilMs:
             case WaitForJob other when _farm.Field(other.Field)!.Job(other.Job) is null:
                 FinishStep(nowMs);
                 break;
-            case WorkField work when WorkingFor(work).Count == 0:
-                StandOffField(step, WaitReason.NoImplement, nowMs);
-                break;
             case WorkField work:
-                if (!TryStartWork(work, out var reason, nowMs)) StandOffField(step, reason, nowMs);
+                FieldWork.Arrive(work, nowMs);
+                break;
+            case EmptyAtFarmyard:
+                var transfer = new GrainTransfer(Tank!, _farm.FarmyardGrain, _tank!.UnloadGramsPerSecond, nowMs);
+                Begin(new Emptying(nowMs, step, transfer), transfer.EndMs);
                 break;
             case WaitUntil:
                 StandOffField(step, WaitReason.NotTimeYet, nowMs);
@@ -294,35 +302,14 @@ public sealed class Vehicle : IEventHandler
         _farm.WakeVehiclesWaitingFor((_, step) => step is AttachImplement attach && old.Has(attach.Implement) && !mounted.Has(attach.Implement));
     }
 
-    /// <summary>The job a step is for, or null if it is done or was removed.</summary>
-    private FieldJob? JobOf(WorkField work) => _farm.Field(work.Field)!.Job(work.Job);
-
-    /// <summary>Whether the step has ground left for this vehicle. What others have claimed is theirs to finish.</summary>
-    private bool HasWork(WorkField work) => JobOf(work) is { HasGroundToClaim: true };
-
-    private bool IsOn(FieldId field) =>
+    internal bool IsOn(FieldId field) =>
         _place is GroundPlace ground && _farm.TravelGraph.Cells[_farm.TravelGraph.CellAt(ground.X, ground.Y)].Field == _farm.TravelGraph.FieldIndex(field);
 
-    /// <summary>How wide it would work a step with what is attached now, or null if nothing would work.</summary>
-    internal double? WorkingWidthMetres(WorkField work) => WorkingFor(work) is { Count: > 0 } implements ? implements.Min(i => i.WorkingWidthMetres) : null;
-
-    private List<Implement> WorkingFor(WorkField work) => Mounted.Items.Select(i => i.Implement).Where(i => !work.SwitchedOff.Contains(i.Id)).ToList();
-
-    /// <summary>Claims a first strip and sets off for it. False if it has to wait, and what for.</summary>
-    private bool TryStartWork(WorkField work, out WaitReason reason, long nowMs)
-    {
-        var (field, job, implements) = (_farm.Field(work.Field)!, JobOf(work)!, new WorkingImplements(WorkingFor(work)));
-        if (field.ClaimFirst(job, implements, _pose, out reason) is not { } strip) return false;
-        var route = _farm.Routes(nowMs).ToField(_pose, _place, _speeds, work.Field, strip.Start.XPx, strip.Start.YPx);
-        Drive(work, route, field.Start(job, this, implements, strip, nowMs + route.DurationMs), nowMs);
-        return true;
-    }
-
-    private void Drive(VehicleStep? step, Route route, FieldPass? pass, long nowMs) =>
+    internal void Drive(VehicleStep? step, Route route, FieldPass? pass, long nowMs) =>
         Begin(new Driving(nowMs, step, route, pass), nowMs + route.DurationMs);
 
     /// <summary>Waits by the road, driving there first if it is on a field.</summary>
-    private void StandOffField(VehicleStep? step, WaitReason? reason, long nowMs)
+    internal void StandOffField(VehicleStep? step, WaitReason? reason, long nowMs)
     {
         var route = _farm.Routes(nowMs).ToRoad(_pose, _place, _speeds);
         if (route.DurationMs > 0) Drive(step, route, null, nowMs);
@@ -330,7 +317,7 @@ public sealed class Vehicle : IEventHandler
     }
 
     /// <param name="pass">Its work on a field, if it waits there to go on with it.</param>
-    private void Stand(VehicleStep? step, WaitReason? reason, long nowMs, FieldPass? pass = null)
+    internal void Stand(VehicleStep? step, WaitReason? reason, long nowMs, FieldPass? pass = null)
     {
         // Still waiting for the same thing.
         if (Activity is Standing standing && standing.Step == step && standing.Reason == reason) return;
@@ -340,7 +327,7 @@ public sealed class Vehicle : IEventHandler
     /// <summary>What a pass of the simulation this one was copied from is here.</summary>
     private FieldPass Own(FieldPass pass) => _farm.Field(pass.Job.Field.Pixels.Field.Id)!.Passes.First(p => p.Vehicle == Id);
 
-    private void Begin(Activity activity, long? nextEventMs)
+    internal void Begin(Activity activity, long? nextEventMs)
     {
         Activity = activity;
         if (nextEventMs is { } ms) _farm.Events.Schedule(ms, this);
@@ -349,7 +336,7 @@ public sealed class Vehicle : IEventHandler
     }
 
     /// <summary>Remembers where the vehicle is now, so that something else can start from there.</summary>
-    private void Stop(long nowMs)
+    internal void Stop(long nowMs)
     {
         var pose = PoseAt(nowMs) with { IsWorking = false };
         _place = Activity switch
@@ -359,6 +346,10 @@ public sealed class Vehicle : IEventHandler
             _ => _place,
         };
         _pose = pose;
+        (Activity as Emptying)?.Transfer.BringUpToDate(nowMs);
         _farm.Events.Cancel(this);
     }
 }
+
+/// <summary>A vehicle's own tank and how fast it empties it.</summary>
+internal sealed record VehicleTank(GrainContainer Grain, long UnloadGramsPerSecond);

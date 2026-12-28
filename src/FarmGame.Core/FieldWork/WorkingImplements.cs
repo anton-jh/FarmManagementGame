@@ -24,6 +24,7 @@ public sealed class WorkingImplements
     private readonly bool[] _works = new bool[CoverCount];
     private readonly bool[] _destroysCrop = new bool[CoverCount];
     private readonly bool[] _destroysSeed = new bool[CoverCount];
+    private readonly bool[] _cutsGrain = new bool[CoverCount];
 
     public WorkingImplements(IReadOnlyList<Implement> implements)
     {
@@ -37,6 +38,12 @@ public sealed class WorkingImplements
     }
 
     public PassSettings Settings { get; }
+
+    /// <summary>Whether any of the implements harvests.</summary>
+    public bool CutsGrain => Array.IndexOf(_cutsGrain, true) >= 0;
+
+    /// <summary>Whether ground with this cover gives grain. A crop that is destroyed gives none.</summary>
+    public bool CutsGrainOf(GroundCover cover) => _cutsGrain[(int)cover];
 
     /// <summary>What the pass turns ground into, indexed by its cover before.</summary>
     public ReadOnlySpan<GroundCover> Leaves => _leaves;
@@ -82,6 +89,7 @@ public sealed class WorkingImplements
             {
                 _works[start] = true;
                 _destroysCrop[start] |= cover.IsStandingCrop() && implement.Kind != ImplementKind.Harvesting;
+                _cutsGrain[start] |= cover == GroundCover.RipeCrop && implement.Kind == ImplementKind.Harvesting;
                 _destroysSeed[start] |= cover == GroundCover.Drilled;
                 cover = implement.Leaves;
             }
