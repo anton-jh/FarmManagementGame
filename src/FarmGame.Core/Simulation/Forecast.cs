@@ -69,15 +69,15 @@ public sealed class Forecast
             };
             // A wait for a time ends then, even if that is further ahead than the forecast looks.
             endedMs ??= (activity as Standing)?.Step is WaitUntil until ? until.UntilMs : null;
-            var warning = kind == ForecastKind.Work ? activity.Pass!.Warning : null;
+            var work = kind == ForecastKind.Work ? activity.Pass : null;
             // The way to a field and then to the first strip there are one drive, and the work before and after a stop is one.
             if (kind != ForecastKind.Wait && entries[vehicle] is [.., var last] && last.Kind == kind && last.Step == activity.Step)
             {
-                entries[vehicle][^1] = last with { Warning = warning, EndMs = endedMs };
+                entries[vehicle][^1] = last with { Warning = work?.Warning, EndMs = endedMs };
                 return;
             }
             var reason = kind == ForecastKind.Wait ? ((Standing)activity).Reason : null;
-            entries[vehicle].Add(new ForecastEntry(kind, activity.Step, reason, warning, activity.StartMs, endedMs));
+            entries[vehicle].Add(new ForecastEntry(kind, activity.Step, reason, work?.Warning, work?.StartMs ?? activity.StartMs, endedMs));
         }
     }
 }

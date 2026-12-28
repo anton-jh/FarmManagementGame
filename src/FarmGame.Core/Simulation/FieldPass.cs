@@ -32,8 +32,8 @@ public sealed class FieldPass
         : this(job, vehicle, implements, strip, startMs, drivingKmPerHour, ground, new int[Enum.GetValues<GroundCover>().Length]) => strip.AddCovers(ground, _covers);
 
     internal FieldPass(FieldPass other, FieldJob job, GroundLayer ground)
-        : this(job, other.Vehicle, other.Implements, other._strip, other._stripStartMs, other._drivingKmPerHour, ground, [.. other._covers]) =>
-        (_turn, _nextPiece) = (other._turn, other._nextPiece);
+        : this(job, other.Vehicle, other.Implements, other._strip, other.StartMs, other._drivingKmPerHour, ground, [.. other._covers]) =>
+        (_turn, _stripStartMs, _nextPiece) = (other._turn, other._stripStartMs, other._nextPiece);
 
     private FieldPass(FieldJob job, VehicleId vehicle, WorkingImplements implements, Strip strip, long startMs, double drivingKmPerHour, GroundLayer ground, int[] covers)
     {
@@ -43,7 +43,7 @@ public sealed class FieldPass
         _drivingKmPerHour = drivingKmPerHour;
         _ground = ground;
         _covers = covers;
-        (_strip, _stripStartMs) = (strip, startMs);
+        (_strip, _stripStartMs, StartMs) = (strip, startMs, startMs);
     }
 
     public FieldJob Job { get; }
@@ -51,6 +51,9 @@ public sealed class FieldPass
     public VehicleId Vehicle { get; }
 
     public WorkingImplements Implements { get; }
+
+    /// <summary>When it gets to its first strip. Stops between strips don't change it.</summary>
+    public long StartMs { get; }
 
     /// <summary>What was wrong with the ground it has claimed so far.</summary>
     public WorkWarning? Warning => Implements.WarningFor(_covers);
@@ -121,5 +124,5 @@ public sealed class FieldPass
     }
 
     internal IEnumerable<long> StateToHash() =>
-        [Job.Id.Value, Vehicle.Value, _stripStartMs, StripEndMs, _nextPiece, _strip.Area.AcrossFrom, _strip.Area.AcrossTo, _strip.Area.AlongFrom, _strip.Area.AlongTo];
+        [Job.Id.Value, Vehicle.Value, StartMs, _stripStartMs, StripEndMs, _nextPiece, _strip.Area.AcrossFrom, _strip.Area.AcrossTo, _strip.Area.AlongFrom, _strip.Area.AlongTo];
 }

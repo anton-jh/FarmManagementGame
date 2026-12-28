@@ -404,9 +404,20 @@ public sealed class FollowingTests
         Do(farm, new AddJob(T1, Field));
         Do(farm, new AddJob(T2, Field, JobStart.Following));
         Assert.Equal([ForecastKind.Drive, ForecastKind.Wait, ForecastKind.Drive, ForecastKind.Work, ForecastKind.Drive], Forecast.Run(farm.Copy()).Of(T2).Select(e => e.Kind));
-        AdvanceUntil(farm, () => farm.Vehicles[1].Activity is Standing { Pass: not null });
-        var entries = Forecast.Run(farm.Copy()).Of(T2);
-        Assert.Equal(ForecastKind.Work, entries[0].Kind);
-        Assert.Equal(farm.Vehicles[1].Steps[0], entries[0].Step);
+        var follower = farm.Vehicles[1];
+        AdvanceUntil(farm, () => follower.Activity is Working);
+        var startMs = follower.Activity.StartMs;
+
+        // A forecast made during a stop or after it still shows the work from its start.
+        AdvanceUntil(farm, () => follower.Activity is Standing { Pass: not null });
+        AssertWorksSinceStart();
+        AdvanceUntil(farm, () => follower.Activity is Working);
+        AssertWorksSinceStart();
+
+        void AssertWorksSinceStart()
+        {
+            var entry = Forecast.Run(farm.Copy()).Of(T2)[0];
+            Assert.Equal((ForecastKind.Work, follower.Steps[0], startMs), (entry.Kind, entry.Step, entry.StartMs));
+        }
     }
 }
