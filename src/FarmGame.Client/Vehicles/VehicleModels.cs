@@ -12,7 +12,7 @@ namespace FarmGame.Client.Vehicles;
 /// </summary>
 public static class VehicleModels
 {
-    /// <summary>About how long a vehicle is, for sizing it on screen.</summary>
+    /// <summary>About how long a vehicle is, for standing it on a slope and keeping labels clear of it.</summary>
     public const float LengthMetres = 8;
 
     /// <summary>How far ahead of the working line an implement in front of a tractor is.</summary>

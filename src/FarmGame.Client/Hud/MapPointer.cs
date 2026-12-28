@@ -11,7 +11,7 @@ namespace FarmGame.Client.Hud;
 
 /// <summary>
 /// The left mouse button on the map. A click opens the window of the vehicle, implement or field under it, or
-/// uses the field for a vehicle's queue while fields are being picked. Holding the button
+/// uses the field for a vehicle's queue while fields are being picked. What a click would select is marked. Holding the button
 /// while an overlay is on opens a round window onto the real ground.
 /// </summary>
 public sealed partial class MapPointer : Control
@@ -26,7 +26,7 @@ public sealed partial class MapPointer : Control
     private readonly MapSurface _surface;
     private readonly MapCamera _camera;
     private readonly VehicleView _vehicles;
-    private readonly VehicleLabels _labels;
+    private readonly MapLabels _labels;
     private readonly InfoWindows _windows;
     private readonly PlayerOrders _orders;
     private readonly FieldPicking _picking;
@@ -34,7 +34,7 @@ public sealed partial class MapPointer : Control
     private Vector3 _drawnLens;
 
     public MapPointer(
-        FarmSimulation simulation, FieldLayer fields, OverlayChoice overlay, MapSurface surface, MapCamera camera, VehicleView vehicles, VehicleLabels labels, InfoWindows windows, PlayerOrders orders,
+        FarmSimulation simulation, FieldLayer fields, OverlayChoice overlay, MapSurface surface, MapCamera camera, VehicleView vehicles, MapLabels labels, InfoWindows windows, PlayerOrders orders,
         FieldPicking picking)
     {
         _simulation = simulation;
@@ -53,6 +53,12 @@ public sealed partial class MapPointer : Control
     /// <summary>Keeps the round window open here, for development pictures.</summary>
     public Vector2? PinnedLens { get; init; }
 
+    /// <summary>Marks what is here instead of what is under the pointer, for development pictures.</summary>
+    public Vector2? PinnedHover { get; init; }
+
+    /// <summary>What a click would select now: a <see cref="Vehicle"/>, <see cref="FarmImplement"/> or <see cref="FieldPixels"/>, or null for nothing.</summary>
+    public object? Hovered { get; private set; }
+
     /// <summary>The round window's centre and radius in screen pixels; radius 0 while it is closed.</summary>
     public Vector3 Lens
     {
@@ -63,6 +69,9 @@ public sealed partial class MapPointer : Control
             return at is { } centre ? new Vector3(centre.X, centre.Y, Size.Y * LensShareOfHeight) : Vector3.Zero;
         }
     }
+
+    /// <summary>Call each frame once the camera and vehicles are in place.</summary>
+    public void UpdateHovered() => Hovered = (PinnedHover ?? PointerOnMap()) is { } at ? TargetAt(at) : null;
 
     public override void _UnhandledInput(InputEvent @event)
     {
@@ -98,7 +107,7 @@ public sealed partial class MapPointer : Control
     {
         if (_picking.Current is var (picksFor, purpose))
         {
-            if (FieldUnder(at) is not { } picked) return;
+            if (TargetAt(at) is not FieldPixels picked) return;
             var field = _simulation.Field(picked.Field.Id)!;
             switch (purpose)
             {
@@ -122,7 +131,7 @@ public sealed partial class MapPointer : Control
             }
             return;
         }
-        switch (_labels.At(at) ?? _vehicles.At(_camera, at))
+        switch (TargetAt(at))
         {
             case Vehicle vehicle:
                 _windows.Open(vehicle, at);
@@ -130,10 +139,23 @@ public sealed partial class MapPointer : Control
             case FarmImplement implement:
                 _windows.Open(implement, at);
                 break;
-            case null when FieldUnder(at) is { } clicked:
-                _windows.Open(clicked, at);
+            case FieldPixels field:
+                _windows.Open(field, at);
                 break;
         }
+    }
+
+    /// <summary>What a click selects at a screen position. While fields are being picked, that is only fields.</summary>
+    private object? TargetAt(Vector2 at) => _picking.Current is null ? _labels.At(at) ?? _vehicles.At(_camera, at) ?? FieldUnder(at) : FieldUnder(at);
+
+    /// <summary>Where the pointer is, or null while it is over the interface or used for something other than selecting.</summary>
+    private Vector2? PointerOnMap()
+    {
+        if (Lens.Z > 0 || Input.IsMouseButtonPressed(MouseButton.Right) || Input.IsMouseButtonPressed(MouseButton.Middle)) return null;
+        // An open menu is a window with the focus, and the next click only closes it.
+        if (Window.GetFocusedWindow() != GetWindow() || GetViewport().GuiGetHoveredControl() is not null) return null;
+        var at = GetViewport().GetMousePosition();
+        return GetRect().HasPoint(at) ? at : null;
     }
 
     /// <summary>On a field that has jobs, the player chooses between joining one and a new job that follows the last or waits.</summary>

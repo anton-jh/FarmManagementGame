@@ -31,6 +31,7 @@ public sealed partial class FarmView : Node3D
     private readonly CropView _crops;
     private readonly VehicleView _vehicles;
     private readonly MapMarks _marks;
+    private readonly HoverMark _hoverMark;
     private readonly MapCamera _camera;
     private readonly HudView _hud;
     private readonly DirectionalLight3D _sun;
@@ -50,18 +51,19 @@ public sealed partial class FarmView : Node3D
         _crops = new CropView(surface, simulation.Ground, _tiles, map.Fields);
         _vehicles = new VehicleView(simulation, surface);
         _marks = new MapMarks(surface, map.Fields);
+        _hoverMark = new HoverMark(surface, _vehicles);
         _camera = new MapCamera(surface);
         var orders = new PlayerOrders(simulation);
-        _hud = new HudView(simulation, orders, _clock, _overlay, heightScale, _tiles, _camera, _vehicles, surface, map.Fields, options.Lens);
+        _hud = new HudView(simulation, orders, _clock, _overlay, heightScale, _tiles, _camera, _vehicles, surface, map.Fields, options.Lens, options.Hover);
         _sun = Sun();
         _vehicleCount = simulation.Vehicles.Count;
         _vehicle = options.Vehicle;
 
         foreach (var node in (ReadOnlySpan<Node>)
-                 [Sky(), _sun, new TerrainView(surface, simulation.Ground, _tiles, heightScale), new Backdrop(surface, heightScale), new SceneryView(surface, map), _crops, _vehicles, _marks, _camera, orders, _hud])
+                 [Sky(), _sun, new TerrainView(surface, simulation.Ground, _tiles, heightScale), new Backdrop(surface, heightScale), new SceneryView(surface, map), _crops, _vehicles, _marks, _hoverMark, _camera, orders, _hud])
             AddChild(node);
 
-        Vector3? lookAt = options.At is { } at ? surface.At(at.X, at.Y) : _vehicle < _vehicleCount ? _vehicles.PositionOf(_vehicle) : null;
+        Vector3? lookAt = options.At is { } at ? surface.At(at.X, at.Y) : _vehicle < _vehicleCount ? _vehicles.MiddleOf(simulation.Vehicles[_vehicle]) : null;
         if (lookAt is { } start)
             _camera.JumpTo(start, (options.ViewHeightMetres ?? StartViewHeightMetres) * _camera.Distance / _camera.ViewHeightMetres);
 
@@ -77,8 +79,10 @@ public sealed partial class FarmView : Node3D
         _tiles.Update();
         var lens = _hud.Pointer.Lens;
         _crops.Show(_camera.Distance, _overlay.Shown == Overlay.None || lens.Z > 0);
-        _vehicles.Show(_camera.ViewHeightMetres);
+        _vehicles.Update();
+        _hud.Pointer.UpdateHovered();
         _marks.Show(_hud.Windows.Front?.ShownFields ?? [], _hud.Windows.FrontVehicle, _simulation.NowMs, _camera.ViewHeightMetres, _overlay.Shown != Overlay.None);
+        _hoverMark.Show(_hud.Pointer.Hovered, _camera.ViewHeightMetres / _hud.Pointer.Size.Y);
         _hud.ShowLabels();
         RenderingServer.GlobalShaderParameterSet(OverlayParameter, (int)_overlay.Shown);
         RenderingServer.GlobalShaderParameterSet(LensParameter, lens);
@@ -96,7 +100,7 @@ public sealed partial class FarmView : Node3D
                 break;
             case Key.F when _vehicleCount > 0:
                 _vehicle = (_vehicle + 1) % _vehicleCount;
-                _camera.GlideTo(_vehicles.PositionOf(_vehicle));
+                _camera.GlideTo(_vehicles.MiddleOf(_simulation.Vehicles[_vehicle]));
                 break;
         }
     }

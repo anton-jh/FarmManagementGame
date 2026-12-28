@@ -11,15 +11,16 @@ namespace FarmGame.Client.Dev;
 /// <param name="FillQueues">Gives every vehicle this many fields to work before the game starts.</param>
 /// <param name="At">The map pixel to look at, as <c>x,y</c>, instead of a vehicle.</param>
 /// <param name="Lens">Keeps the round window onto the ground open at this screen position, as <c>x,y</c>.</param>
+/// <param name="Hover">Marks what is at this screen position, as <c>x,y</c>, as if the pointer were there.</param>
 /// <param name="OpenField">Opens the window of the field with this number.</param>
 /// <param name="OpenVehicle">Opens the window of the vehicle with this number, counted from 0 like <paramref name="Vehicle"/>.</param>
 /// <param name="BenchmarkSeconds">Measures frames for this long, prints the result, then quits. 0 for a normal run.</param>
 public sealed record DevOptions(
-    string? MapPath, string? CapturePath, string? ConfigPath, double BenchmarkSeconds, double Hours, int FillQueues, float? ViewHeightMetres, Vector2? At, int Vehicle, Overlay Overlay, int? Speed, Vector2? Lens, int? OpenField, int? OpenVehicle)
+    string? MapPath, string? CapturePath, string? ConfigPath, double BenchmarkSeconds, double Hours, int FillQueues, float? ViewHeightMetres, Vector2? At, int Vehicle, Overlay Overlay, int? Speed, Vector2? Lens, Vector2? Hover, int? OpenField, int? OpenVehicle)
 {
     public static DevOptions Parse(string[] args)
     {
-        var options = new DevOptions(null, null, null, 0, 0, 0, null, null, 0, Overlay.None, null, null, null, null);
+        var options = new DevOptions(null, null, null, 0, 0, 0, null, null, 0, Overlay.None, null, null, null, null, null);
         for (var i = 0; i < args.Length; i++)
         {
             var name = args[i];
@@ -38,6 +39,7 @@ public sealed record DevOptions(
                 "--vehicle" => options with { Vehicle = (int)Number(value) },
                 "--overlay" => options with { Overlay = Enum.Parse<Overlay>(value) },
                 "--lens" => options with { Lens = Point(value) },
+                "--hover" => options with { Hover = Point(value) },
                 "--open-field" => options with { OpenField = (int)Number(value) },
                 "--open-vehicle" => options with { OpenVehicle = (int)Number(value) },
                 "--speed" => options with { Speed = (int)Number(value) },

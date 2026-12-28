@@ -11,7 +11,7 @@ public static class HudTheme
     public static readonly StringName Title = "Title", Muted = "Muted", Heading = "Heading";
 
     /// <summary>Panel styles, set as a control's theme type variation.</summary>
-    public static readonly StringName BottomBar = "BottomBar", Tag = "Tag", FrontTag = "FrontTag", Readout = "Readout";
+    public static readonly StringName BottomBar = "BottomBar", Tag = "Tag", HoverTag = "HoverTag", FrontTag = "FrontTag", Readout = "Readout";
 
     public static readonly Color Text = new("e6e9e4");
     public static readonly Color MutedText = new("9aa19d");
@@ -46,6 +46,9 @@ public static class HudTheme
         theme.SetStylebox("panel", "PanelContainer", Box(Surface, 12, border: true));
         AddPanel(theme, BottomBar, Box(new Color(Surface, 1), 0, border: false));
         AddPanel(theme, Tag, Box(new Color(Surface, 0.9f), 6, border: false));
+        var hoverTag = Box(Hover, 6, border: true);
+        hoverTag.BorderColor = Light;
+        AddPanel(theme, HoverTag, hoverTag);
         AddPanel(theme, FrontTag, Box(Light, 6, border: false));
         AddPanel(theme, Readout, Box(new Color(Surface, 0.7f), 8, border: false));
 

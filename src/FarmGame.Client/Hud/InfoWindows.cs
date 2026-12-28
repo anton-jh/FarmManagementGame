@@ -41,8 +41,11 @@ public sealed partial class InfoWindows : Control
 
     public InfoWindow? Front => _open.Count > 0 ? _open[^1].Window : null;
 
+    /// <summary>The <see cref="Vehicle"/>, <see cref="FarmImplement"/> or <see cref="FieldPixels"/> the front window is about.</summary>
+    public object? FrontSubject => _open.Count > 0 ? _open[^1].Subject : null;
+
     /// <summary>The vehicle the front window is about, if it is about one. Its path is shown on the map.</summary>
-    public Vehicle? FrontVehicle => _open.Count > 0 ? _open[^1].Subject as Vehicle : null;
+    public Vehicle? FrontVehicle => FrontSubject as Vehicle;
 
     /// <param name="spot">Where the player clicked on the map for it, if they did.</param>
     public InfoWindow Open(Vehicle vehicle, Vector2? spot = null) => Open(vehicle, spot, () => new VehicleWindow(vehicle, _simulation, _orders, _picking));

@@ -20,7 +20,7 @@ public sealed partial class HudView : CanvasLayer
     private readonly FieldPicking _picking = new();
 
     public HudView(
-        FarmSimulation simulation, PlayerOrders orders, GameClock clock, OverlayChoice overlay, HeightScale heightScale, GroundTiles tiles, MapCamera camera, VehicleView vehicles, MapSurface surface, FieldLayer fields, Vector2? pinnedLens)
+        FarmSimulation simulation, PlayerOrders orders, GameClock clock, OverlayChoice overlay, HeightScale heightScale, GroundTiles tiles, MapCamera camera, VehicleView vehicles, MapSurface surface, FieldLayer fields, Vector2? pinnedLens, Vector2? pinnedHover)
     {
         _clock = clock;
         _overlay = overlay;
@@ -33,8 +33,8 @@ public sealed partial class HudView : CanvasLayer
         var legend = new OverlayWindow(overlay, heightScale) { SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd, SizeFlagsVertical = Control.SizeFlags.ShrinkEnd };
         var readout = new DebugReadout(clock, tiles, camera) { Position = Vector2.One * HudTheme.Gap };
         Windows = new InfoWindows(simulation, orders, _picking, surface.Heights, [legend, readout]);
-        Labels = new VehicleLabels(simulation, vehicles, Windows, orders);
-        Pointer = new MapPointer(simulation, fields, overlay, surface, camera, vehicles, Labels, Windows, orders, _picking) { PinnedLens = pinnedLens };
+        Labels = new MapLabels(simulation, vehicles, Windows, orders);
+        Pointer = new MapPointer(simulation, fields, overlay, surface, camera, vehicles, Labels, Windows, orders, _picking) { PinnedLens = pinnedLens, PinnedHover = pinnedHover };
         AddLayer(root, Pointer);
         AddLayer(root, Labels);
 
@@ -65,10 +65,10 @@ public sealed partial class HudView : CanvasLayer
 
     public MapPointer Pointer { get; }
 
-    private VehicleLabels Labels { get; }
+    private MapLabels Labels { get; }
 
     /// <summary>Call each frame once the camera and vehicles are in place.</summary>
-    public void ShowLabels() => Labels.Show(_camera, _bottom.GlobalPosition.Y);
+    public void ShowLabels() => Labels.Show(_camera, _bottom.GlobalPosition.Y, Pointer.Hovered);
 
     public override void _UnhandledKeyInput(InputEvent @event)
     {

@@ -160,7 +160,7 @@ The editor is part of the game app. The main menu opens it on an existing map, o
 - Clean, stylised and somewhat abstract: a representation of the real world, not a copy of it.
 - The map lies in plain grey surroundings with faint contour lines, which carry on from the heights at its edge and even out further away. They are decoration, not land.
 - Ground colours blend between pixels, so the pixel grid doesn't show.
-- Vehicles are simple 3D icons. They grow as the camera moves away, up to 10 times their size to start with.
+- Vehicles and implements are simple 3D icons, drawn at their true size at every zoom (decided, 2026-12-28).
 - The land has hills.
 - The ground's fine detail (soil texture, rows, patches, grassy field edges, headlands) is drawn from noise and the field's shape. It doesn't show simulation state; only the ground cover does.
 
@@ -183,7 +183,11 @@ An overlay is information the player turns on: ground cover or height. More foll
   - Esc closes the windows that aren't pinned. Pressing it twice quickly closes the pinned ones too (decided, 2026-12-28).
   - A window opens clear of the other windows, the legend and the debug readout if there is room: beside the cursor when something on the map was clicked, otherwise as far left as possible.
   - Windows stay above the bottom panel. One with more than fits there scrolls.
-- Vehicles have a label with their progress and when they are done.
+- **Hovering:** what a click would select is outlined on the map, and its label is highlighted (decided, 2026-12-28).
+  - An attached implement counts as part of its vehicle, and a label as what it is about.
+  - While fields are being picked, only fields are outlined.
+  - The outline is equally wide on screen at any zoom, and never too small to see.
+- Vehicles have a label with their progress and when they are done. Implements that aren't attached have a small one with their name.
 - Frame and simulation timing is always shown during development.
 - Things without a simulation behind them (soil, weather) are left out rather than shown empty.
 

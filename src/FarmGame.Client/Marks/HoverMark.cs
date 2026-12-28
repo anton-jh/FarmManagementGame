@@ -1,0 +1,52 @@
+using FarmGame.Client.Style;
+using FarmGame.Client.Terrain;
+using FarmGame.Client.Vehicles;
+using FarmGame.Core.Maps;
+using Godot;
+
+namespace FarmGame.Client.Marks;
+
+/// <summary>Outlines what a click would select: a field's edges, or a box on the ground around a vehicle or implement.</summary>
+public sealed partial class HoverMark : Node3D
+{
+    /// <summary>The least width and length of the box on screen, so that it can be seen around the smallest machine.</summary>
+    private const float MinBoxPx = 22;
+
+    private readonly VehicleView _vehicles;
+    private readonly ScreenLine _line;
+    private readonly Vector2[] _corners = new Vector2[4];
+    private readonly Vector2[] _shownCorners = new Vector2[4];
+    private object? _shown;
+
+    public HoverMark(MapSurface surface, VehicleView vehicles)
+    {
+        _vehicles = vehicles;
+        _line = new ScreenLine(surface, Palette.HoverOutline, 2);
+        AddChild(_line);
+    }
+
+    /// <param name="hovered">The <see cref="Core.Simulation.Vehicle"/>, <see cref="Core.Simulation.FarmImplement"/> or <see cref="FieldPixels"/> under the pointer, if any.</param>
+    public void Show(object? hovered, float metresPerScreenPx)
+    {
+        var isNew = hovered != _shown;
+        _shown = hovered;
+        switch (hovered)
+        {
+            case null:
+                if (isNew) _line.Clear();
+                break;
+            case FieldPixels field:
+                if (!isNew) break;
+                _line.Clear();
+                FieldOutline.AddTo(_line, field.Field);
+                break;
+            default:
+                _vehicles.BoxAround(hovered, MinBoxPx * metresPerScreenPx, _corners);
+                if (!isNew && _corners.AsSpan().SequenceEqual(_shownCorners)) break;
+                _corners.CopyTo(_shownCorners, 0);
+                _line.Clear();
+                _line.Add(_corners, closed: true);
+                break;
+        }
+    }
+}

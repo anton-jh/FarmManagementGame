@@ -36,7 +36,7 @@ It opens in windowed full screen: a window without borders that fills the screen
 | WASD / arrow keys | Pan (hold Shift to pan faster) |
 | Right- or middle-drag | Pan |
 | Mouse wheel | Zoom at the cursor; over the timeline, change how much time it shows |
-| Left click | Open the window of the vehicle, implement or field under the cursor. A row in the timeline opens its vehicle |
+| Left click | Open the window of the vehicle, implement or field under the cursor, which is outlined. A row in the timeline opens its vehicle |
 | "Fields" in a vehicle's window, then left click | Add work on the clicked fields to the vehicle's queue. If a field has jobs already, a menu asks whether to join one or add a new one |
 | Hold the left button | With an overlay on, see the real ground around the cursor |
 | Drag a window's title | Move the window, which pins it. A pinned window stays open when another opens |
@@ -62,6 +62,7 @@ Options go after `--`, for example `dotnet run --project src/FarmGame.Client -- 
 | `--at <x,y>`, `--vehicle <n>` | Looks at a map pixel, or at a vehicle counted from 0 |
 | `--overlay <name>` | `None`, `GroundCover` or `Height` |
 | `--lens <x,y>` | Keeps the round window onto the ground open at this screen position (needs an overlay) |
+| `--hover <x,y>` | Marks what is at this screen position, as if the pointer were there |
 | `--open-field <number>`, `--open-vehicle <n>` | Opens the window of a field, or of a vehicle counted from 0, and pins it |
 | `--capture <file.png>` | Saves a picture, then quits |
 | `--benchmark <seconds>` | Measures frame times without vsync, prints them, then quits |
