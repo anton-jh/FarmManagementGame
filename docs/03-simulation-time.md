@@ -152,7 +152,7 @@ Movement is never stepped.
 
 ### Machines working together
 
-A joint activity, such as a combine unloading into a grain cart, is a segment of its own: "transfer from A to B at X kg/s, starting at t". Both machines refer to it. Its end (cart full or combine empty, whichever comes first) is predicted and scheduled like any other event. The amount moved so far is worked out from the start time, in whole grams, so grain is neither lost nor made.
+A joint activity, such as a combine unloading into a grain cart, is a segment of its own: "transfer from A to B at X kg/s, starting at t". Both machines refer to it. Its end (cart full or combine empty, whichever comes first) is predicted and scheduled like any other event. The amount moved so far is worked out from the start time, in whole grams, so grain is neither lost nor made. Several combines can fill one trailer together. When one of them starts or stops, or the trailer comes or goes, all the ends are worked out again.
 
 ### Only predictable things
 

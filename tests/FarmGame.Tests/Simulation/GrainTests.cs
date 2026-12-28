@@ -10,19 +10,19 @@ namespace FarmGame.Tests.Simulation;
 /// <summary>Grain from the field to the farmyard (07, Emptying combines).</summary>
 public sealed class GrainTests
 {
-    private const long HourMs = 3_600_000;
+    internal const long HourMs = 3_600_000;
 
     /// <summary>8 t/ha on pixels of 1 m².</summary>
-    private const long GramsPerPixel = 800;
+    internal const long GramsPerPixel = 800;
 
     /// <summary>A header's width times the length of a piece, with a pixel to spare each way.</summary>
     private const long MostGramsPerPiece = 10 * 2 * GramsPerPixel;
 
-    private static readonly FieldId Ripe = new(4);
+    internal static readonly FieldId Ripe = new(4);
 
-    private static void Do(FarmSimulation farm, Command command) => Assert.Null(farm.Apply(command));
+    internal static void Do(FarmSimulation farm, Command command) => Assert.Null(farm.Apply(command));
 
-    private static void AdvanceUntil(FarmSimulation farm, Func<bool> isSo)
+    internal static void AdvanceUntil(FarmSimulation farm, Func<bool> isSo)
     {
         while (!isSo())
         {
@@ -31,7 +31,7 @@ public sealed class GrainTests
         }
     }
 
-    private static long CutPixels(FarmSimulation farm)
+    internal static long CutPixels(FarmSimulation farm)
     {
         var counts = new int[Enum.GetValues<GroundCover>().Length];
         var pixels = farm.Field(Ripe)!.Pixels.Pixels;
@@ -39,8 +39,8 @@ public sealed class GrainTests
         return pixels.PixelCount - counts[(int)GroundCover.RipeCrop];
     }
 
-    private static void AssertNothingIsLost(FarmSimulation farm) =>
-        Assert.Equal(CutPixels(farm) * GramsPerPixel, farm.FarmyardGrain.Grams + farm.Vehicles.Sum(v => v.Tank?.Grams ?? 0));
+    internal static void AssertNothingIsLost(FarmSimulation farm) => Assert.Equal(CutPixels(farm) * GramsPerPixel,
+        farm.FarmyardGrain.Grams + farm.Vehicles.Sum(v => v.Tank?.Grams ?? 0) + farm.Implements.Sum(i => i.Load?.Grams ?? 0));
 
     [Fact]
     public void A_combine_stops_where_its_tank_is_full_and_keeps_its_strip()
@@ -159,7 +159,7 @@ public sealed class GrainTests
         var farm = new FarmSimulation(Map(), ShippedConfig);
         Do(farm, new AddEmptyAtFarmyard(Combine));
         Assert.Empty(farm.Vehicles[0].Steps);
-        Assert.Equal("Tractor 1 has no tank.", farm.Apply(new AddEmptyAtFarmyard(Cultivator)));
+        Assert.Equal("Tractor 1 has no tank or trailer.", farm.Apply(new AddEmptyAtFarmyard(Cultivator)));
     }
 
     [Fact]

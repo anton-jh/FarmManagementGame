@@ -16,7 +16,7 @@ public sealed record WorkField(StepId Id, FieldId Field, JobId Job, ValueList<Im
 /// <summary>Drive to the farmyard and park there.</summary>
 public sealed record DriveToFarmyard(StepId Id) : VehicleStep(Id);
 
-/// <summary>Drive to an implement in the farmyard and attach it. Whatever is in that place is put back in its own spot.</summary>
+/// <summary>Drive to an implement and attach it. In the farmyard, whatever is in that place is put back in its own spot. On a field, the place has to be free.</summary>
 public sealed record AttachImplement(StepId Id, ImplementId Implement, MountPlace Place) : VehicleStep(Id);
 
 /// <summary>Drive to the farmyard and put an implement back in its spot, with everything attached to it.</summary>
@@ -30,3 +30,12 @@ public sealed record WaitForJob(StepId Id, FieldId Field, JobId Job) : VehicleSt
 
 /// <summary>Drive to the farmyard's bin site and empty all grain there. Done at once if there is none.</summary>
 public sealed record EmptyAtFarmyard(StepId Id) : VehicleStep(Id);
+
+/// <summary>Drive to a spot on a field, in map pixels, and leave a trailer there.</summary>
+public sealed record LeaveTrailer(StepId Id, ImplementId Trailer, FieldId Field, double XPx, double YPx) : VehicleStep(Id);
+
+/// <summary>Drive to a spot on a field, in map pixels. The vehicle stays there while it waits after that.</summary>
+public sealed record DriveToSpot(StepId Id, FieldId Field, double XPx, double YPx) : VehicleStep(Id);
+
+/// <summary>Stand until all attached trailers are full, or until no combine is to work on the field any more.</summary>
+public sealed record WaitForTrailer(StepId Id, FieldId Field) : VehicleStep(Id);

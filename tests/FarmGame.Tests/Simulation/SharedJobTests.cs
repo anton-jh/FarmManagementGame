@@ -22,7 +22,7 @@ public sealed class SharedJobTests
         return new FarmSimulation(Map(), Config with
         {
             StartCovers = ValueList.Of(GroundCover.Stubble),
-            Implements = cultivators.Select((c, i) => implement with { Id = new ImplementId($"c{i}"), WorkingWidthMetres = c.WidthMetres, SpeedKmPerHour = c.SpeedKmPerHour }).ToValueList(),
+            Implements = cultivators.Select((c, i) => implement with { Id = new ImplementId($"c{i}"), Work = implement.Work! with { WorkingWidthMetres = c.WidthMetres, SpeedKmPerHour = c.SpeedKmPerHour } }).ToValueList(),
             Vehicles = cultivators.Select((_, i) => tractor with { Name = $"T{i + 1}", Attached = ValueList.Of(new AttachedConfig(new ImplementId($"c{i}"), MountPoint.Hitch)) }).ToValueList(),
         });
     }

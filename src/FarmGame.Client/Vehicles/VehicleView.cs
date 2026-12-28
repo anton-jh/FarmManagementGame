@@ -39,12 +39,12 @@ public sealed partial class VehicleView : Node3D
         {
             var implement = _simulation.Implements[i];
             var holder = _simulation.HolderOf(implement.Implement.Id);
-            var place = Place(holder?.PoseAt(_simulation.NowMs) ?? implement.Parking, scale);
+            var place = Place(holder?.PoseAt(_simulation.NowMs) ?? implement.Pose, scale);
             _implements[i].Transform = holder is null ? place : place.TranslatedLocal(new Vector3(0, 0, BehindMetres(holder.Mounted, implement.Implement.Id)));
         }
     }
 
-    /// <summary>The <see cref="Vehicle"/> or parked <see cref="FarmImplement"/> under a screen position, if any; the nearest when several are.</summary>
+    /// <summary>The <see cref="Vehicle"/> or standing <see cref="FarmImplement"/> under a screen position, if any; the nearest when several are.</summary>
     public object? At(Camera3D camera, Vector2 screen)
     {
         object? nearest = null;

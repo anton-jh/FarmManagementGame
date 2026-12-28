@@ -96,12 +96,27 @@ public sealed partial class MapPointer : Control
 
     private void Click(Vector2 at)
     {
-        if (_picking.Vehicle is { } picksFor)
+        if (_picking.Current is var (picksFor, purpose))
         {
             if (FieldUnder(at) is not { } picked) return;
             var field = _simulation.Field(picked.Field.Id)!;
-            if (_picking.Purpose == PickPurpose.Work) AddWork(picksFor, field, at);
-            else AddWait(picksFor, field, at);
+            switch (purpose)
+            {
+                case PickPurpose.Work:
+                    AddWork(picksFor, field, at);
+                    break;
+                case PickPurpose.Wait:
+                    AddWait(picksFor, field, at);
+                    break;
+                case PickPurpose.Drive when MapPixelAt(at) is var (x, y):
+                    _picking.Stop();
+                    _orders.Give(new AddDriveToSpot(picksFor.Id, picked.Field.Id, x, y));
+                    break;
+                case PickPurpose.Leave leave when MapPixelAt(at) is var (x, y):
+                    _picking.Stop();
+                    _orders.Give(new AddLeaveTrailer(picksFor.Id, leave.Trailer, picked.Field.Id, x, y));
+                    break;
+            }
             return;
         }
         switch (_labels.At(at) ?? _vehicles.At(_camera, at))
@@ -158,10 +173,12 @@ public sealed partial class MapPointer : Control
         }
     }
 
+    private (double X, double Y)? MapPixelAt(Vector2 at) => _camera.MapPointAt(at) is { } ground ? (ground.X / _surface.MetresPerPixel, ground.Z / _surface.MetresPerPixel) : null;
+
     private FieldPixels? FieldUnder(Vector2 at)
     {
-        if (_camera.MapPointAt(at) is not { } ground) return null;
-        int x = (int)MathF.Floor(ground.X / _surface.MetresPerPixel), y = (int)MathF.Floor(ground.Z / _surface.MetresPerPixel);
+        if (MapPixelAt(at) is not var (xPx, yPx)) return null;
+        int x = (int)Math.Floor(xPx), y = (int)Math.Floor(yPx);
         return _simulation.World.Contains(x, y) ? _fields.FieldAt(x, y) : null;
     }
 }

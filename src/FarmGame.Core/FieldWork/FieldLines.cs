@@ -93,6 +93,10 @@ public sealed class FieldLines
     public (double XPx, double YPx) PointAt(double along, double across) =>
         ((along * DirectionX - across * DirectionY) / _unitsPerPixel, (along * DirectionY + across * DirectionX) / _unitsPerPixel);
 
+    /// <summary>The opposite of <see cref="PointAt"/>.</summary>
+    public (double Along, double Across) At(double xPx, double yPx) =>
+        (2 * xPx * _direction.X + 2 * yPx * _direction.Y, 2 * yPx * _direction.X - 2 * xPx * _direction.Y);
+
     private long Along(int x, int y) => (2L * x + 1) * _direction.X + (2L * y + 1) * _direction.Y;
 
     private long Across(int x, int y) => (2L * y + 1) * _direction.X - (2L * x + 1) * _direction.Y;

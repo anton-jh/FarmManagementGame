@@ -4,10 +4,18 @@ using FarmGame.Core.Ground;
 
 namespace FarmGame.Core.Simulation;
 
+/// <summary>What makes a vehicle stop on a strip.</summary>
+internal enum StopCause
+{
+    EndOfStrip,
+    TankFull,
+    Obstacle,
+}
+
 /// <summary>
 /// One vehicle's work on a job, one claimed strip after another, from its first claim until it leaves the job. When its
 /// strip is finished, it keeps it until it claims the next one, which it may have to wait for (07, Following). It can
-/// also have to stop on the strip, once its tank is full (07, Emptying combines).
+/// also have to stop on the strip and go on later: for its tank (07, Emptying combines) or an obstacle (07, Blocking).
 /// </summary>
 public sealed class FieldPass
 {
@@ -40,7 +48,7 @@ public sealed class FieldPass
 
     internal FieldPass(FieldPass other, FieldJob job, GroundLayer ground)
         : this(job, other.Vehicle, other.Implements, other._strip, other.StartMs, other._drivingKmPerHour, other._gramsPerPixel, ground, [.. other._covers]) =>
-        (_turn, _stripStartMs, _nextPiece, _stopPiece) = (other._turn, other._stripStartMs, other._nextPiece, other._stopPiece);
+        (_turn, _stripStartMs, _nextPiece, _stopPiece, WorkingSinceMs, StopsFor) = (other._turn, other._stripStartMs, other._nextPiece, other._stopPiece, other.WorkingSinceMs, other.StopsFor);
 
     private FieldPass(FieldJob job, VehicleId vehicle, WorkingImplements implements, Strip strip, long startMs, double drivingKmPerHour, long gramsPerPixel, GroundLayer ground, int[] covers)
     {
@@ -51,7 +59,7 @@ public sealed class FieldPass
         _gramsPerPixel = gramsPerPixel;
         _ground = ground;
         _covers = covers;
-        (_strip, _stripStartMs, StartMs) = (strip, startMs, startMs);
+        (_strip, _stripStartMs, StartMs, WorkingSinceMs) = (strip, startMs, startMs, startMs);
         _stopPiece = strip.PieceCount;
     }
 
@@ -63,6 +71,12 @@ public sealed class FieldPass
 
     /// <summary>When it gets to its first strip. Stops between strips don't change it.</summary>
     public long StartMs { get; }
+
+    /// <summary>Since when it has worked without a wait on its strip.</summary>
+    internal long WorkingSinceMs { get; set; }
+
+    /// <summary>What it will stop for next.</summary>
+    internal StopCause StopsFor { get; private set; }
 
     /// <summary>What was wrong with the ground it has claimed so far.</summary>
     public WorkWarning? Warning => Implements.WarningFor(_covers);
@@ -82,14 +96,20 @@ public sealed class FieldPass
     /// <summary>When the strip is finished, or null if it has to stop before that and nobody knows for how long.</summary>
     internal long? StripEndMs => _stopPiece == _strip.PieceCount ? StopMs : null;
 
-    /// <summary>When it stops: at the end of the strip, or where its tank is full.</summary>
-    internal long StopMs => _stripStartMs + (_stopPiece == 0 ? 0 : _strip.PieceEndMs(_stopPiece - 1));
+    /// <summary>When it stops: at the end of the strip, where its tank is full or before an obstacle.</summary>
+    internal long StopMs => _stripStartMs + StartOfPieceMs(_stopPiece);
+
+    /// <summary>Whether it can work any more of the strip before it has to stop.</summary>
+    internal bool CanGoOn => _stopPiece > _nextPiece;
+
+    /// <summary>Where it has to be to go on with the strip.</summary>
+    internal VehiclePose StripPose => PoseBefore(_nextPiece);
 
     /// <summary>Where the vehicle is once it has started. It stays where it stops.</summary>
     public VehiclePose PoseAt(long nowMs)
     {
         var ms = nowMs - _stripStartMs;
-        return ms < 0 ? _turn!.PoseAt(ms + _turn.DurationMs) : nowMs < StopMs ? _strip.PoseAt(ms) : _strip.PoseAt(StopMs - _stripStartMs) with { IsWorking = false };
+        return ms < 0 ? _turn!.PoseAt(ms + _turn.DurationMs) : nowMs < StopMs ? _strip.PoseAt(ms) : PoseBefore(_stopPiece);
     }
 
     /// <summary>Adds the way ahead to the end of the strip as points in map pixels, starting where the vehicle is.</summary>
@@ -123,16 +143,29 @@ public sealed class FieldPass
     internal void Close() => Job.Close(_strip, _nextPiece);
 
     /// <summary>
-    /// Plans to stop after the last piece whose grain still fits into the tank (07, Emptying combines). A piece is never
-    /// cut in two.
+    /// Plans where to stop on the strip, once it is up to date: before the first piece with an obstacle in it, or after
+    /// the last one whose grain still fits into the tank. A piece is never cut in two, so one that is under way is finished.
     /// </summary>
-    internal void StopWhenFull(GrainContainer tank)
+    internal void PlanStop(GrainContainer? tank, IEnumerable<FieldSpot> obstacles, long nowMs)
     {
+        var isInPiece = nowMs > _stripStartMs + StartOfPieceMs(_nextPiece) && nowMs < StopMs;
+        var firstToStopAt = isInPiece ? _nextPiece + 1 : _nextPiece;
+        (_stopPiece, StopsFor) = (_strip.PieceCount, StopCause.EndOfStrip);
+        foreach (var (_, pose) in obstacles)
+            if (_strip.PieceAt(pose.XPx, pose.YPx) is { } piece && piece >= firstToStopAt && piece < _stopPiece) (_stopPiece, StopsFor) = (piece, StopCause.Obstacle);
         if (!Implements.CutsGrain) return;
-        var roomGrams = tank.RoomGrams;
-        _stopPiece = _nextPiece;
-        while (_stopPiece < _strip.PieceCount && (roomGrams -= GrainGrams(_stopPiece, _stopPiece + 1)) >= 0) _stopPiece++;
+
+        var roomGrams = tank!.RoomGrams;
+        var fits = _nextPiece;
+        while (fits < _stopPiece && (roomGrams -= GrainGrams(fits, fits + 1)) >= 0) fits++;
+        if (fits < _stopPiece) (_stopPiece, StopsFor) = (fits, StopCause.TankFull);
     }
+
+    /// <summary>Whether something at this pose is what it has to stop for.</summary>
+    internal bool IsStoppedBy(VehiclePose obstacle) => StopsFor == StopCause.Obstacle && _strip.PieceAt(obstacle.XPx, obstacle.YPx) == _stopPiece;
+
+    /// <summary>Goes on where it stopped, from a time when it is there.</summary>
+    internal void GoOnFrom(long ms) => _stripStartMs = ms - StartOfPieceMs(_nextPiece);
 
     /// <summary>
     /// Applies the pieces the vehicle has finished by <paramref name="nowMs"/>. The ground under work and the tank are
@@ -149,7 +182,11 @@ public sealed class FieldPass
         return true;
     }
 
-    private int PiecesDoneAt(long nowMs) => Math.Min(_stopPiece, _strip.PiecesDoneAt(nowMs - _stripStartMs));
+    private int PiecesDoneAt(long nowMs) => Math.Clamp(_strip.PiecesDoneAt(nowMs - _stripStartMs), _nextPiece, _stopPiece);
+
+    private VehiclePose PoseBefore(int piece) => _strip.PoseAt(StartOfPieceMs(piece)) with { IsWorking = false };
+
+    private long StartOfPieceMs(int piece) => piece == 0 ? 0 : _strip.PieceEndMs(piece - 1);
 
     /// <summary>What pieces that aren't worked yet will give.</summary>
     private long GrainGrams(int from, int to)
@@ -161,5 +198,5 @@ public sealed class FieldPass
     }
 
     internal IEnumerable<long> StateToHash() =>
-        [Job.Id.Value, Vehicle.Value, StartMs, _stripStartMs, StopMs, _nextPiece, _strip.Area.AcrossFrom, _strip.Area.AcrossTo, _strip.Area.AlongFrom, _strip.Area.AlongTo];
+        [Job.Id.Value, Vehicle.Value, StartMs, WorkingSinceMs, _stripStartMs, StopMs, _nextPiece, _strip.Area.AcrossFrom, _strip.Area.AcrossTo, _strip.Area.AlongFrom, _strip.Area.AlongTo];
 }

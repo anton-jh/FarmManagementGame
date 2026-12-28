@@ -1,3 +1,4 @@
+using FarmGame.Core.FieldWork;
 using FarmGame.Core.Grain;
 using FarmGame.Core.Routing;
 
@@ -32,18 +33,29 @@ public enum WaitReason
     /// <summary>It is to wait until a job is done.</summary>
     JobNotDone,
 
-    /// <summary>The next grain it would cut doesn't fit into its tank. It keeps its strip.</summary>
+    /// <summary>On a field, something else is attached where the implement is to go. Only a change to its queue helps.</summary>
+    MountingPointTaken,
+
+    /// <summary>It is to wait until its trailer is full, and more grain is to come.</summary>
+    TrailerNotFull,
+
+    /// <summary>Something stands in its strip. It keeps the strip.</summary>
+    Blocked,
+
+    /// <summary>The next grain it would cut doesn't fit into its tank, and there is no trailer for it. It keeps its strip.</summary>
     TankFull,
 }
 
 /// <summary>Standing still: waiting, or idle if it has no step.</summary>
 /// <param name="Reason">Null only if it is idle.</param>
 /// <param name="Pass">Set if it waits on the field to go on with its work.</param>
-public sealed record Standing(long StartMs, VehicleStep? Step, WaitReason? Reason, FieldPass? Pass = null) : Activity(StartMs, Step, Pass);
+/// <param name="PlayerKnows">Whether the player has been alerted that it is blocked.</param>
+public sealed record Standing(long StartMs, VehicleStep? Step, WaitReason? Reason, FieldPass? Pass = null, bool PlayerKnows = false) : Activity(StartMs, Step, Pass);
 
 /// <summary>Driving somewhere without working.</summary>
-/// <param name="Pass">The work it starts when it arrives, or null if it only drives.</param>
-public sealed record Driving(long StartMs, VehicleStep? Step, Route Route, FieldPass? Pass) : Activity(StartMs, Step, Pass)
+/// <param name="Pass">The work it starts or goes on with when it arrives, or null if there is none.</param>
+/// <param name="ToTrailer">The trailer it empties its tank into first, if it drives to one.</param>
+public sealed record Driving(long StartMs, VehicleStep? Step, Route Route, FieldPass? Pass, ImplementId? ToTrailer = null) : Activity(StartMs, Step, Pass)
 {
     public long EndMs => StartMs + Route.DurationMs;
 }
@@ -51,5 +63,8 @@ public sealed record Driving(long StartMs, VehicleStep? Step, Route Route, Field
 /// <summary>Working on a job, one strip after another.</summary>
 public sealed record Working(long StartMs, VehicleStep Step, FieldPass Pass) : Activity(StartMs, Step, Pass);
 
-/// <summary>Standing at the farmyard's bin site while its grain runs out.</summary>
-public sealed record Emptying(long StartMs, VehicleStep Step, GrainTransfer Transfer) : Activity(StartMs, Step, null);
+/// <summary>Standing while its grain runs out.</summary>
+/// <param name="Pass">The work it goes on with after that, if there is any.</param>
+/// <param name="From">The trailer it empties, or null for its own tank.</param>
+/// <param name="Into">The trailer it empties into, or null for the farmyard's bin site.</param>
+public sealed record Emptying(long StartMs, VehicleStep Step, GrainTransfer Transfer, FieldPass? Pass, ImplementId? From, ImplementId? Into) : Activity(StartMs, Step, Pass);

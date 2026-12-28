@@ -32,9 +32,11 @@ public sealed record AttachedConfig(ImplementId Implement, MountPoint Point);
 /// <param name="StartDate">The calendar date the simulation starts on, at midnight. Only shown; nothing depends on the season yet.</param>
 /// <param name="ForecastDays">How far ahead the forecast looks. It doesn't change what happens.</param>
 /// <param name="Implements">Every implement the farm has. Those no vehicle starts with are in the farmyard.</param>
+/// <param name="BlockedAlertMinutes">How long something may stand in a vehicle's way before the player is alerted.</param>
+/// <param name="UnloadDistanceMetres">How far beside a trailer a combine stands to empty into it.</param>
 /// <param name="StartCovers">What the fields start with, taken in turn by field number.</param>
 public sealed record PrototypeConfig(
-    DateOnly StartDate, int ForecastDays, DrivingRules Driving, GrainConfig Grain, ValueList<Implement> Implements, ValueList<VehicleConfig> Vehicles, ValueList<GroundCover> StartCovers, ValueList<GrowthRule> Growth)
+    DateOnly StartDate, int ForecastDays, DrivingRules Driving, GrainConfig Grain, ValueList<Implement> Implements, ValueList<VehicleConfig> Vehicles, ValueList<GroundCover> StartCovers, ValueList<GrowthRule> Growth, double BlockedAlertMinutes, double UnloadDistanceMetres)
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
@@ -65,7 +67,7 @@ public sealed record PrototypeConfig(
     /// <summary>A tank has to hold the grain of this many metres of travel, so that a combine always gets on.</summary>
     private const double SmallestTankMetres = 10;
 
-    private double WidestCutMetres => Implements.Where(i => i.Kind == ImplementKind.Harvesting).Select(i => i.WorkingWidthMetres).DefaultIfEmpty().Max();
+    private double WidestCutMetres => Implements.Where(i => i.Kind == ImplementKind.Harvesting).Select(i => i.Work?.WorkingWidthMetres ?? 0).DefaultIfEmpty().Max();
 
     private string? Validate()
     {
@@ -78,16 +80,22 @@ public sealed record PrototypeConfig(
         foreach (var implement in Implements)
         {
             if (Implements.Count(i => i.Id == implement.Id) > 1) return $"there are two implements called '{implement.Id}'.";
-            if (!IsPositive(implement.WorkingWidthMetres)) return $"'{implement.Id}' must have a positive 'workingWidthMetres', got {implement.WorkingWidthMetres.ToString(Inv)}.";
-            if (!IsPositive(implement.SpeedKmPerHour)) return $"'{implement.Id}' must have a positive 'speedKmPerHour', got {implement.SpeedKmPerHour.ToString(Inv)}.";
-            if (!IsPositive(implement.MinSpeedKmPerHour) || implement.MinSpeedKmPerHour > implement.SpeedKmPerHour)
-                return $"'{implement.Id}' must have a positive 'minSpeedKmPerHour' no higher than its speed, got {implement.MinSpeedKmPerHour.ToString(Inv)}.";
-            if (!IsPositive(implement.TurnSeconds)) return $"'{implement.Id}' must have a positive 'turnSeconds', got {implement.TurnSeconds.ToString(Inv)}.";
-            if (implement.Leaves == GroundCover.Unfarmed) return $"'{implement.Id}' can't leave a field 'unfarmed'.";
-            if (implement.WorksOn.Count == 0) return $"'{implement.Id}' has nothing in 'worksOn'.";
-            if (implement.WorksOn.Contains(GroundCover.Unfarmed)) return $"'{implement.Id}' can't work 'unfarmed' ground.";
-            if (implement.PassesOver?.Contains(GroundCover.Unfarmed) == true) return $"'{implement.Id}' can't pass over 'unfarmed' ground.";
-            if (implement.PassesOver?.Any(implement.WorksOn.Contains) == true) return $"'{implement.Id}' has the same ground in 'worksOn' and 'passesOver'.";
+            if ((implement.Work is null) != (implement.Kind == ImplementKind.Trailer)) return $"'{implement.Id}' must have 'work', unless it is a 'trailer'.";
+            if ((implement.Tank is not null) != (implement.Kind == ImplementKind.Trailer)) return $"'{implement.Id}' must have a 'tank' if it is a 'trailer', and only then.";
+            if (implement.Tank is { } load && ProblemWith(load, implement.Id.Value) is { } problem) return problem;
+            if (implement.Work is { } work)
+            {
+                if (!IsPositive(work.WorkingWidthMetres)) return $"'{implement.Id}' must have a positive 'workingWidthMetres', got {work.WorkingWidthMetres.ToString(Inv)}.";
+                if (!IsPositive(work.SpeedKmPerHour)) return $"'{implement.Id}' must have a positive 'speedKmPerHour', got {work.SpeedKmPerHour.ToString(Inv)}.";
+                if (!IsPositive(work.MinSpeedKmPerHour) || work.MinSpeedKmPerHour > work.SpeedKmPerHour)
+                    return $"'{implement.Id}' must have a positive 'minSpeedKmPerHour' no higher than its speed, got {work.MinSpeedKmPerHour.ToString(Inv)}.";
+                if (!IsPositive(work.TurnSeconds)) return $"'{implement.Id}' must have a positive 'turnSeconds', got {work.TurnSeconds.ToString(Inv)}.";
+                if (work.Leaves == GroundCover.Unfarmed) return $"'{implement.Id}' can't leave a field 'unfarmed'.";
+                if (work.WorksOn.Count == 0) return $"'{implement.Id}' has nothing in 'worksOn'.";
+                if (work.WorksOn.Contains(GroundCover.Unfarmed)) return $"'{implement.Id}' can't work 'unfarmed' ground.";
+                if (work.PassesOver?.Contains(GroundCover.Unfarmed) == true) return $"'{implement.Id}' can't pass over 'unfarmed' ground.";
+                if (work.PassesOver?.Any(work.WorksOn.Contains) == true) return $"'{implement.Id}' has the same ground in 'worksOn' and 'passesOver'.";
+            }
             if (implement.Fits.Count == 0) return $"'{implement.Id}' has nothing in 'fits'.";
             if (implement.Kind == ImplementKind.Harvesting && implement.Fits.Any(p => p != MountPoint.Header)) return $"'{implement.Id}' harvests, so it can only fit a 'header' mounting point.";
             if (implement.Offers?.Contains(MountPoint.Header) == true) return $"'{implement.Id}' can't have 'header' in 'offers'.";
@@ -102,13 +110,7 @@ public sealed record PrototypeConfig(
                 return $"'{vehicle.Name}' must have a 'roadSpeedKmPerHour' no lower than its field speed, got {vehicle.RoadSpeedKmPerHour.ToString(Inv)}.";
             if (vehicle.MountPoints.Distinct().Count() < vehicle.MountPoints.Count) return $"'{vehicle.Name}' has the same mounting point twice in 'mountPoints'.";
             if (vehicle.Tank is null && vehicle.MountPoints.Contains(MountPoint.Header)) return $"'{vehicle.Name}' has a header mounting point and needs a 'tank'.";
-            if (vehicle.Tank is { } tank)
-            {
-                if (!IsPositive(tank.CapacityLitres)) return $"'{vehicle.Name}' must have a tank with a positive 'capacityLitres', got {tank.CapacityLitres.ToString(Inv)}.";
-                if (!IsPositive(tank.CapacityKg)) return $"'{vehicle.Name}' must have a tank with a positive 'capacityKg', got {tank.CapacityKg.ToString(Inv)}.";
-                if (!(tank.UnloadKgPerSecond >= 0.001) || !double.IsFinite(tank.UnloadKgPerSecond)) return $"'{vehicle.Name}' must have a tank with an 'unloadKgPerSecond' of at least 0.001, got {tank.UnloadKgPerSecond.ToString(Inv)}.";
-                if (tank.CapacityGrams(Grain) < WidestCutMetres * SmallestTankMetres * Grain.GramsPerPixel(1)) return $"'{vehicle.Name}' has a tank that is too small for {SmallestTankMetres.ToString(Inv)} m of harvest.";
-            }
+            if (vehicle.Tank is { } tank && ProblemWith(tank, vehicle.Name) is { } tankProblem) return tankProblem;
             foreach (var (id, point) in vehicle.Attached ?? [])
             {
                 if (Implements.FirstOrDefault(i => i.Id == id) is not { } implement) return $"'{vehicle.Name}' starts with an implement that doesn't exist: '{id}'.";
@@ -117,6 +119,8 @@ public sealed record PrototypeConfig(
                 if (vehicle.Attached!.Count(a => a.Point == point) > 1) return $"'{vehicle.Name}' starts with two implements at the same mounting point.";
             }
         }
+        if (!IsPositive(UnloadDistanceMetres)) return $"'unloadDistanceMetres' must be positive, got {UnloadDistanceMetres.ToString(Inv)}.";
+        if (!(BlockedAlertMinutes >= 0) || !double.IsFinite(BlockedAlertMinutes)) return $"'blockedAlertMinutes' can't be negative, got {BlockedAlertMinutes.ToString(Inv)}.";
         if (StartCovers.Count == 0) return "'startCovers' is empty.";
         if (StartCovers.Contains(GroundCover.Unfarmed)) return "'startCovers' can't have a field start 'unfarmed'.";
         foreach (var rule in Growth)
@@ -126,6 +130,15 @@ public sealed record PrototypeConfig(
             if (rule.From == GroundCover.RipeCrop) return "'growth' can't have a rule from 'ripeCrop', which is ready to harvest.";
             if (rule.From == GroundCover.Unfarmed || rule.Becomes == GroundCover.Unfarmed) return "'growth' can't use 'unfarmed'.";
         }
+        return null;
+    }
+
+    private string? ProblemWith(TankConfig tank, string owner)
+    {
+        if (!IsPositive(tank.CapacityLitres)) return $"'{owner}' must have a tank with a positive 'capacityLitres', got {tank.CapacityLitres.ToString(Inv)}.";
+        if (!IsPositive(tank.CapacityKg)) return $"'{owner}' must have a tank with a positive 'capacityKg', got {tank.CapacityKg.ToString(Inv)}.";
+        if (!(tank.UnloadKgPerSecond >= 0.001) || !double.IsFinite(tank.UnloadKgPerSecond)) return $"'{owner}' must have a tank with an 'unloadKgPerSecond' of at least 0.001, got {tank.UnloadKgPerSecond.ToString(Inv)}.";
+        if (tank.CapacityGrams(Grain) < WidestCutMetres * SmallestTankMetres * Grain.GramsPerPixel(1)) return $"'{owner}' has a tank that is too small for {SmallestTankMetres.ToString(Inv)} m of harvest.";
         return null;
     }
 

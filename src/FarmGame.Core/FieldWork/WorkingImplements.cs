@@ -18,7 +18,7 @@ public sealed class WorkingImplements
 {
     private static readonly int CoverCount = Enum.GetValues<GroundCover>().Length;
 
-    private readonly IReadOnlyList<Implement> _implements;
+    private readonly IReadOnlyList<(ImplementKind Kind, GroundWork Work)> _implements;
     private readonly GroundCover[] _leaves = Enum.GetValues<GroundCover>();
     private readonly bool[] _canMeet = new bool[CoverCount];
     private readonly bool[] _works = new bool[CoverCount];
@@ -26,15 +26,16 @@ public sealed class WorkingImplements
     private readonly bool[] _destroysSeed = new bool[CoverCount];
     private readonly bool[] _cutsGrain = new bool[CoverCount];
 
+    /// <param name="implements">Those that don't work the ground, such as a trailer, are left out.</param>
     public WorkingImplements(IReadOnlyList<Implement> implements)
     {
-        if (implements.Count == 0) throw new ArgumentException("Nothing can't work.", nameof(implements));
-        _implements = implements;
+        _implements = implements.Where(i => i.Work is not null).Select(i => (i.Kind, i.Work!)).ToList();
+        if (_implements.Count == 0) throw new ArgumentException("Nothing can't work.", nameof(implements));
         for (var start = 0; start < CoverCount; start++) Follow(start);
 
         // As narrow as the narrowest, so that no ground is missed.
-        var speed = implements.Min(i => i.SpeedKmPerHour);
-        Settings = new PassSettings(implements.Min(i => i.WorkingWidthMetres), speed, Math.Min(speed, implements.Max(i => i.MinSpeedKmPerHour)), implements.Max(i => i.TurnSeconds));
+        var speed = _implements.Min(i => i.Work.SpeedKmPerHour);
+        Settings = new PassSettings(_implements.Min(i => i.Work.WorkingWidthMetres), speed, Math.Min(speed, _implements.Max(i => i.Work.MinSpeedKmPerHour)), _implements.Max(i => i.Work.TurnSeconds));
     }
 
     public PassSettings Settings { get; }
@@ -83,17 +84,17 @@ public sealed class WorkingImplements
     private void Follow(int start)
     {
         var cover = (GroundCover)start;
-        foreach (var implement in _implements)
+        foreach (var (kind, work) in _implements)
         {
-            if (implement.WorksOn.Contains(cover))
+            if (work.WorksOn.Contains(cover))
             {
                 _works[start] = true;
-                _destroysCrop[start] |= cover.IsStandingCrop() && implement.Kind != ImplementKind.Harvesting;
-                _cutsGrain[start] |= cover == GroundCover.RipeCrop && implement.Kind == ImplementKind.Harvesting;
+                _destroysCrop[start] |= cover.IsStandingCrop() && kind != ImplementKind.Harvesting;
+                _cutsGrain[start] |= cover == GroundCover.RipeCrop && kind == ImplementKind.Harvesting;
                 _destroysSeed[start] |= cover == GroundCover.Drilled;
-                cover = implement.Leaves;
+                cover = work.Leaves;
             }
-            else if (implement.PassesOver?.Contains(cover) != true) return;
+            else if (work.PassesOver?.Contains(cover) != true) return;
         }
         _canMeet[start] = true;
         _leaves[start] = cover;

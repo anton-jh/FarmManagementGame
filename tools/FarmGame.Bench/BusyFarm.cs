@@ -67,7 +67,7 @@ internal sealed record BusyFarm(int Copies, int VehiclesPerJob, int JobsPerField
     /// </summary>
     private void FillQueues(FarmSimulation farm)
     {
-        var spare = farm.Implements.Select(i => i.Implement).Where(i => farm.HolderOf(i.Id) is null).ToList();
+        var spare = farm.Implements.Select(i => i.Implement).Where(i => i.Work is not null && farm.HolderOf(i.Id) is null).ToList();
         foreach (var vehicle in farm.Vehicles.Where(v => v.Mounted.Items.Count == 0))
         {
             var implement = spare.First(i => vehicle.Mounted.PlacesFor(i).Any());

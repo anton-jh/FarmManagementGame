@@ -4,7 +4,10 @@ namespace FarmGame.Core.Simulation;
 
 public enum AlertKind
 {
-    /// <summary>A combine's tank is full and it has stopped.</summary>
+    /// <summary>Something stands in a vehicle's way, for longer than a few minutes or nobody knows how long.</summary>
+    Blocked,
+
+    /// <summary>A combine's tank is full and there is no trailer for it, so it has stopped.</summary>
     TankFull,
 
     /// <summary>A combine has finished its work with grain in its tank, and emptying it isn't its next step.</summary>

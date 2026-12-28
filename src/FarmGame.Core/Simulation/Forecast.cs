@@ -10,7 +10,7 @@ public enum ForecastKind
     Empty,
 }
 
-/// <summary>Something a vehicle will do. Stops between two strips of a job that follows another are part of the work, unless the forecast doesn't see them end.</summary>
+/// <summary>Something a vehicle will do. Emptying into trailers on the field is part of the work, and so are stops between two strips of a job that follows another, unless the forecast doesn't see them end.</summary>
 /// <param name="Step">The step it is for, or null if its queue is empty by then.</param>
 /// <param name="Reason">What it waits for, if it waits.</param>
 /// <param name="Warning">What is probably wrong with the work, if it works.</param>
@@ -63,25 +63,28 @@ public sealed class Forecast
             if (activity is Standing { Step: null } || activity.StartMs == endedMs) return;
             var kind = activity switch
             {
+                // On the way back to a strip that it had to leave, the work has already started.
+                Driving { ToTrailer: not null } or Emptying { Into: not null } => ForecastKind.Work,
+                Driving { Pass: { } pass } when pass.StartMs < activity.StartMs => ForecastKind.Work,
                 Driving => ForecastKind.Drive,
                 Working => ForecastKind.Work,
                 Emptying => ForecastKind.Empty,
-                Standing { Pass: not null, Reason: not WaitReason.TankFull } when endedMs is not null => ForecastKind.Work,
+                Standing { Pass: not null, Reason: WaitReason.OtherWorkFirst } when endedMs is not null => ForecastKind.Work,
                 Standing => ForecastKind.Wait,
                 _ => throw new InvalidOperationException($"Unknown activity {activity.GetType().Name}."),
             };
             // A wait for a time ends then, even if that is further ahead than the forecast looks.
             endedMs ??= (activity as Standing)?.Step is WaitUntil until ? until.UntilMs : null;
             var work = kind == ForecastKind.Work ? activity.Pass : null;
-            var grainGrams = work is null ? 0 : copy.Vehicle(vehicle).Tank?.Grams ?? 0;
+            var grainGrams = kind != ForecastKind.Work ? 0 : copy.Vehicle(vehicle).Tank?.Grams ?? 0;
             // The way to a field and then to the first strip there are one drive, and the work before and after a stop is one.
             if (kind != ForecastKind.Wait && entries[vehicle] is [.., var last] && last.Kind == kind && last.Step == activity.Step)
             {
-                entries[vehicle][^1] = last with { Warning = work?.Warning, EndMs = endedMs, GrainGrams = grainGrams };
+                entries[vehicle][^1] = last with { Warning = work?.Warning ?? last.Warning, EndMs = endedMs, GrainGrams = grainGrams };
                 return;
             }
             var reason = kind == ForecastKind.Wait ? ((Standing)activity).Reason : null;
-            entries[vehicle].Add(new ForecastEntry(kind, activity.Step, reason, work?.Warning, work?.StartMs ?? activity.StartMs, endedMs, grainGrams));
+            entries[vehicle].Add(new ForecastEntry(kind, activity.Step, reason, work?.Warning, work?.WorkingSinceMs ?? activity.StartMs, endedMs, grainGrams));
         }
     }
 }

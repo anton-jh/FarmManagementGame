@@ -97,7 +97,12 @@ public abstract partial class InfoWindow : PanelContainer
         return rows;
     }
 
-    protected void AddHeading(string text) => AddContent(new Label { Text = text, ThemeTypeVariation = HudTheme.Heading });
+    protected Label AddHeading(string text)
+    {
+        var heading = new Label { Text = text, ThemeTypeVariation = HudTheme.Heading };
+        AddContent(heading);
+        return heading;
+    }
 
     protected void AddContent(Control control) => _content.AddChild(control);
 

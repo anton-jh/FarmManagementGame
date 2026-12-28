@@ -59,9 +59,14 @@ public sealed partial class Notice : PanelContainer
 
     private void ShowNow()
     {
-        var text = _alerts.Count > 0 ? string.Join('\n', _alerts.Select(a => a.Text)) : _picking.Vehicle is not { } vehicle ? null
-            : _picking.Purpose == PickPurpose.Work ? $"{vehicle.Name}: click fields to add. Esc to finish."
-            : $"{vehicle.Name}: click the field with the job to wait for. Esc to cancel.";
+        var text = _alerts.Count > 0 ? string.Join('\n', _alerts.Select(a => a.Text)) : _picking.Current is not var (vehicle, purpose) ? null : purpose switch
+        {
+            PickPurpose.Work => $"{vehicle.Name}: click fields to add. Esc to finish.",
+            PickPurpose.Wait => $"{vehicle.Name}: click the field with the job to wait for. Esc to cancel.",
+            PickPurpose.Drive => $"{vehicle.Name}: click where on a field to drive. Esc to cancel.",
+            PickPurpose.Leave leave => $"{vehicle.Name}: click where on a field to leave {_simulation.Implement(leave.Trailer)!.Implement.Name}. Esc to cancel.",
+            _ => throw new InvalidOperationException($"Unknown purpose {purpose}."),
+        };
         Visible = text is not null;
         _text.Text = text ?? "";
         _text.AddThemeColorOverride("font_color", _alerts.Count == 0 ? HudTheme.Text : HudTheme.Alert);

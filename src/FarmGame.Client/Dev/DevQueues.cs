@@ -16,7 +16,7 @@ public static class DevQueues
     {
         if (fieldsEach == 0) return;
         var workers = new List<(Vehicle Vehicle, WorkingImplements Implements)>();
-        var spare = simulation.Implements.Select(i => i.Implement).Where(i => simulation.HolderOf(i.Id) is null).ToList();
+        var spare = simulation.Implements.Select(i => i.Implement).Where(i => i.Work is not null && simulation.HolderOf(i.Id) is null).ToList();
         foreach (var vehicle in simulation.Vehicles)
         {
             if (vehicle.Mounted.Items.Count == 0 && spare.Find(i => vehicle.Mounted.PlacesFor(i).Any()) is { } implement)

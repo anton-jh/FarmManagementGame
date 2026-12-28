@@ -108,6 +108,15 @@ public sealed class Strip
         return done;
     }
 
+    /// <summary>The piece a position in map pixels is in, or null if it isn't on the strip.</summary>
+    public int? PieceAt(double xPx, double yPx)
+    {
+        var (along, across) = _lines.At(xPx, yPx);
+        if (across < Area.AcrossFrom || across >= Area.AcrossTo) return null;
+        var piece = Math.Floor((_isForward ? along - _firstAlong : _lastAlong + 1 - along) / _unitsPerPiece);
+        return piece >= 0 && piece < PieceCount ? (int)piece : null;
+    }
+
     /// <summary>The pixels of pieces <paramref name="from"/> up to but not including <paramref name="to"/>, in the order they are worked.</summary>
     public ReadOnlySpan<int> Cells(int from, int to) => _cells.AsSpan(_pieceStart[from], _pieceStart[to] - _pieceStart[from]);
 

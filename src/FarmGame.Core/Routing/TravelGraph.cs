@@ -54,6 +54,7 @@ public sealed class TravelGraph
     private readonly Neighbour[] _neighbours;
     private readonly PixelSpans[] _ground;
     private readonly Dictionary<FieldId, int> _fieldIndex;
+    private readonly FieldId[] _fieldIds;
 
     /// <summary>The map must be playable, so that everything a vehicle needs to reach can be reached.</summary>
     /// <param name="headlandMetres">How far from a field's edge its headland reaches.</param>
@@ -64,6 +65,7 @@ public sealed class TravelGraph
         _tileColumns = (width + TileSizePx - 1) / TileSizePx;
         _tileRows = (height + TileSizePx - 1) / TileSizePx;
         _ground = AccessCheck.PassablePixels(map.Definition, map.Fields);
+        _fieldIds = map.Fields.Fields.Select(f => f.Field.Id).ToArray();
         _fieldIndex = map.Fields.Fields.Select((f, i) => (f.Field.Id, i)).ToDictionary(p => p.Id, p => p.i);
 
         _patches = MakePatches(map.Fields, headlandMetres / MetresPerPixel);
@@ -136,6 +138,8 @@ public sealed class TravelGraph
     internal int FieldCount => _ground.Length;
 
     internal int FieldIndex(FieldId field) => _fieldIndex[field];
+
+    internal FieldId FieldAt(GroundPlace place) => _fieldIds[Cells[CellAt(place.X, place.Y)].Field];
 
     /// <summary>The field's ground as a vehicle can drive on it.</summary>
     internal PixelSpans GroundOf(FieldId field) => _ground[_fieldIndex[field]];

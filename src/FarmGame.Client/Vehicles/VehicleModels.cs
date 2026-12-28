@@ -42,7 +42,7 @@ public static class VehicleModels
     public static ArrayMesh Create(Implement implement)
     {
         var shape = new ShapeBuilder();
-        var width = (float)implement.WorkingWidthMetres;
+        var width = (float)(implement.Work?.WorkingWidthMetres ?? 0);
         switch (implement.Kind)
         {
             case ImplementKind.Tillage:
@@ -53,6 +53,9 @@ public static class VehicleModels
                 break;
             case ImplementKind.Harvesting:
                 Header(shape, width);
+                break;
+            case ImplementKind.Trailer:
+                Trailer(shape);
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(implement), implement.Kind, null);
@@ -101,6 +104,16 @@ public static class VehicleModels
     {
         shape.Box(new Vector3(0, 0.15f, 0.3f), new Vector3(width, 0.7f, 1), Palette.VehicleDark);
         shape.Cylinder(new Vector3(-width / 2, 1.1f, -0.3f), Vector3.Right * width, 0.5f, 0.5f, 6, Palette.VehicleMetal);
+    }
+
+    private static void Trailer(ShapeBuilder shape)
+    {
+        shape.Box(new Vector3(0, 0.7f, -0.6f), new Vector3(0.3f, 0.3f, 2.2f), Palette.VehicleDark);
+        shape.Box(new Vector3(0, 0.9f, 3.6f), new Vector3(1.6f, 0.3f, 6.4f), Palette.VehicleDark);
+        shape.Frustum(new Vector3(0, 1.2f, 3.6f), new Vector3(2.2f, 1.9f, 6.2f), new Vector2(2.6f, 6.6f), Palette.ImplementBody);
+        foreach (var side in (ReadOnlySpan<int>)[-1, 1])
+        foreach (var z in (ReadOnlySpan<float>)[3.4f, 5])
+            Wheel(shape, new Vector3(side * 1.05f, 0, z), 0.7f, 0.5f, side);
     }
 
     private static void Combine(ShapeBuilder shape)

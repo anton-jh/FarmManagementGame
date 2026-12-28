@@ -74,6 +74,9 @@ public sealed class FarmField : IEventHandler
 
     public override string ToString() => Pixels.Field.Name;
 
+    /// <summary>Whether a position in map pixels is on the field.</summary>
+    public bool Has(double xPx, double yPx) => Pixels.Pixels.Contains((int)Math.Floor(xPx), (int)Math.Floor(yPx));
+
     public FieldJob? Job(JobId id) => _jobs.Find(j => j.Id == id);
 
     internal void AddJob(JobId id, JobStart start) => _jobs.Add(new FieldJob(id, start, this, _lines));
@@ -123,7 +126,7 @@ public sealed class FarmField : IEventHandler
     {
         var pass = new FieldPass(job, vehicle.Id, implements, strip, arrivalMs, vehicle.FieldSpeedKmPerHour, _farm.Grain.GramsPerPixel(MetresPerPixel), _farm.Ground);
         _passes.Add(pass);
-        PlanStop(pass);
+        PlanStop(pass, _farm.NowMs);
         SlowDownIfNeeded(pass);
         WakeWaiting();
         return pass;
@@ -145,7 +148,7 @@ public sealed class FarmField : IEventHandler
                 return NextStrip.CantBeWorked;
             }
             pass.GoOnTo(strip, nowMs);
-            PlanStop(pass);
+            PlanStop(pass, nowMs);
             SlowDownIfNeeded(pass);
         }
         // The strip it finished may be what a job that follows waits for, and the one it claimed the last there was.
@@ -188,10 +191,41 @@ public sealed class FarmField : IEventHandler
     internal IEnumerable<long> StateToHash() =>
         [Pixels.Field.Id.Value, GrownMs ?? -1, .. _jobs.SelectMany(j => j.StateToHash()), .. _passes.SelectMany(p => p.StateToHash())];
 
-    private void PlanStop(FieldPass pass)
+    /// <summary>Works out where a vehicle has to stop on its strip as things are now.</summary>
+    internal void PlanStop(FieldPass pass, long nowMs)
     {
-        if (_farm.Vehicle(pass.Vehicle).Tank is { } tank) pass.StopWhenFull(tank);
+        var vehicle = _farm.Vehicle(pass.Vehicle);
+        pass.PlanStop(vehicle.Tank, _farm.Trailers.ObstaclesOn(Pixels.Field.Id, vehicle), nowMs);
     }
+
+    /// <summary>
+    /// Something has stopped on the field or left it: vehicles in their strips find out where they have to stop now
+    /// (07, Blocking).
+    /// </summary>
+    internal void ReplanStops(long nowMs)
+    {
+        BringUpToDate(nowMs);
+        foreach (var pass in _passes)
+        {
+            var vehicle = _farm.Vehicle(pass.Vehicle);
+            switch (vehicle.Activity)
+            {
+                case Working:
+                    PlanStop(pass, nowMs);
+                    _farm.Events.Schedule(pass.StopMs, vehicle);
+                    break;
+                case Driving { ToTrailer: null }:
+                    PlanStop(pass, nowMs);
+                    break;
+                case Standing { Reason: WaitReason.Blocked }:
+                    _farm.Events.Schedule(nowMs, vehicle);
+                    break;
+            }
+        }
+    }
+
+    /// <summary>When a vehicle that waits on the field for ground will probably get it, or null if nobody knows.</summary>
+    internal long? ReadyMs(FieldPass pass) => JobBefore(pass.Job) is { } before && pass.Job.NextReachOf(pass) is { } reach ? OutlookOf(before).FinishedMs(reach) : null;
 
     /// <summary>How far across the field a job's ground may be claimed: what the job before has finished, if this one follows it.</summary>
     private long ReadyTo(FieldJob job) => JobBefore(job) is not { } before ? StripLedger.Everywhere : job.Start == JobStart.Following ? before.FinishedTo : long.MinValue;
@@ -211,6 +245,7 @@ public sealed class FarmField : IEventHandler
         WorkField work when work.Field == Pixels.Field.Id =>
             Job(work.Job) is not { HasGroundToClaim: true } job || vehicle.FieldWork.WorkingWidthMetres(work) is { } width && job.CanClaim(width, ReadyTo(job)),
         WaitForJob wait when wait.Field == Pixels.Field.Id => Job(wait.Job) is null,
+        WaitForTrailer wait => wait.Field == Pixels.Field.Id,
         _ => false,
     });
 

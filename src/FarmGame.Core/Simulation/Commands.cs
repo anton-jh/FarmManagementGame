@@ -40,6 +40,17 @@ public sealed record AddAttachImplement(VehicleId Vehicle, ImplementId Implement
 /// <summary>Adds detaching an implement to the end of a vehicle's queue.</summary>
 public sealed record AddDetachImplement(VehicleId Vehicle, ImplementId Implement) : VehicleCommand(Vehicle);
 
+/// <summary>Adds leaving an attached trailer on a field to the end of a vehicle's queue.</summary>
+/// <param name="XPx">In map pixels, like <paramref name="YPx"/>.</param>
+public sealed record AddLeaveTrailer(VehicleId Vehicle, ImplementId Trailer, FieldId Field, double XPx, double YPx) : VehicleCommand(Vehicle);
+
+/// <summary>Adds a drive to a spot on a field to the end of a vehicle's queue.</summary>
+/// <param name="XPx">In map pixels, like <paramref name="YPx"/>.</param>
+public sealed record AddDriveToSpot(VehicleId Vehicle, FieldId Field, double XPx, double YPx) : VehicleCommand(Vehicle);
+
+/// <summary>Adds a wait until its trailer is full to the end of a vehicle's queue. It has to stand on a field by then.</summary>
+public sealed record AddWaitForTrailer(VehicleId Vehicle) : VehicleCommand(Vehicle);
+
 /// <summary>Adds a wait until a time to the end of a vehicle's queue.</summary>
 public sealed record AddWaitUntil(VehicleId Vehicle, long UntilMs) : VehicleCommand(Vehicle);
 

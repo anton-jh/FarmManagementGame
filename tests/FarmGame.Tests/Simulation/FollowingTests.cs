@@ -39,8 +39,11 @@ public sealed class FollowingTests
             Growth = ValueList<GrowthRule>.Empty,
             Implements = tools.Select((t, i) => implement with
             {
-                Id = new ImplementId($"t{i}"), WorkingWidthMetres = t.WidthMetres, SpeedKmPerHour = t.SpeedKmPerHour, MinSpeedKmPerHour = t.SpeedKmPerHour / 2,
-                WorksOn = t.WorksOn.ToValueList(), Leaves = t.Leaves,
+                Id = new ImplementId($"t{i}"),
+                Work = implement.Work! with
+                {
+                    WorkingWidthMetres = t.WidthMetres, SpeedKmPerHour = t.SpeedKmPerHour, MinSpeedKmPerHour = t.SpeedKmPerHour / 2, WorksOn = t.WorksOn.ToValueList(), Leaves = t.Leaves,
+                },
             }).ToValueList(),
             Vehicles = tools.Select((_, i) => tractor with { Name = $"T{i + 1}", Attached = ValueList.Of(new AttachedConfig(new ImplementId($"t{i}"), MountPoint.Hitch)) }).ToValueList(),
         });

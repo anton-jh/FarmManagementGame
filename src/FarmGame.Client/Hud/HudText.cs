@@ -2,6 +2,7 @@ using System.Globalization;
 using FarmGame.Client.Orders;
 using FarmGame.Client.Overlays;
 using FarmGame.Core.FieldWork;
+using FarmGame.Core.Grain;
 using FarmGame.Core.Ground;
 using FarmGame.Core.Maps.Content;
 using FarmGame.Core.Simulation;
@@ -29,6 +30,10 @@ public static class HudText
     public static string Tonnes(long grams) => string.Create(English, $"{grams / 1e6:0.0} t");
 
     public static string CubicMetres(double litres) => string.Create(English, $"{litres / 1000:0.0} m³");
+
+    /// <summary>How much there is in a tank or on a trailer.</summary>
+    public static void AddGrain(InfoRows rows, string name, GrainContainer container, FarmSimulation simulation) =>
+        rows.Add(name, $"{Tonnes(container.Grams)} of {Tonnes(container.CapacityGrams!.Value)}, {CubicMetres(simulation.Grain.Litres(container.Grams))}");
 
     public static string Metres(double metres) => string.Create(English, $"{metres:0.#} m");
 
@@ -67,6 +72,7 @@ public static class HudText
         ImplementKind.Tillage => "Tillage",
         ImplementKind.Seeding => "Seeding",
         ImplementKind.Harvesting => "Harvesting",
+        ImplementKind.Trailer => "Trailer",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 
@@ -101,7 +107,7 @@ public static class HudText
     public static string Name(Vehicle vehicle, int place, FarmSimulation simulation)
     {
         if (vehicle.Steps[place] is not WorkField work) return Name(vehicle.Steps[place], simulation);
-        var implements = vehicle.MountedBefore(place).Items.Select(i => i.Implement).Where(i => !work.SwitchedOff.Contains(i.Id)).Select(i => i.Name).ToList();
+        var implements = vehicle.MountedBefore(place).Items.Select(i => i.Implement).Where(i => i.Work is not null && !work.SwitchedOff.Contains(i.Id)).Select(i => i.Name).ToList();
         return $"{FieldName(work, simulation)}: {(implements.Count == 0 ? "no implement" : string.Join(" + ", implements))}";
     }
 
@@ -112,6 +118,9 @@ public static class HudText
         DetachImplement detach => $"Detach {ImplementName(detach.Implement, simulation)}",
         DriveToFarmyard => "Drive to farmyard",
         EmptyAtFarmyard => "Empty at farmyard",
+        LeaveTrailer leave => $"Leave {ImplementName(leave.Trailer, simulation)} on {FieldName(leave.Field, simulation)}",
+        DriveToSpot drive => $"Drive to a spot on {FieldName(drive.Field, simulation)}",
+        WaitForTrailer wait => $"Wait for a full trailer on {FieldName(wait.Field, simulation)}",
         WaitUntil wait => $"Wait until {Until(wait, simulation)}",
         WaitForJob wait => $"Wait for {JobPlace(wait, simulation)}",
         _ => throw new ArgumentException($"Unknown step {step.GetType().Name}.", nameof(step)),
@@ -121,9 +130,12 @@ public static class HudText
     public static string Doing(Vehicle vehicle, FarmSimulation simulation) => vehicle.Activity switch
     {
         Working { Step: WorkField work } => $"Working {FieldName(work, simulation)}",
+        Driving { ToTrailer: { } trailer } => $"Driving to {ImplementName(trailer, simulation)}",
         Driving { Step: var step } => DrivingFor(step, simulation),
+        Emptying { Into: { } trailer } => $"Emptying into {ImplementName(trailer, simulation)}",
         Emptying => "Emptying at the farmyard",
         Standing { Step: WorkField, Reason: WaitReason.TankFull } => "Stopped, tank full",
+        Standing { Step: WorkField, Reason: WaitReason.Blocked } => "Stopped, something in the way",
         Standing { Step: WorkField work, Pass: not null } => $"Waiting for ground on {FieldName(work, simulation)}",
         Standing { Step: { } step, Reason: { } reason } => WaitingFor(step, reason, simulation),
         Standing => "Nothing to do",
@@ -134,8 +146,10 @@ public static class HudText
     public static string Progress(VehicleStep step, Vehicle vehicle) => vehicle.Activity.Step != step ? "queued" : vehicle.Activity switch
     {
         Working => "working",
+        Driving { ToTrailer: not null } or Emptying => "emptying",
         Driving => "on its way",
         Standing { Reason: WaitReason.TankFull } => "tank full",
+        Standing { Reason: WaitReason.Blocked } => "blocked",
         Standing => "waiting",
         var other => throw new ArgumentException($"Unknown activity {other.GetType().Name}.", nameof(vehicle)),
     };
@@ -161,11 +175,13 @@ public static class HudText
         },
         { Reason: WaitReason.NoImplement } => "No implement",
         { Reason: WaitReason.NoMountingPoint } => "Nowhere to attach it",
+        { Reason: WaitReason.MountingPointTaken } => "Mounting point taken",
         { Reason: WaitReason.TankFull } => "Tank full",
+        { Reason: WaitReason.Blocked, EndMs: null } => "Blocked",
         { Reason: WaitReason.GroundNotReady } => "Field isn't ready",
         { Reason: WaitReason.ImplementInUse, EndMs: null } => "Implement in use",
         { Reason: WaitReason.OtherWorkFirst, EndMs: null } => "Job before isn't done",
-        { Reason: WaitReason.JobNotDone, EndMs: null } => "Never ends",
+        { Reason: WaitReason.JobNotDone or WaitReason.TrailerNotFull, EndMs: null } => "Never ends",
         _ => null,
     };
 
@@ -175,6 +191,7 @@ public static class HudText
         var where = $"{simulation.Vehicles.First(v => v.Id == alert.Vehicle).Name}, {FieldName(alert.Field, simulation)}";
         return alert.Kind switch
         {
+            AlertKind.Blocked => $"{where}: something is in the way",
             AlertKind.TankFull => $"{where}: tank full, stopped",
             AlertKind.LeftWithGrain => $"{where}: left with {Tonnes(alert.GrainGrams)} in the tank",
             _ => throw new ArgumentOutOfRangeException(nameof(alert), alert.Kind, null),
@@ -230,18 +247,24 @@ public static class HudText
     private static string DrivingFor(VehicleStep? step, FarmSimulation simulation) => step switch
     {
         WorkField work => $"Driving to {FieldName(work, simulation)}",
-        WaitUntil or WaitForJob or null => "Driving to the road",
+        LeaveTrailer leave => $"Driving to {FieldName(leave.Field, simulation)}",
+        DriveToSpot drive => $"Driving to {FieldName(drive.Field, simulation)}",
+        AttachImplement attach => $"Driving to {ImplementName(attach.Implement, simulation)}",
+        WaitUntil or WaitForJob or WaitForTrailer or null => "Driving to the road",
         _ => "Driving to the farmyard",
     };
 
     private static string WaitingFor(VehicleStep step, WaitReason reason, FarmSimulation simulation) => (step, reason) switch
     {
         (WorkField work, WaitReason.TankFull) => $"Tank full on {FieldName(work, simulation)}",
+        (WorkField work, WaitReason.Blocked) => $"Something in the way on {FieldName(work, simulation)}",
         (WorkField work, WaitReason.NoImplement) => $"No implement for {FieldName(work, simulation)}",
         (WorkField work, _) => $"Waiting for {FieldName(work, simulation)}",
         (AttachImplement attach, WaitReason.NoMountingPoint) => $"Nowhere to attach {ImplementName(attach.Implement, simulation)}",
+        (AttachImplement attach, WaitReason.MountingPointTaken) => $"No free mounting point for {ImplementName(attach.Implement, simulation)}",
         (AttachImplement attach, _) => $"Waiting for {ImplementName(attach.Implement, simulation)}",
         (WaitUntil wait, _) => $"Waiting until {Until(wait, simulation)}",
+        (WaitForTrailer wait, _) => $"Waiting for a full trailer on {FieldName(wait.Field, simulation)}",
         (WaitForJob wait, _) => $"Waiting for {JobPlace(wait, simulation)}",
         _ => throw new ArgumentException($"Nothing to wait for in {step.GetType().Name}.", nameof(step)),
     };

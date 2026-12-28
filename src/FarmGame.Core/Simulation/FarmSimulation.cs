@@ -59,8 +59,11 @@ public sealed class FarmSimulation
             .Select((v, i) => new Vehicle(this, new VehicleId(i + 1), v.Name, v.Kind, AtStart(v), new DrivingSpeeds(v.RoadSpeedKmPerHour, v.FieldSpeedKmPerHour), Spot(0, i), graph.Yard,
                 v.Tank is { } tank ? new VehicleTank(new GrainContainer(tank.CapacityGrams(config.Grain)), tank.UnloadGramsPerSecond) : null))
             .ToArray();
-        Implements = config.Implements.Select((implement, i) => new FarmImplement(implement, Spot(1, i))).ToArray();
+        Implements = config.Implements
+            .Select((implement, i) => new FarmImplement(implement, Spot(1, i), implement.Tank is { } tank ? new GrainContainer(tank.CapacityGrams(config.Grain)) : null))
+            .ToArray();
         BinSite = Spot(2, 0);
+        Trailers = new FieldTrailers(this);
     }
 
     private FarmSimulation(FarmSimulation other)
@@ -78,7 +81,8 @@ public sealed class FarmSimulation
         _jobsAdded = other._jobsAdded;
         _fields = other._fields.Select(f => new FarmField(f, this)).ToArray();
         _fieldsById = _fields.ToDictionary(f => f.Pixels.Field.Id);
-        Implements = other.Implements;
+        Implements = other.Implements.Select(i => new FarmImplement(i)).ToArray();
+        Trailers = new FieldTrailers(this);
         _vehicles = other._vehicles.Select(v => new Vehicle(v, this)).ToArray();
     }
 
@@ -112,6 +116,15 @@ public sealed class FarmSimulation
     /// <summary>Where vehicles stand to empty their grain at the farmyard.</summary>
     internal VehiclePose BinSite { get; }
 
+    /// <summary>What stands on the fields.</summary>
+    internal FieldTrailers Trailers { get; }
+
+    /// <summary>How far beside a trailer a combine stands to empty into it.</summary>
+    internal double UnloadDistanceMetres => _config.UnloadDistanceMetres;
+
+    /// <summary>How long a vehicle may be blocked without an alert for the player.</summary>
+    internal long BlockedAlertMs => (long)(_config.BlockedAlertMinutes * 60_000);
+
     /// <summary>How far ahead the forecast looks.</summary>
     public long ForecastMs => _config.ForecastDays * 86_400_000L;
 
@@ -126,7 +139,7 @@ public sealed class FarmSimulation
 
     public FarmImplement? Implement(ImplementId id) => Implements.FirstOrDefault(i => i.Implement.Id == id);
 
-    /// <summary>The vehicle an implement is attached to, or null if it is in its spot in the farmyard.</summary>
+    /// <summary>The vehicle an implement is attached to, or null if it stands somewhere by itself.</summary>
     public Vehicle? HolderOf(ImplementId id)
     {
         foreach (var vehicle in _vehicles)
@@ -189,7 +202,7 @@ public sealed class FarmSimulation
                 vehicle.Add(new DriveToFarmyard(NextStep()));
                 return null;
             case AddEmptyAtFarmyard:
-                if (vehicle.Tank is null) return $"{vehicle.Name} has no tank.";
+                if (vehicle.Tank is null && vehicle.MountedBefore(vehicle.Steps.Count).Items.All(i => i.Implement.Tank is null)) return $"{vehicle.Name} has no tank or trailer.";
                 vehicle.Add(new EmptyAtFarmyard(NextStep()));
                 return null;
             case AddAttachImplement attach:
@@ -204,6 +217,21 @@ public sealed class FarmSimulation
             case AddDetachImplement detach:
                 if (Implement(detach.Implement) is null) return $"There is no implement '{detach.Implement}'.";
                 vehicle.Add(new DetachImplement(NextStep(), detach.Implement));
+                return null;
+            case AddLeaveTrailer leave:
+                if (Implement(leave.Trailer)?.Implement is not { Tank: not null } trailer) return $"There is no trailer '{leave.Trailer}'.";
+                if (!vehicle.MountedBefore(vehicle.Steps.Count).Has(trailer.Id)) return $"{vehicle.Name} won't have {trailer.Name} then.";
+                if (ProblemWithSpot(leave.Field, leave.XPx, leave.YPx) is { } leaveProblem) return leaveProblem;
+                vehicle.Add(new LeaveTrailer(NextStep(), trailer.Id, leave.Field, leave.XPx, leave.YPx));
+                return null;
+            case AddDriveToSpot drive:
+                if (ProblemWithSpot(drive.Field, drive.XPx, drive.YPx) is { } driveProblem) return driveProblem;
+                vehicle.Add(new DriveToSpot(NextStep(), drive.Field, drive.XPx, drive.YPx));
+                return null;
+            case AddWaitForTrailer:
+                if (vehicle.MountedBefore(vehicle.Steps.Count).Items.All(i => i.Implement.Tank is null)) return $"{vehicle.Name} won't have a trailer then.";
+                if (vehicle.WaitingFieldAfterSteps() is not { } waitingField) return $"{vehicle.Name} has to drive to a spot on a field first.";
+                vehicle.Add(new WaitForTrailer(NextStep(), waitingField));
                 return null;
             case AddWaitUntil wait:
                 if (wait.UntilMs <= NowMs) return "That time has passed.";
@@ -232,6 +260,13 @@ public sealed class FarmSimulation
             default:
                 throw new ArgumentException($"Unknown command {command.GetType().Name}.", nameof(command));
         }
+    }
+
+    private string? ProblemWithSpot(FieldId id, double xPx, double yPx)
+    {
+        if (Field(id) is not { } field) return $"There is no field {id.Value}.";
+        if (!TravelGraph.HasGround(id)) return "No vehicle can drive on this field.";
+        return double.IsFinite(xPx) && double.IsFinite(yPx) && field.Has(xPx, yPx) ? null : "The spot isn't on the field.";
     }
 
     private string? Apply(JobCommand command, FarmField field, FieldJob job)
@@ -263,7 +298,7 @@ public sealed class FarmSimulation
     public ulong StateHash()
     {
         var hash = Ground.StateHash();
-        foreach (var value in new long[] { NowMs, _stepsAdded, _jobsAdded, FarmyardGrain.Grams }.Concat(_fields.SelectMany(f => f.StateToHash())).Concat(_vehicles.SelectMany(v => v.StateToHash())))
+        foreach (var value in new long[] { NowMs, _stepsAdded, _jobsAdded, FarmyardGrain.Grams }.Concat(_fields.SelectMany(f => f.StateToHash())).Concat(_vehicles.SelectMany(v => v.StateToHash())).Concat(Implements.SelectMany(i => i.StateToHash())))
             hash = (hash ^ (ulong)value) * 1099511628211UL;
         return hash;
     }
@@ -284,6 +319,10 @@ public sealed class FarmSimulation
     }
 
     private bool IsQueued(FieldJob job) => _vehicles.Any(v => v.Steps.Any(s => s is WorkField work && work.Job == job.Id));
+
+    /// <summary>Whether a combine is still to work on a field, or is just leaving it.</summary>
+    internal bool IsHarvestQueued(FieldId id) => _vehicles.Any(v => v.Tank is not null
+        && v.Steps.Any(s => s is WorkField work && work.Field == id && (s == v.Steps[0] || Field(id)!.Job(work.Job) is not null)));
 
     /// <summary>Lets vehicles that wait look again, if this concerns them and their step.</summary>
     internal void WakeVehiclesWaitingFor(Func<Vehicle, VehicleStep, bool> concerns)

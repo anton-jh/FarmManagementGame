@@ -17,9 +17,12 @@ public sealed partial class ImplementWindow(FarmImplement subject, FarmSimulatio
         var facts = AddSection();
         facts.Begin();
         facts.Add("Kind", HudText.Name(subject.Implement.Kind));
-        facts.Add("Working width", HudText.Metres(subject.Implement.WorkingWidthMetres));
-        facts.Add("Working speed", HudText.KmPerHour(subject.Implement.SpeedKmPerHour));
-        facts.Add("Slowest speed", HudText.KmPerHour(subject.Implement.MinSpeedKmPerHour));
+        if (subject.Implement.Work is { } work)
+        {
+            facts.Add("Working width", HudText.Metres(work.WorkingWidthMetres));
+            facts.Add("Working speed", HudText.KmPerHour(work.SpeedKmPerHour));
+            facts.Add("Slowest speed", HudText.KmPerHour(work.MinSpeedKmPerHour));
+        }
         facts.End();
         _place = AddSection();
         _queued = AddSection("To be attached by");
@@ -28,7 +31,8 @@ public sealed partial class ImplementWindow(FarmImplement subject, FarmSimulatio
     protected override void ShowNow()
     {
         _place.Begin();
-        _place.Add("Where", simulation.HolderOf(subject.Implement.Id) is { } holder ? holder.Name : "Farmyard");
+        _place.Add("Where", simulation.HolderOf(subject.Implement.Id) is { } holder ? holder.Name : subject.LeftAt is { } spot ? simulation.Field(spot.Field)!.Pixels.Field.Name : "Farmyard");
+        if (subject.Load is { } load) HudText.AddGrain(_place, "Grain", load, simulation);
         _place.End();
 
         _queued.Begin();

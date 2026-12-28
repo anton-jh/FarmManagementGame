@@ -12,6 +12,7 @@ public sealed partial class PlayerOrders : Node
 {
     private readonly FarmSimulation _simulation;
     private readonly List<(Vehicle Vehicle, StepId Step)> _unchecked = [];
+    private bool _hasNewObstacle;
     private CancellationTokenSource? _cancellation;
     private Task<Forecast>? _forecasting;
 
@@ -27,7 +28,7 @@ public sealed partial class PlayerOrders : Node
     /// <summary>Raised when a command has left a job with ground to work and nobody to work it.</summary>
     public event Action<FieldJob>? JobAbandoned;
 
-    /// <summary>Raised when the forecast shows that something is wrong with work or a wait just queued.</summary>
+    /// <summary>Raised when the forecast shows that something is wrong with work or a wait just queued, or that something will stand in the way of work for good.</summary>
     public event Action<Vehicle, ForecastEntry>? Warned;
 
     /// <summary>What the vehicles will do, or null until the first forecast is ready or if it failed.</summary>
@@ -42,7 +43,8 @@ public sealed partial class PlayerOrders : Node
         var refusal = _simulation.Apply(command);
         if (refusal is null)
         {
-            if (command is VehicleCommand to and (AddJob or JoinJob or AddWaitForJob) && _simulation.Vehicles.First(v => v.Id == to.Vehicle) is { Steps: [.., var added] } vehicle) _unchecked.Add((vehicle, added.Id));
+            if (command is VehicleCommand to and (AddJob or JoinJob or AddWaitForJob or AddWaitForTrailer) && _simulation.Vehicles.First(v => v.Id == to.Vehicle) is { Steps: [.., var added] } vehicle) _unchecked.Add((vehicle, added.Id));
+            _hasNewObstacle |= command is AddDriveToSpot or AddLeaveTrailer;
             StartForecast();
         }
         Given?.Invoke(refusal);
@@ -56,9 +58,19 @@ public sealed partial class PlayerOrders : Node
         Forecast = done.IsCompletedSuccessfully ? done.Result : null;
         if (Forecast is null) GD.PushError($"The forecast failed: {done.Exception}");
         else
-            foreach (var (vehicle, step) in _unchecked)
-                if (Forecast.Of(vehicle.Id).FirstOrDefault(e => e.Step?.Id == step && HudText.Problem(e) is not null) is { } entry) Warned?.Invoke(vehicle, entry);
+        {
+            foreach (var (vehicle, step) in _unchecked) WarnOfFirst(vehicle, Forecast, e => e.Step?.Id == step && HudText.Problem(e) is not null);
+            // What is to stand on a field can stop anybody who works there.
+            if (_hasNewObstacle)
+                foreach (var vehicle in _simulation.Vehicles) WarnOfFirst(vehicle, Forecast, e => e is { Reason: WaitReason.Blocked, EndMs: null });
+        }
         _unchecked.Clear();
+        _hasNewObstacle = false;
+    }
+
+    private void WarnOfFirst(Vehicle vehicle, Forecast forecast, Func<ForecastEntry, bool> isWrong)
+    {
+        if (forecast.Of(vehicle.Id).FirstOrDefault(isWrong) is { } entry) Warned?.Invoke(vehicle, entry);
     }
 
     public override void _ExitTree() => _cancellation?.Cancel();
