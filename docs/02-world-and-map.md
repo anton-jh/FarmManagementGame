@@ -213,11 +213,17 @@ An overlay is information the player turns on: ground cover or height. More foll
 - Frame and simulation timing is always shown during development.
 - Things without a simulation behind them (soil, weather) are left out rather than shown empty.
 
-### Giving orders (decided, 2026-12-28; dragging and the planning view aren't built)
+### Giving orders (decided, 2026-12-28; the planning view isn't built)
 
 - **The world and the windows are about now.** They show the current state, and orders given there are direct orders (07, Queue and jobs).
-  - Vehicles are dragged from the map or a window to a field or farmyard, where a menu offers what they can do there. Shift adds the order after the other direct ones.
-  - Implements are dragged onto vehicles to attach them. Ctrl has the vehicle detach everything else in the farmyard first.
+  - Vehicles and implements are dragged from the map, a label, a farmyard card or the picture in a vehicle's window. Vehicles also from their name in the timeline.
+  - **A vehicle to a field:** work there, support a harvest, wait for a job, or drive to the spot. **To a farmyard:** drive there or empty there.
+  - **An implement to a vehicle, or a vehicle to an implement,** attaches it. If another vehicle has it, that one detaches it on the spot first.
+  - **An attached implement to a field** is left at that spot, and to a farmyard it is detached there.
+  - What it is over is marked if something can be done there. If there is only one thing to do, it is done at once. Otherwise a menu asks.
+  - Shift adds the order after the other direct ones and keeps the machine in hand for the next place. Esc puts it back.
+  - Ctrl has the vehicle detach everything else in the farmyard before it attaches the implement.
+  - A drag that starts on a machine wins over the round window that shows the real ground.
 - **The planning view is about later.** It is the timeline made larger, with scrolling ahead, and it edits the plan. Changes apply at once.
   - Every vehicle has two lanes: its work, and beside it the implements it has at each time, as blocks.
   - Attaching and detaching are short entries in the work lane.

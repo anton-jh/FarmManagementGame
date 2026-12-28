@@ -44,6 +44,9 @@ public abstract partial class InfoWindow : PanelContainer
     /// <summary>The fields to mark on the map while this window is in front.</summary>
     public abstract IReadOnlyList<FieldPixels> ShownFields { get; }
 
+    /// <summary>The <see cref="Vehicle"/> or <see cref="FarmImplement"/> shown at a screen position, apart from the one the window is about.</summary>
+    public virtual object? MachineAt(Vector2 screen) => null;
+
     /// <summary>Brings the contents up to date.</summary>
     protected abstract void ShowNow();
 

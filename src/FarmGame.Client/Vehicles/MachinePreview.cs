@@ -24,7 +24,7 @@ public sealed partial class MachinePreview : TextureRect
     };
 
     /// <param name="Implement">Null for the vehicle.</param>
-    private sealed record Part(MeshInstance3D Node, ImplementId? Implement);
+    private sealed record Part(MeshInstance3D Node, TriangleMesh Shape, ImplementId? Implement);
 
     private readonly MachineModels _models;
     private readonly SubViewport _picture;
@@ -81,19 +81,25 @@ public sealed partial class MachinePreview : TextureRect
         Redraw();
     }
 
-    /// <summary>The implement seen at a position in this control, if any. The vehicle hides what is behind it.</summary>
-    public ImplementId? ImplementAt(Vector2 position)
+    /// <summary>Whether a machine is seen at a position in this control.</summary>
+    /// <param name="implement">The implement seen there, or null for the vehicle or nothing. What is in front hides what is behind it.</param>
+    public bool IsOnMachine(Vector2 position, out ImplementId? implement)
     {
         var seen = (position - Size / 2) / ShownScale + (Vector2)_picture.Size / 2;
         Vector3 from = _camera.ProjectRayOrigin(seen), along = _camera.ProjectRayNormal(seen);
-        ImplementId? nearest = null;
-        var nearestMetres = float.PositiveInfinity;
-        foreach (var part in _parts)
-        {
-            if (Entry(part.Node.Transform * part.Node.GetAabb(), from, along) is not { } metres || metres >= nearestMetres) continue;
-            (nearest, nearestMetres) = (part.Implement, metres);
-        }
-        return nearest;
+        // Between thin parts such as tines, the box around the whole machine counts.
+        var part = Nearest(p => ShapeEntry(p, from, along)) ?? Nearest(p => Entry(p.Node.Transform * p.Node.GetAabb(), from, along));
+        implement = part?.Implement;
+        return part is not null;
+    }
+
+    private Part? Nearest(Func<Part, float?> metresTo) => _parts.Where(p => metresTo(p) is not null).MinBy(metresTo);
+
+    /// <summary>How far along a line it meets a machine's surface, or null if it misses it.</summary>
+    private static float? ShapeEntry(Part part, Vector3 from, Vector3 along)
+    {
+        var hit = part.Shape.IntersectRay(from - part.Node.Position, along);
+        return hit.Count > 0 ? (hit["position"].AsVector3() + part.Node.Position - from).Dot(along) : null;
     }
 
     /// <summary>Where the top of an implement is in this control.</summary>
@@ -128,7 +134,7 @@ public sealed partial class MachinePreview : TextureRect
         foreach (var (mesh, behind, implement) in parts)
         {
             var node = new MeshInstance3D { Mesh = mesh, Position = Vector3.Back * behind };
-            _parts.Add(new Part(node, implement));
+            _parts.Add(new Part(node, mesh.GenerateTriangleMesh(), implement));
             _picture.AddChild(node);
         }
 

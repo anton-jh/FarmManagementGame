@@ -6,7 +6,7 @@ using Godot;
 namespace FarmGame.Client.Hud;
 
 /// <summary>The vehicles parked in a farmyard and the implements kept there. Clicking one opens its window, and right-clicking a vehicle its menu.</summary>
-public sealed partial class FarmyardWindow(FarmyardArea farmyard, FarmSimulation simulation, MachineModels models, InfoWindows windows, VehicleMenu menu) : InfoWindow(farmyard.Farmyard.Name, WidthPx)
+public sealed partial class FarmyardWindow(FarmyardArea farmyard, FarmSimulation simulation, MachineModels models, InfoWindows windows, VehicleMenu menu, MachineDrag drag) : InfoWindow(farmyard.Farmyard.Name, WidthPx)
 {
     private const float WidthPx = 548;
     private const int Columns = 3;
@@ -23,14 +23,14 @@ public sealed partial class FarmyardWindow(FarmyardArea farmyard, FarmSimulation
         var vehicles = AddGrid("Vehicles", out _noVehicles);
         foreach (var vehicle in simulation.Vehicles)
         {
-            var card = AddCard(vehicles, vehicle.Name, spot => windows.Open(vehicle, spot));
+            var card = AddCard(vehicles, vehicle, vehicle.Name, spot => windows.Open(vehicle, spot));
             card.RightClicked += at => menu.Open(vehicle, at);
             _vehicles.Add(vehicle, card);
         }
         var implements = AddGrid("Implements", out _noImplements);
         foreach (var implement in simulation.Implements)
         {
-            var card = AddCard(implements, implement.Implement.Name, spot => windows.Open(implement, spot));
+            var card = AddCard(implements, implement, implement.Implement.Name, spot => windows.Open(implement, spot));
             card.About = HudText.Name(implement.Implement.Kind);
             card.Picture.Show(implement.Implement);
             _implements.Add(implement, card);
@@ -55,6 +55,17 @@ public sealed partial class FarmyardWindow(FarmyardArea farmyard, FarmSimulation
         }
     }
 
+    public override object? MachineAt(Vector2 screen)
+    {
+        foreach (var (vehicle, card) in _vehicles)
+            if (IsUnder(card)) return vehicle;
+        foreach (var (implement, card) in _implements)
+            if (IsUnder(card)) return implement;
+        return null;
+
+        bool IsUnder(MachineCard card) => card.Visible && card.GetGlobalRect().HasPoint(screen);
+    }
+
     private GridContainer AddGrid(string heading, out Label none)
     {
         AddHeading(heading);
@@ -65,10 +76,14 @@ public sealed partial class FarmyardWindow(FarmyardArea farmyard, FarmSimulation
         return grid;
     }
 
-    private MachineCard AddCard(GridContainer grid, string name, Action<Vector2> open)
+    private MachineCard AddCard(GridContainer grid, object machine, string name, Action<Vector2> open)
     {
         var card = new MachineCard(models, name);
-        card.Pressed += () => open(windows.GetLocalMousePosition());
+        card.Pressed += () =>
+        {
+            if (!drag.WasDragged) open(windows.GetLocalMousePosition());
+        };
+        card.Grabbed += at => drag.Press(machine, at);
         grid.AddChild(card);
         return card;
     }

@@ -37,6 +37,9 @@ public sealed partial class MachineCard : Button
     /// <summary>Raised with where on the screen.</summary>
     public event Action<Vector2>? RightClicked;
 
+    /// <summary>Raised when the left button goes down on it, with where on the screen.</summary>
+    public event Action<Vector2>? Grabbed;
+
     public MachinePreview Picture { get; }
 
     public string About
@@ -46,8 +49,15 @@ public sealed partial class MachineCard : Button
 
     public override void _GuiInput(InputEvent @event)
     {
-        if (@event is not InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: false } click) return;
-        RightClicked?.Invoke(click.GlobalPosition);
-        AcceptEvent();
+        switch (@event)
+        {
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } press:
+                Grabbed?.Invoke(press.GlobalPosition);
+                break;
+            case InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: false } click:
+                RightClicked?.Invoke(click.GlobalPosition);
+                AcceptEvent();
+                break;
+        }
     }
 }

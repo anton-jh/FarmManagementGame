@@ -8,7 +8,7 @@ namespace FarmGame.Client.Hud;
 
 /// <summary>
 /// A vehicle with what is attached to it now. The implement under the pointer, or else the selected one, is marked with
-/// everything that would come off with it, and has a button that detaches it on the spot.
+/// everything that would come off with it, and has a button that detaches it on the spot. The vehicle and its implements can be dragged from here.
 /// </summary>
 public sealed partial class AttachedView : VBoxContainer
 {
@@ -17,6 +17,7 @@ public sealed partial class AttachedView : VBoxContainer
     private readonly Vehicle _vehicle;
     private readonly FarmSimulation _simulation;
     private readonly PlayerOrders _orders;
+    private readonly MachineDrag _drag;
     private readonly MachinePreview _picture;
     private readonly Label _names = new() { HorizontalAlignment = HorizontalAlignment.Center, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
     private readonly Button _detach = new() { Text = "×", TooltipText = "Detach here. With Shift: after the other direct orders", FocusMode = FocusModeEnum.None, Visible = false };
@@ -24,9 +25,12 @@ public sealed partial class AttachedView : VBoxContainer
     private ImplementId? _marked;
     private MountedImplements? _shown;
 
-    public AttachedView(Vehicle vehicle, FarmSimulation simulation, PlayerOrders orders, MachineModels models)
+    /// <summary>What was found under the pointer, kept until the pointer or the picture changes.</summary>
+    private (Vector2 At, MountedImplements Mounted, ImplementId? Implement)? _found;
+
+    public AttachedView(Vehicle vehicle, FarmSimulation simulation, PlayerOrders orders, MachineModels models, MachineDrag drag)
     {
-        (_vehicle, _simulation, _orders) = (vehicle, simulation, orders);
+        (_vehicle, _simulation, _orders, _drag) = (vehicle, simulation, orders, drag);
         _picture = new MachinePreview(models, PictureSizePx) { MouseFilter = MouseFilterEnum.Pass };
         _picture.GuiInput += Select;
         _picture.AddChild(_detach);
@@ -50,7 +54,13 @@ public sealed partial class AttachedView : VBoxContainer
     {
         var under = GetViewport().GuiGetHoveredControl();
         // The button belongs to the marked implement, also where it covers another one.
-        return under == _detach ? _marked : under == _picture ? _picture.ImplementAt(_picture.GetLocalMousePosition()) : null;
+        if (under == _detach) return _marked;
+        if (under != _picture) return null;
+        var at = _picture.GetLocalMousePosition();
+        if (_found is { } found && found.At == at && ReferenceEquals(found.Mounted, _vehicle.Mounted)) return found.Implement;
+        _picture.IsOnMachine(at, out var implement);
+        _found = (at, _vehicle.Mounted, implement);
+        return implement;
     }
 
     private void Mark(ImplementId? implement)
@@ -76,7 +86,9 @@ public sealed partial class AttachedView : VBoxContainer
 
     private void Select(InputEvent @event)
     {
-        if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } press) _selected = _picture.ImplementAt(press.Position);
+        if (@event is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } press) return;
+        var isOnMachine = _picture.IsOnMachine(press.Position, out _selected);
+        if (isOnMachine) _drag.Press(_selected is { } implement ? _simulation.Implement(implement)! : _vehicle, press.GlobalPosition);
     }
 
     private void Detach()

@@ -29,6 +29,7 @@ public sealed partial class Timeline : Control
     private readonly PlayerOrders _orders;
     private readonly InfoWindows _windows;
     private readonly VehicleMenu _menu;
+    private readonly MachineDrag _drag;
     private readonly double _maxSpanMs;
     private readonly Dictionary<long, string> _tickText = [];
     private readonly Dictionary<string, float> _nameWidths = [];
@@ -37,12 +38,13 @@ public sealed partial class Timeline : Control
     private Vehicle? _drawnFront;
     private Forecast? _drawnForecast;
 
-    public Timeline(FarmSimulation simulation, PlayerOrders orders, InfoWindows windows, VehicleMenu menu)
+    public Timeline(FarmSimulation simulation, PlayerOrders orders, InfoWindows windows, VehicleMenu menu, MachineDrag drag)
     {
         _simulation = simulation;
         _orders = orders;
         _windows = windows;
         _menu = menu;
+        _drag = drag;
         _maxSpanMs = Math.Max(MinSpanMs, simulation.ForecastMs);
         ClipContents = true;
         CustomMinimumSize = new Vector2(0, RowHeight * (simulation.Vehicles.Count + 1) + BarInset);
@@ -170,6 +172,9 @@ public sealed partial class Timeline : Control
                 Zoom(ZoomStep);
                 break;
             case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click when VehicleAt(click.Position) is { } vehicle:
+                if (click.Position.X < NamesWidth) _drag.Press(vehicle, click.GlobalPosition);
+                break;
+            case InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Left } click when !_drag.WasDragged && VehicleAt(click.Position) is { } vehicle:
                 _windows.Open(vehicle);
                 break;
             case InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Right } click when VehicleAt(click.Position) is { } vehicle:
@@ -196,6 +201,9 @@ public sealed partial class Timeline : Control
         _spanMs = Math.Clamp(_spanMs * factor, MinSpanMs, _maxSpanMs);
         QueueRedraw();
     }
+
+    /// <summary>The vehicle whose name is at a screen position, if any.</summary>
+    public Vehicle? NameAt(Vector2 screen) => screen.X - GlobalPosition.X < NamesWidth ? VehicleAt(screen - GlobalPosition) : null;
 
     private Vehicle? VehicleAt(Vector2 at)
     {

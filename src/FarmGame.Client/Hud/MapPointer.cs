@@ -12,8 +12,8 @@ namespace FarmGame.Client.Hud;
 /// <summary>
 /// The mouse buttons on the map. A click opens the window of the vehicle, implement, farmyard or field under it, or
 /// uses the field for a vehicle's queue while fields are being picked. What a click would select is marked. Holding the button
-/// while an overlay is on opens a round window onto the real ground. A right click on a vehicle opens its menu; dragging with that
-/// button moves the map.
+/// while an overlay is on opens a round window onto the real ground. Vehicles and implements
+/// can be dragged. A right click on a vehicle opens its menu; dragging with that button moves the map.
 /// </summary>
 public sealed partial class MapPointer : Control
 {
@@ -32,7 +32,10 @@ public sealed partial class MapPointer : Control
     private readonly PlayerOrders _orders;
     private readonly FieldPicking _picking;
     private readonly VehicleMenu _menu;
+    private readonly MachineDrag _drag;
+    private readonly MachineOrders _machineOrders;
     private double? _heldSeconds;
+    private bool _isMachinePressed;
 
     /// <summary>Where the right button was pressed, until that becomes a drag.</summary>
     private Vector2? _rightPressedAt;
@@ -41,7 +44,7 @@ public sealed partial class MapPointer : Control
 
     public MapPointer(
         FarmSimulation simulation, FieldLayer fields, OverlayChoice overlay, MapSurface surface, MapCamera camera, VehicleView vehicles, MapLabels labels, InfoWindows windows, PlayerOrders orders,
-        FieldPicking picking, VehicleMenu menu)
+        FieldPicking picking, VehicleMenu menu, MachineDrag drag, MachineOrders machineOrders)
     {
         _simulation = simulation;
         _fields = fields;
@@ -54,6 +57,8 @@ public sealed partial class MapPointer : Control
         _orders = orders;
         _picking = picking;
         _menu = menu;
+        _drag = drag;
+        _machineOrders = machineOrders;
         MouseFilter = MouseFilterEnum.Ignore;
     }
 
@@ -63,7 +68,7 @@ public sealed partial class MapPointer : Control
     /// <summary>Marks what is here instead of what is under the pointer, for development pictures.</summary>
     public Vector2? PinnedHover { get; init; }
 
-    /// <summary>What a click would select now: a <see cref="Vehicle"/>, <see cref="FarmImplement"/>, <see cref="FarmyardArea"/> or <see cref="FieldPixels"/>, or null for nothing.</summary>
+    /// <summary>What a click would select now, or what the machine in hand is over: a <see cref="Vehicle"/>, <see cref="FarmImplement"/>, <see cref="FarmyardArea"/> or <see cref="FieldPixels"/>, or null for nothing.</summary>
     public object? Hovered { get; private set; }
 
     /// <summary>The round window's centre and radius in screen pixels; radius 0 while it is closed.</summary>
@@ -71,14 +76,14 @@ public sealed partial class MapPointer : Control
     {
         get
         {
-            if (_overlay.Shown == Overlay.None) return Vector3.Zero;
+            if (_overlay.Shown == Overlay.None || _isMachinePressed) return Vector3.Zero;
             var at = PinnedLens ?? (_heldSeconds >= HoldSeconds ? GetViewport().GetMousePosition() : null);
             return at is { } centre ? new Vector3(centre.X, centre.Y, Size.Y * LensShareOfHeight) : Vector3.Zero;
         }
     }
 
     /// <summary>Call each frame once the camera and vehicles are in place.</summary>
-    public void UpdateHovered() => Hovered = (PinnedHover ?? PointerOnMap()) is { } at ? TargetAt(at) : null;
+    public void UpdateHovered() => Hovered = _drag.InHand is not null ? _drag.Target : (PinnedHover ?? PointerOnMap()) is { } at ? TargetAt(at) : null;
 
     public override void _UnhandledInput(InputEvent @event)
     {
@@ -86,7 +91,7 @@ public sealed partial class MapPointer : Control
         {
             case InputEventMouseButton { ButtonIndex: MouseButton.Right } right:
                 if (right.Pressed) _rightPressedAt = right.Position;
-                else if (_rightPressedAt is not null && TargetAt(right.Position) is Vehicle vehicle) _menu.Open(vehicle, right.Position);
+                else if (_rightPressedAt is not null && _drag.InHand is null && TargetAt(right.Position) is Vehicle vehicle) _menu.Open(vehicle, right.Position);
                 if (!right.Pressed) _rightPressedAt = null;
                 return;
             case InputEventMouseMotion motion when _rightPressedAt is { } from && from.DistanceTo(motion.Position) >= HudTheme.DragStartPx:
@@ -97,10 +102,13 @@ public sealed partial class MapPointer : Control
         if (button.Pressed)
         {
             _heldSeconds = 0;
+            var machine = TargetAt(button.Position) is var target and (Vehicle or FarmImplement) ? target : null;
+            _isMachinePressed = machine is not null;
+            if (machine is not null) _drag.Press(machine, button.Position);
         }
         else if (_heldSeconds is { } held)
         {
-            if (_overlay.Shown == Overlay.None || held < HoldSeconds) Click(button.Position);
+            if (!_drag.WasDragged && (_overlay.Shown == Overlay.None || _isMachinePressed || held < HoldSeconds)) Click(button.Position);
             _heldSeconds = null;
         }
         GetViewport().SetInputAsHandled();
@@ -167,7 +175,10 @@ public sealed partial class MapPointer : Control
     }
 
     /// <summary>What a click selects at a screen position. While fields are being picked, that is only fields.</summary>
-    private object? TargetAt(Vector2 at) => _picking.Current is null ? _labels.At(at) ?? _vehicles.At(_camera, at) ?? (object?)FarmyardUnder(at) ?? FieldUnder(at) : FieldUnder(at);
+    private object? TargetAt(Vector2 at) => _picking.Current is null ? TargetsAt(at).FirstOrDefault() : FieldUnder(at);
+
+    /// <summary>Everything on the map at a screen position, from the front to the back.</summary>
+    public IEnumerable<object> TargetsAt(Vector2 at) => new[] { _labels.At(at), _vehicles.At(_camera, at), FarmyardUnder(at), FieldUnder(at) }.OfType<object>();
 
     /// <summary>Where the pointer is, or null while it is over the interface or used for something other than selecting.</summary>
     private Vector2? PointerOnMap()
@@ -182,19 +193,9 @@ public sealed partial class MapPointer : Control
     /// <summary>On a field that has jobs, the player chooses between joining one and a new job that follows the last or waits.</summary>
     private void AddWork(Vehicle vehicle, FarmField field, Vector2 at)
     {
-        var id = field.Pixels.Field.Id;
-        void Add(JobStart start) => _orders.Give(new AddJob(vehicle.Id, id, start));
-        if (field.Jobs.Count == 0)
-        {
-            Add(JobStart.AfterEarlier);
-            return;
-        }
-        HudMenu.Open(this, at,
-        [
-            .. field.Jobs.Select(job => new HudMenuItem($"Join {HudText.JobName(job, _simulation)}", () => _orders.Give(new JoinJob(vehicle.Id, id, job.Id)))),
-            new HudMenuItem($"New job, follows job {field.Jobs.Count}", () => Add(JobStart.Following)),
-            new HudMenuItem(field.Jobs.Count == 1 ? "New job when that is done" : "New job when those are done", () => Add(JobStart.AfterEarlier)),
-        ]);
+        var items = _machineOrders.ToWork(vehicle, field, () => QueuePlace.EndOfPlan).ToList();
+        if (items.Count == 1) items[0].Chosen();
+        else HudMenu.Open(this, at, items);
     }
 
     /// <summary>One job is enough, so this ends the picking.</summary>
@@ -219,7 +220,8 @@ public sealed partial class MapPointer : Control
         }
     }
 
-    private (double X, double Y)? MapPixelAt(Vector2 at) => _camera.MapPointAt(at) is { } ground ? (ground.X / _surface.MetresPerPixel, ground.Z / _surface.MetresPerPixel) : null;
+    /// <summary>The spot on the map at a screen position, in map pixels.</summary>
+    public (double X, double Y)? MapPixelAt(Vector2 at) => _camera.MapPointAt(at) is { } ground ? (ground.X / _surface.MetresPerPixel, ground.Z / _surface.MetresPerPixel) : null;
 
     private FarmyardArea? FarmyardUnder(Vector2 at) => MapPixelAt(at) is var (x, y) ? _simulation.FarmyardAt(x, y) : null;
 

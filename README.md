@@ -39,10 +39,12 @@ It opens in windowed full screen: a window without borders that fills the screen
 | Left click | Open the window of the vehicle, implement, farmyard or field under the cursor, which is outlined. A row in the timeline opens its vehicle |
 | Right click | Open the menu of the vehicle under the cursor, also on its label, its card in a farmyard or its row in the timeline. Holding Shift while choosing adds the order after the other direct ones |
 | "Fields" in a vehicle's window, then left click | Add work on the clicked fields to the vehicle's queue. If a field has jobs already, a menu asks whether to join one or add a new one |
+| Drag a vehicle or implement | Give it a direct order at the field, farmyard, vehicle or implement it is dropped on. It can be dragged from the map, its label, its card in a farmyard, the picture in a vehicle's window or, for vehicles, its name in the timeline. Shift: add the order after the other direct ones and keep it in hand. Ctrl: detach everything else before attaching. Esc: put it back |
 | Hold the left button | With an overlay on, see the real ground around the cursor |
 | Drag a window's title | Move the window, which pins it. A pinned window stays open when another opens |
 | Esc | Stop picking fields, or close the windows that aren't pinned. Twice quickly: close the pinned ones too |
-| Home | Show the whole map |
+| Home | Send the vehicle whose window is in front to the farmyard. With Shift: after the other direct orders |
+| M | Show the whole map |
 | F | Go to the next vehicle, or to the farmyard it is parked in |
 | Space | Pause and resume |
 | 1 to 6 | Game speed: 1×, 1 min/s, 10 min/s, 1 h/s, 6 h/s, 1 day/s |

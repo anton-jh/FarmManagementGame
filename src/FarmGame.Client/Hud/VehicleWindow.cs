@@ -9,7 +9,7 @@ using Godot;
 namespace FarmGame.Client.Hud;
 
 /// <summary>What a vehicle has attached, what it is doing, and its queue, which the player changes here.</summary>
-public sealed partial class VehicleWindow(Vehicle vehicle, FarmSimulation simulation, PlayerOrders orders, FieldPicking picking, MachineModels models) : InfoWindow(vehicle.Name)
+public sealed partial class VehicleWindow(Vehicle vehicle, FarmSimulation simulation, PlayerOrders orders, FieldPicking picking, MachineModels models, MachineDrag drag) : InfoWindow(vehicle.Name)
 {
     private readonly List<FieldPixels> _fields = [];
     private InfoRows _now = null!;
@@ -34,7 +34,7 @@ public sealed partial class VehicleWindow(Vehicle vehicle, FarmSimulation simula
 
     protected override void Build()
     {
-        AddContent(new AttachedView(vehicle, simulation, orders, models));
+        AddContent(new AttachedView(vehicle, simulation, orders, models, drag));
         _now = AddSection("Now");
         _grainHeading = AddHeading("Grain");
         _grain = AddSection();

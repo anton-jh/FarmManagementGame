@@ -18,6 +18,8 @@ public sealed partial class HudView : CanvasLayer
     private readonly OverlayChoice _overlay;
     private readonly MapCamera _camera;
     private readonly BottomPanel _bottom;
+    private readonly Timeline _timeline;
+    private readonly MachineDrag _drag;
     private readonly FieldPicking _picking = new();
 
     public HudView(
@@ -33,10 +35,12 @@ public sealed partial class HudView : CanvasLayer
 
         var legend = new OverlayWindow(overlay, heightScale) { SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd, SizeFlagsVertical = Control.SizeFlags.ShrinkEnd };
         var readout = new DebugReadout(clock, tiles, camera) { Position = Vector2.One * HudTheme.Gap };
+        var machineOrders = new MachineOrders(simulation, orders);
+        _drag = new MachineDrag(machineOrders, TargetsAt, SpotAt);
         var menu = new VehicleMenu(simulation, orders) { MouseFilter = Control.MouseFilterEnum.Ignore };
-        Windows = new InfoWindows(simulation, orders, _picking, menu, surface.Heights, vehicles.Models, [legend, readout]);
+        Windows = new InfoWindows(simulation, orders, _picking, menu, _drag, surface.Heights, vehicles.Models, [legend, readout]);
         Labels = new MapLabels(simulation, vehicles, Windows, orders, surface, fields, fieldMiddles);
-        Pointer = new MapPointer(simulation, fields, overlay, surface, camera, vehicles, Labels, Windows, orders, _picking, menu) { PinnedLens = pinnedLens, PinnedHover = pinnedHover };
+        Pointer = new MapPointer(simulation, fields, overlay, surface, camera, vehicles, Labels, Windows, orders, _picking, menu, _drag, machineOrders) { PinnedLens = pinnedLens, PinnedHover = pinnedHover };
         AddLayer(root, Pointer);
         AddLayer(root, Labels);
 
@@ -51,7 +55,8 @@ public sealed partial class HudView : CanvasLayer
         foreach (var side in new[] { "right", "bottom" }) legendMargin.AddThemeConstantOverride($"margin_{side}", HudTheme.Gap);
         legendMargin.AddChild(legend);
         AddLayer(aboveBottom, legendMargin);
-        _bottom = new BottomPanel(simulation, clock, overlay, new Timeline(simulation, orders, Windows, menu));
+        _timeline = new Timeline(simulation, orders, Windows, menu, _drag);
+        _bottom = new BottomPanel(simulation, clock, overlay, _timeline);
         stack.AddChild(_bottom);
 
         var top = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -62,6 +67,7 @@ public sealed partial class HudView : CanvasLayer
 
         root.AddChild(readout);
         root.AddChild(menu);
+        AddLayer(root, _drag);
     }
 
     public InfoWindows Windows { get; }
@@ -82,6 +88,14 @@ public sealed partial class HudView : CanvasLayer
         else if (key.PhysicalKeycode != Key.Escape || !(_picking.Stop() || Windows.Escape())) return;
         GetViewport().SetInputAsHandled();
     }
+
+    /// <summary>What a machine can be dragged to at a screen position, from the front to the back.</summary>
+    private IEnumerable<object> TargetsAt(Vector2 screen) =>
+        Windows.TargetsAt(screen) ?? (IsOnMap(screen) ? Pointer.TargetsAt(screen) : _timeline.IsVisibleInTree() && _timeline.NameAt(screen) is { } vehicle ? [vehicle] : []);
+
+    private (double X, double Y)? SpotAt(Vector2 screen) => Windows.TargetsAt(screen) is null && IsOnMap(screen) ? Pointer.MapPixelAt(screen) : null;
+
+    private bool IsOnMap(Vector2 screen) => screen.Y < _bottom.GlobalPosition.Y;
 
     private static void AddLayer(Control to, Control layer)
     {
