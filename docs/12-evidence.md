@@ -104,7 +104,7 @@ Ley trial with three cuts, t dry matter/ha, at 0 / 90 / 180 / 270 kg N [S5]:
 
 ## 3. The prototype against these figures
 
-A throwaway program ran the rules in 08–10. It isn't in the project. Each field is one pixel. Its numbers were adjusted towards the figures above, so agreement proves little. Disagreement says more. It also holds slugs from the later list in 04.
+A throwaway program ran the rules in 08–10. It is kept in `archive/prototype`, outside the solution, and its README says which test gives which result. Each field is one pixel. Its numbers were adjusted towards the figures above, so agreement proves little. Disagreement says more. It also holds slugs from the later list in 04.
 
 Single fields in good order:
 
@@ -263,13 +263,13 @@ Wheat every year on nearly clean ground, without spraying:
 
 ## 5. Why there is no perfect yield
 
-An earlier prototype started from the growth of a perfect crop and took away named losses. Its figures were easy to explain, as they added up. It was dropped for these reasons:
+An earlier prototype, which isn't kept, started from the growth of a perfect crop and took away named losses. Its figures were easy to explain, as they added up. It was dropped for these reasons:
 
 - Every choice had one right answer. Drilling after 1 October almost never won in 300 seasons.
 - A fixed plan did as well as one that reacted. It wasn't tried with the field differences in §4, though.
 - Deep compaction hardly mattered, old leys barely declined, and weeds were all or nothing.
 
-It ran about four times faster: 74 ns per pixel per day on one thread and 29 on four.
+It ran about five times faster: 74 ns per pixel per day on one thread and 29 on four.
 
 One result from it hasn't been repeated: straw left lying for three weeks lowered the next year's ley from 11.8 to 10.1 t/ha.
 

@@ -67,6 +67,7 @@ These replace the four phases of the first soil spec. Each one is playable, and 
 | 4. **Row crops** | Sugar beet, maize and potatoes: lifting, chopping, blight, sick ground, heaps | 12, 13, 18–22 |
 | 5. **Later variables** | A few at a time (04, Later variables) | – |
 
+- Next: a plan for phase 1, with its speed measured from the start (09, §5).
 - *Attention beats routine* and the two properties after it (04) can first be tested in phase 2, when there is something to notice.
 - The other properties that must always hold are tested from phase 1.
 

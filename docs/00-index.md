@@ -44,5 +44,5 @@ The reference point is Farming Simulator, as a baseline to beat on agronomic and
 
 - Every topic lives in exactly one doc. Other docs link to it and don't repeat it.
 - Items are labelled **Decided**, **Considered** (discussed but not committed) or **Open** (see 06).
-- `archive/` holds replaced docs: the first soil spec (04, 04a) and the variables proposal (08). They are history, and the other docs win.
+- `archive/` holds replaced docs: the first soil spec (04, 04a) and the variables proposal (08). They are history, and the other docs win. It also holds the farming prototype behind 12 (`archive/prototype`), which isn't game code.
 - "Summary of previous discussions" is the original source for 01–03 and 05. Its content has been moved into these docs. Where the docs and the summary disagree, the docs win (for example, the summary describes a 2D game on MonoGame with field-level state).
