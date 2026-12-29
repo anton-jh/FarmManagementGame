@@ -48,11 +48,9 @@ What remains open: at what time of day the step runs, and whether all fields tak
 
 ## 4. Farming model
 
-Decided (2026-12-29): there is no perfect yield (10, §2), the harvest report is the season's story (11, §4), attention must beat routine, and pH, leaf disease and differing nitrogen release are in the core (04). The rest is specified for review in 04 and 08–12. What remains open:
+Decided (2026-12-29): there is no perfect yield (10, §2), the harvest report is the season's story (11, §4), attention must beat routine, pH, leaf disease, sick ground and differing nitrogen release are in the core, irrigation comes later, and late drilling is just one of several answers to weeds (04). The rest is specified for review in 04 and 08–12. What remains open:
 
-- **Sick ground in the core?** Without it, potatoes every year paid best on clay and loam in the prototype from the fifth year on. With it, they paid least (12, §4). Suggested: yes, one value per crop family (10, §10.3). The spec is written that way.
-- **Irrigation, now or later?** Without it, potatoes give 23–50 t/ha depending on the summer (12, §3). Suggested: later, but before potatoes are balanced.
-- **Two choices hardly reward attention** (12, §4): late drilling where weedy, and chopping or threshing maize. Suggested: leave late drilling, as it is one of several answers to weeds. Settle maize when there are real prices.
+- **Chopping or threshing maize** hardly rewards attention yet (12, §4). Suggested: settle it when there are real prices.
 - **How hard should standing water be?** Harsh enough that wet work and thin stands matter, but badly compacted clay drilled into wet ground now fails in about one season of seven.
 - **Starting values of the fields:** how compaction, weed seeds, pH and nitrogen release are spread over the map. Suggested: from the game's seed, with a value for each field and smooth variation within it, so that the same map plays differently every time.
 - **Do fields stay different** in very long games? Lime and subsoiling even them out. In the prototype, the lead over the best habit fell from 12% in 12 years to 10% in 36, or from 28% to 20% with the best habit's crops.

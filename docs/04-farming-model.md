@@ -10,11 +10,12 @@ How weather, soil, crops and field work turn into yield. This is the overview. D
 - **Core first:** the core variables are specified in full, later ones only in outline.
 - **Root crops, leys that regrow for several years, and undersowing** belong in the game. So do **potatoes**, and **maize** both chopped for feed and threshed for grain.
 - **Attention beats routine.** A player who looks at the fields and reacts does clearly better than one who does the same thing year after year.
-- **Weeds are a middle way.** They spread fast enough to matter, but give at least one season of clear warning before a field is in trouble (10, §6).
+- **Weeds are a middle way.** They spread fast enough to matter, but give at least one season of clear warning before a field is in trouble (10, §6). Drilling later is one of several answers to them, and needs no reward of its own.
 - **The rules are mostly visible** to the player, in words and rough ranges. Never as formulas, and never as a best plan.
 - **No perfect yield.** Crops, weeds and undersown plants share light, water and nitrogen, and the harvest is what the crop managed to build (10, §2).
 - **Harvest report:** the season's story, with what trouble cost and *What if* answers that don't add up to a total (11, §4). Field figures are always shown. Maps need yield mapping on the combine.
-- **pH, leaf disease and nitrogen release that differs between fields** belong to the core.
+- **pH, leaf disease, sick ground and nitrogen release that differs between fields** belong to the core.
+- **Irrigation** comes later. Until then, potatoes depend on the summer's rain.
 - **Measuring tools,** such as yield mapping and soil analysis, can be gated behind progression, once the game has it.
 - **Length:** a typical game lasts 10–20 farm years, but the model must also hold up in much longer ones.
 - **Livestock** is out of scope for now. Manure is something to buy.
@@ -75,7 +76,7 @@ Each field gets one daily step, at a fixed time. It works through every pixel un
 | 20 | Weather and forecast | 08 | Plan around it |
 | 21 | Hours fit for work (worked out) | 08, 09 | Machine size, field order |
 | 22 | Cost, booked to the ground | 11 | Skip passes that don't pay |
-| 23 | Sick ground, one value per crop family. Proposed because of the potatoes (06, question 4) | 10 | Years between beet, between potatoes, and between cereals |
+| 23 | Sick ground, one value per crop family | 10 | Years between beet, between potatoes, and between cereals |
 
 Falling over is in the core because it is the price of a lush crop (10, §2.3).
 
@@ -109,7 +110,7 @@ In outline only. Each must pass the same tests as the core before it is added.
 | Phosphorus with potassium | A rare, simple job that varies within a field | Fertiliser |
 | Herbicide resistance | Stops spraying from being the only answer | Mixing methods |
 | Creeping weeds (couch, docks) | A stronger reason to end an old ley | Tillage, timing |
-| Irrigation | A direct answer to drought, mostly for potatoes (06, question 4) | Water and equipment |
+| Irrigation | A direct answer to drought, mostly for potatoes. Suggested before potato prices are balanced | Water and equipment |
 | Potato storage, sizes and stone separation | A second harvest decision, and a machine choice | Store, sort, separate |
 | Variable-rate application, tyre pressure, working speed | Finer control | Equipment |
 
@@ -171,7 +172,7 @@ In the prototype (12, §4):
 
 - Attention beat the best habit by 12% on a farm with all three soils, or 28% with the same crops, and with more crop. It isn't tested for each soil type alone.
 - Both sides won at least 20% of the time in 13 of the 14 choices tried. Before barley, ploughing was right in 84%.
-- Late drilling where weedy, and chopping or threshing maize, hardly reward attention (06, question 4).
+- Late drilling where weedy hardly rewards attention, which is accepted. Neither does chopping or threshing maize yet (06, question 4).
 
 ## What this needs from other systems
 

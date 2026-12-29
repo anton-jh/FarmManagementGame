@@ -1,6 +1,6 @@
 # Crops
 
-**Status: Considered (written 2026-12-29, for review),** except that yield has no ceiling (§2), which is decided. Overview in 04-farming-model.
+**Status: Considered (written 2026-12-29, for review),** except for two decided points: yield has no ceiling (§2), and sick ground is in the core (§10.3). Overview in 04-farming-model.
 
 The numbers are starting points for tuning (12). `clamp` and `ramp` are defined in 09. Leaf area is m² of leaf per m² of ground.
 
@@ -359,7 +359,7 @@ The crop with the highest income, the highest cost and the most to look after.
 
 ### 10.3 Sick ground
 
-**Considered, and proposed for the core together with potatoes.** Without it, potatoes every year become the best plan on good soil (06, question 4).
+**Decided (2026-12-29): this is in the core.** Without it, potatoes every year become the best plan on good soil (12, §4). The numbers are Considered, like the rest.
 
 - **One value from 0 to 1 for each crop family:** cereals (wheat, and barley half as much), beet, and potatoes. It is stored per pixel, and changes slowly.
 - **It grows** while the crop is there, slowly at first. Without it, it fades by about a third a year for beet and potatoes, and by over half for cereals.
