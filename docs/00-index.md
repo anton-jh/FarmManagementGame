@@ -20,6 +20,7 @@ The reference point is Farming Simulator, as a baseline to beat on agronomic and
 | 05-roadmap | Current status, the four implementation phases, eventual simulation scope |
 | 06-open-questions | Unresolved design-level questions |
 | 07-vehicles-and-jobs | Vehicles, implements, how the player plans jobs, driving, vehicles working together, the timeline as a forecast |
+| 08-variables-proposal | Proposal, not decided: which soil, crop, weed, disease and weather variables belong in the game, which don't, and how yield is explained to the player |
 
 ## Status at a glance
 
@@ -34,7 +35,7 @@ The reference point is Farming Simulator, as a baseline to beat on agronomic and
 - **Vehicles and jobs:** decided — the player dispatches every job, there are no drivers, and vehicles work through queues and can share, follow and support each other's work (07).
 - **Soil model:** the spec is complete and stored in the project (04a). Open review issues are listed in 04.
 - **Implementation:** four phases are planned. None has started. Field work that the player plans runs as a prototype without a soil model (05).
-- **Not specified yet:** the crop model (see 06).
+- **Not specified yet:** the crop model (see 06). 08 proposes one, along with changes to the soil model.
 
 ## Conventions
 
