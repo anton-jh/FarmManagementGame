@@ -9,6 +9,7 @@ How weather, soil, crops and field work turn into yield. This is the overview. D
 - **Region:** north-west Europe, starting with southern Sweden.
 - **Core first:** the core variables are specified in full, later ones only in outline.
 - **Root crops, leys that regrow for several years, and undersowing** belong in the game.
+- **Attention beats routine.** A player who looks at the fields and reacts does clearly better than one who does the same thing year after year.
 - **The rules are mostly visible** to the player, in words and rough ranges. Never as formulas, and never as a best plan.
 - **Yield breakdown:** field totals are always shown. Maps for each cause need yield mapping on the combine.
 - **Measuring tools,** such as yield mapping and soil analysis, can be gated behind progression, once the game has it.
@@ -20,6 +21,11 @@ How weather, soil, crops and field work turn into yield. This is the overview. D
 - **Store state, not history.** Weather and field work change the state of each pixel. They never set it outright.
 - **A crop explains itself.** Each day it could have grown a certain amount. Named brakes take shares of that, and each loss is booked to the brake that took it (10, §2).
 - **Every variable must be a decision.** The player can change it or plan around it, see or measure it in time, and trace it to yield, quality, cost or time.
+- **Attention needs four things** (12, §5):
+  - fields that differ, and stay different
+  - signs the player can see before the decision, early enough to act on
+  - work that costs something when it isn't needed
+  - mistakes that hurt but can be repaired
 - **No pixel depends on its neighbours.** This keeps the daily work parallel, and lets the game rerun a few sample pixels (11, What if).
 - **Losses never come from nowhere.** Water, nitrogen, seeds and plant matter only appear or disappear through a named source or sink.
 
@@ -141,7 +147,7 @@ Properties that must always hold:
 - **No recipe wins:** on every soil type, a plan that reacts to weather and soil beats the best fixed plan by a clear margin (suggested: 5% of the yield). The best fixed plan differs between soil types.
 - **No choice is always right:** for each choice, both sides win in a fair share of simulated years (suggested: at least 20%).
 
-**No recipe wins fails in every prototype version so far.** The last property fails too with the rules in 10, but with the alternative in 06, question 4, drilling wheat early and late each win in a fair share of years on clay and loam (12, §4–5).
+**No recipe wins** fails with the rules in 10. With the alternative in 06, question 4, a plain attentive plan beat the best habit found by 18% after costs, on a farm with all three soils (12, §5). It isn't tested for each soil type alone. **No choice is always right** also fails with the rules in 10. With the alternative, it holds for the drilling day of wheat only in part: each of eight days won in 5–20% of seasons.
 
 ## What this needs from other systems
 

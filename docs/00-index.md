@@ -36,7 +36,7 @@ The reference point is Farming Simulator, as a baseline to beat on agronomic and
 - **Fields during play:** decided — one main crop per field plus at most one undersown crop, and the player can split and join fields (02).
 - **Spatial resolution:** decided — all spatial state is per pixel (02). Pixel size and storage layout are open (06).
 - **Vehicles and jobs:** decided — the player dispatches every job, there are no drivers, and vehicles work through queues and can share, follow and support each other's work (07).
-- **Farming model:** specified for review (04, 08–12). A few points are decided (04). The main open points are whether yield should have a ceiling at all, and that fixed plans do too well (06, question 4).
+- **Farming model:** specified for review (04, 08–12). A few points are decided (04). The main open points are whether yield should have a ceiling at all, and which variables attention needs in the core (06, question 4).
 - **Implementation:** five phases are proposed. None has started. Field work that the player plans runs as a prototype without a soil model (05).
 - **Not specified yet:** prices and the rest of the economy.
 

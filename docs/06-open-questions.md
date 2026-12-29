@@ -62,12 +62,22 @@ Specified for review in 04 and 08–12. What remains open:
   - comparisons with the field's other years, other fields and other parts of the field
   - *What if* answers for one change at a time. They don't add up to a total, because causes affect each other.
 
-A prototype of it is in 12, §5. It costs about three to four times as much computing time. Suggested: switch to it, and rewrite 10, §2–9 and 11, §3–4 to match.
+A prototype of it is in 12, §5. It costs about four times as much computing time. Suggested: switch to it, and rewrite 10, §2–9 and 11, §3–4 to match.
 
-### Known problems in both versions
+### Variables that attention needs
 
-- **Fixed plans do too well** (12, §4–5). A reacting player gained at most about 1%. What separates good years from bad is mostly weather that comes after the decision. The next idea is to make what the player can see *before* deciding matter more: fields that differ more in soil and history, and nitrogen left by the previous crop.
-- **Deep compaction matters too little.**
+The prototype where attention pays uses three things that 04 lists as later, or doesn't have. Suggested: move them into the core.
+
+- **pH**, different in each field, with lime as the lever. It was worth as much as avoiding wet ground.
+- **Leaf disease** that breaks out only in some springs.
+- **Nitrogen release** that differs between fields. The player learns it from soil tests, crop colour or a small unfertilised square.
+
+Root disease, slugs and herbicide resistance were in it too, but no choice about them paid. They can stay in the later list.
+
+### Known problems
+
+- **Fixed plans do too well** in the version with a perfect yield (12, §4). Without a ceiling, attention beats the best habit by a clear margin (12, §5). Most of that comes from fields that differ and work that has a price. The version with a perfect yield hasn't been tried with those.
+- **Deep compaction matters too little** in the version with a perfect yield.
 - **When is a ley worth ploughing up?** In the version without a ceiling, old leys decline as weeds get in. In the other, they barely decline.
 - **Prices for forage** decide most of what is worth doing with a ley.
 

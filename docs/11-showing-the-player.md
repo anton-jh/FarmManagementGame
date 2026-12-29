@@ -83,7 +83,7 @@ After harvest, the player can rerun the season on sample pixels with one thing c
 - **Years affect each other,** through weeds, compaction, clover and nitrogen.
 - **Prices** move after the decision.
 
-Two limits protect this: the preview never predicts yield, and *What if* only looks back. The tests in 04 check that no fixed plan wins. The first prototype results aren't good enough yet.
+Two limits protect this: the preview never predicts yield, and *What if* only looks back. The tests in 04 check that no fixed plan wins.
 
 ## 6. Long games
 

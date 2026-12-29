@@ -145,7 +145,7 @@ Two groups, because each crop season favours one of them:
 - **Waiting** costs grain that falls out. **Hurrying** costs drying.
 - **Straw** is chopped, or left in rows to bale. Chopped, it returns its nitrogen and organic matter. Baled, it is income, and the undersown crop gets light.
 
-## 8. Undersowing (insådd)
+## 8. Undersowing
 
 A ley or catch crop is sown into the main crop, usually spring barley on the same day. It lives in the shade below, and takes over when the main crop is harvested.
 

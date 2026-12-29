@@ -67,7 +67,7 @@ These replace the four phases of the first soil spec. Each one is playable, and 
 | 4. **Roots** | Sugar beet: row crop, lifting, heaps | 12, 13 |
 | 5. **Later variables** | A few at a time (04, Later variables) | – |
 
-- Before phase 1 is built, the rules need more tuning in a prototype: a fixed plan is still nearly as good as one that reacts (04, Acceptance tests).
+- Before phase 1 is built, it must be decided whether yield has a ceiling, and 10 and 11 rewritten if not (06, question 4). So far, attention has been shown to beat routine only in the version without one (12, §5).
 - The properties that must always hold are tested from phase 1.
 
 ## Eventual simulation scope

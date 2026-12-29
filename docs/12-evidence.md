@@ -128,33 +128,75 @@ An earlier, simpler prototype included disease, varieties and money. In it, the 
 
 ## 5. A second prototype, without a ceiling
 
-It uses the alternative in 06, question 4: plants share light, water and nitrogen, and yield is whatever comes out. Soil and weather are the same as before. Leaf disease and lodging are included. Again, its numbers were adjusted towards the figures in §2.
+It uses the alternative in 06, question 4: plants share light, water and nitrogen, and yield is whatever comes out. Weather is the same as before. Leaf disease, root disease, lodging, acid soil, herbicide resistance and slugs are included. Again, its numbers were adjusted towards the figures in §2.
 
-**What works:**
+### Does attention pay?
+
+A farm of eight fields on clay, loam and sand grew wheat, barley and beet for 12 years. Fields started with different weeds, compaction, pH and nitrogen release. The result is the crop's value after direct costs, in tonnes of wheat per hectare.
+
+- **A habit** does the same work on the same dates every year, whatever the ground looks like. It only avoids rainy days.
+- **The attentive farmer** has the same typical habit, but looks before acting, with plain thresholds that nobody optimised.
+- **The best habit** is the best of three searches, each through about 1,100 plans, with habits of its own for each soil type.
+
+| | Result | Attentive is better by | In |
+|---|---|---|---|
+| Attentive | 4.45 | – | – |
+| Best habit for each soil | 3.76 | 18% | 60 of 60 games |
+| Best habit, same everywhere | 3.73 | 19% | 60 of 60 games |
+| Typical habit | 3.49 | 28% | 60 of 60 games |
+
+- **More crop and lower costs.** Against the typical habit, attention gave about 3% more crop and cost about a third less. With more nitrogen and keener thresholds it gave 6% more crop, for the same result.
+- **It lasts.** Over 36 years, attention beat the best habit from one search by 12%.
+- **No single recipe.** The three searches ended in different habits, within 1% of each other.
+
+What each detail is worth, as a share of the typical habit's result, over 200 games:
+
+| Detail | Looking only at this | Looking at everything but this |
+|---|---|---|
+| Acid ground | +7% | −9% |
+| Wet ground | +6% | −11% |
+| Weeds, before spraying | +6% | −5% |
+| Leaf spots | +3% | −3% |
+| Nitrogen in soil and crop | +2% | −2% |
+| Where to subsoil | +2% | −2% |
+| When to plough, late drilling where weedy, changing crop, thin stands | −2% to 0 | 0 |
+
+**What made the difference:**
+
+- **Fields that differ.** With fields that start alike, one habit suits them all.
+- **Work that costs something when it isn't needed.** Cheap sprays made spraying everything the best plan.
+- **Wet work that does real harm.** With mild harm and fields that differed less, attention only saved costs, and gave 3% less crop.
+- **Signs that come in time.** When grass weeds multiplied about 15 times in a year, ploughing only where they were seen cost 19%. By then it was too late.
+
+### Against the published figures
 
 | | Prototype | Published |
 |---|---|---|
-| Wheat at 170 kg N, clay / loam / sand, t/ha | 9.4 / 9.0 / 5.3 | 8.0 |
-| Spring barley | 9.2 / 8.8 / 5.8 | 6.1 |
-| Sugar beet | 73 / 71 / 50 | 72 |
-| Wheat on clay at 0 / 50 / 100 / 150 / 200 N | 4.9 / 7.6 / 9.1 / 9.4 / 9.4 | – |
-| Wheat on clay drilled 18 September / 4 October / 20 October | 9.3 / 9.4 / 9.1 | 8.6–8.8 / 8.9–9.1 / 8.6–8.8 for 15 September / 1 October / 15 October |
-| Loss of wheat from 12 autumn grass plants/m² | 6% | about 5% |
+| Wheat at 170 kg N, clay / loam / sand, t/ha | 9.2 / 8.8 / 5.4 | 8.0 |
+| Spring barley | 6.8 / 6.5 / 4.3 | 6.1 |
+| Sugar beet | 71 / 69 / 50 | 72 |
+| Wheat on clay at 0 / 50 / 100 / 150 / 200 N | 4.8 / 7.5 / 8.9 / 9.3 / 9.2 | – |
+| Wheat on clay drilled 18 September / 4 October / 20 October | 8.5 / 8.5 / 7.8 | 8.6–8.8 / 8.9–9.1 / 8.6–8.8 for 15 September / 1 October / 15 October |
+| Grass weeds: ploughing / drilling 24 days later / spring barley | −73% / −33% / −80% | −69% / −31% / −88% |
+| Loss of wheat from 12 autumn grass plants/m² | 4% | about 5% |
 
-- **No drilling day is always right.** Over 240 seasons on clay, each of eight days from 2 September to 28 October was best in 8–18%. On sand, the latest day was best in half of them.
-- **Weeds settle at a level that depends on the farming.** Wheat every year without ploughing fell to about 2.3 t/ha unsprayed and 6.3 t/ha sprayed, on clay. With ploughing and spraying it stayed at about 8.9 t/ha.
-- **Clover fades with nitrogen** without a rule for it, and well-fertilised old leys decline.
+These are single fields in good order. On the farm above, the attentive farmer got 7.4 t/ha wheat and 4.7 t/ha barley.
+
+- **No drilling day is always right.** Over 240 seasons, each of eight days from 2 September to 28 October was best in 5–20% of them, on every soil.
+- **Deep compaction matters.** Going from 0.05 to 0.25 costs wheat on clay 0.8 t/ha.
+- **Disease comes in some springs only.** Without fungicide it costs wheat on clay 0.3 t/ha in the middle season and over 4 t/ha in the worst tenth. That spread isn't checked against published figures.
+- **Clover fades with nitrogen** without a rule for it.
 - Water and nitrogen balanced over 100 years on all soils, and repeated runs gave identical bits.
 
-**What doesn't:**
+**What doesn't work:**
 
-- **A fixed plan still does as well.** On a small farm with wheat and barley, the best of 72 fixed plans and the best of 144 reacting plans were chosen on one set of games and compared on another. The reacting plan was between 1.7% worse and 0.3% better. Harsher damage from wet work, more fields and dearer ploughing didn't change that.
-- **Deep compaction hardly matters.**
-- **Undersown ley:** the barley's seed rate makes almost no difference to the ley (test 8).
-- **Last cut in autumn** has almost no effect on the next year (test 10).
-- **Unfertilised grass** yields too little: 5.9 instead of 8.0 t/ha in the first year. Barley yields too much.
-- **Slower:** 277 ns per pixel per day on one thread and 77 ns on four, against 74 and 29. It isn't optimised.
-- Not tried: subsoiling, straw on an undersown ley, beet lifting dates and everything in §4 under *Not tried*.
+- **Four details don't pay:** when to plough, late drilling where weedy, changing crop and thin stands. Weeds are now mild enough that they rarely decide anything on a ploughed farm.
+- **Last cut in autumn:** a late one costs about 0.3 t/ha the next year, but the first cut loses only about 60 kg/ha, against 200–700 in the trials.
+- **Undersown ley:** less barley seed gives a visibly better stand at harvest, but almost the same ley the next year. More nitrogen helps the ley instead of thinning it (test 8).
+- **Unfertilised grass** yields too little: 5.5 instead of 8.0 t/ha in the first year.
+- **Drilling late** costs more than in the trial.
+- **Slower:** about 320 ns per pixel per day on one thread and 130 ns on four, against 74 and 29. It isn't optimised.
+- Not tried: prices that change, leys on the farm above, straw on an undersown ley, beet lifting dates and everything in §4 under *Not tried*.
 
 ## 6. Sources
 
