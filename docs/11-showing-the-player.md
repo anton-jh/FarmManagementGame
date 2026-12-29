@@ -61,7 +61,7 @@ There is no perfect yield to compare with (10, §2). The harvest report tells th
 | 1–2 | Cold |
 | 3–11 | Nothing. It grew freely until the end of May |
 | 12–13 | Short of nitrogen |
-| 14–18 | Too dry until harvest |
+| 14–18 | Too dry, until the crop began to ripen in mid-July |
 
 | What trouble cost | t/ha |
 |---|---|
