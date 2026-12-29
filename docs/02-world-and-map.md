@@ -29,8 +29,8 @@ Instead of storing "field #7 is 63% cultivated", the game stores *where* the cul
 
 All spatial simulation state — soil, crop, field work — is stored per pixel. Nothing spatial is collapsed to a single value for the whole field.
 
-- In the soil spec, one `SoilCell` (04a §1.3) is one pixel.
-- Pixel-resolution mechanics in the spec (subsoiler striping §4.2, headland compaction §5.3, tramlines §5) depend on this.
+- What each pixel stores is in 09, §1 (soil) and 10, §1.1 (crops).
+- Effects such as compacted headlands and tramlines depend on this.
 
 Earlier notes ("Summary of previous discussions") considered keeping field-level state plus masks, with raster work only when needed, to keep costs down. That option is rejected. The cost concern is handled by *when* pixels are updated, not by storing less per pixel (see Large-world cost below).
 
@@ -78,8 +78,8 @@ huge map × many pixels × many simulation properties × many ticks
 
 Per-pixel storage keeps the first three. The fourth is what has to be cut: pixels must not all be updated on every tick.
 
-- **Soil:** each cell is brought up to date only when needed, using `lastUpdatedTick` (04a §1.3). What triggers the catch-up is open (06, question 3).
-- **Crops:** how crop state is updated per pixel belongs to the crop model, which isn't specified yet (06, question 4).
+- **Soil and crops:** one step a day for field pixels, plus the effects of field work when it happens (04, The day; considered). Measurements are in 09, §5.
+- Ground outside the fields isn't simulated.
 
 This matters most at high time acceleration (see 03-simulation-time).
 

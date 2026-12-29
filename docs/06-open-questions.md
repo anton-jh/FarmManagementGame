@@ -1,6 +1,6 @@
 # Open Questions
 
-These are design-level questions the material raises but doesn't answer. Issues inside the soil spec itself (broken references, contradictions, gaps) are listed in 04-soil-model.
+These are design-level questions the material raises but doesn't answer.
 
 ## 1. Simulating across the whole speed range
 
@@ -25,39 +25,39 @@ What remains open:
 
 ## 2. Pixel size and per-pixel storage
 
-Decided (2026-12-04): all spatial state is per pixel, and one `SoilCell` is one pixel (02-world-and-map). What remains open:
+Decided (2026-12-04): all spatial state is per pixel (02-world-and-map). What remains open:
 
-- **Pixel size in metres.** 1 m is being tried in the prototype. This sets both memory use and how fine effects like subsoiler striping (§4.2) and tramlines can be.
+- **Pixel size in metres.** 1 m is being tried in the prototype. This sets both memory use and how fine effects like tramlines can be.
 - **Storage layout.** One world-wide layer, chunks/tiles, or data only under field masks? One struct per pixel, or one array per variable?
 
-Rough scale, from the structs in spec §1.2–1.3: one cell holds 54 four-byte values (10 floats per layer × 4 layers, plus 13 cell-wide floats and the tick), which is 216 bytes. That leaves out the per-species weed seed and rhizome arrays and any object overhead, so the real figure is higher.
+Rough scale, from the estimate in 09, §5 (38 bytes per field pixel always, 78 at most while a crop stands):
 
-| Pixel size | Pixels per km² | Soil data per km² (scalar fields only) |
-|---|---|---|
-| 2 m | 250,000 | ~54 MB |
-| 1 m | 1,000,000 | ~216 MB |
-| 0.5 m | 4,000,000 | ~864 MB |
-
-Crop state per pixel will add to this once the crop model exists (question 4).
+| Pixel size | Pixels per km² | Always | At most |
+|---|---|---|---|
+| 2 m | 250,000 | ~10 MB | ~20 MB |
+| 1 m | 1,000,000 | ~38 MB | ~78 MB |
+| 0.5 m | 4,000,000 | ~150 MB | ~310 MB |
 
 ## 3. When and how soil state is brought up to date
 
-`SoilCell.lastUpdatedTick` (spec §1.3) points to lazy integration: each cell is brought up to date only when needed.
+Decided (2026-12-23): drawing or inspecting a pixel never changes it (01-architecture). A view that needs current values computes them on a copy.
 
-Decided (2026-12-23): drawing or inspecting a pixel never triggers the catch-up (01-architecture). A view that needs current values computes them on a copy. What remains open:
+Considered (2026-12-29): one step a day for every field pixel, plus field work when it happens (04, The day). Frost and rain are then handled on the day they happen, so nothing has to be caught up. The cost is measured in 09, §5.
 
-- What triggers the catch-up: an implement pass, soil sampling done as a player action, a daily sweep?
-- Some events count individually: freeze–thaw fires on each crossing of the freezing point (§6.1), wet–dry cycling counts full cycles (§6.2), capping depends on rain intensity (§6.3). How does a lazily updated cell account for those events over the elapsed period without replaying the weather history?
+What remains open: at what time of day the step runs, and whether all fields take it at once or spread over the day.
 
-## 4. Crop model
+## 4. Farming model
 
-Most validation scenarios end in emergence, rooting, drought stress or yield. No doc in the project specifies crop growth or how it reads soil state.
+Specified for review in 04 and 08–12. What remains open:
 
-- Is that a separate spec still to be written?
-- Which soil values does the crop model consume?
-- Crop state is per pixel (02). How is it brought up to date without updating every pixel every tick?
-
-08-variables-proposal suggests answers, and a new spec will be based on it.
+- **Fixed plans do too well.** In the prototype, reacting to the weather gained 1.3% on clay and nothing on lighter soils (12, §4). Ideas, none of them tried:
+  - harsher results of working wet ground
+  - winters and diseases that punish early drilling in some years but not in others
+  - a best nitrogen rate that varies with the year and the soil
+  - too few machine hours for every field to get the best day. This already follows from 07, but one pixel at a time can't show it
+- **When is a ley worth ploughing up?** Old leys decline too slowly in the prototype. The idea in 10, §9.4 is that wild grasses fill the gaps and lower the feed value.
+- **Weeds are all or nothing** in the prototype. They need seeds blowing in from outside, a lower ceiling, and sprays that work less than perfectly.
+- **Prices for forage,** which decide most of what is worth doing with a ley.
 
 ## 5. ECS adoption
 
@@ -84,10 +84,24 @@ Decided (2026-12-27): how the player plans jobs, and how vehicles queue, share, 
 
 - **Planning in the interface:** besides dragging vehicles and the planning view (02, Giving orders), one more idea:
   - **Field first:** select a field and choose the work. The game shows the earliest free slot in the timeline, and the player confirms or drags it.
-- **Working speed:** following vehicles slow down. Does speed change what an implement does to the soil? The spec's schema has a reference speed (04a §7), but no formula uses it. This depends on which implement types are added.
+- **Working speed:** following vehicles slow down. Does speed change what an implement does to the soil? It is left for later (04, Later variables).
 - **Wet ground (put off, 2026-12-27):** what vehicles do when the ground becomes unworkable during a job. The idea is a setting on the job with a default.
 - **Share of the field** that has to meet a condition: which share?
 
 ## 9. Weather
 
-The soil spec needs weather (04a §6), and the timeline should show a forecast. No doc specifies how weather is simulated or how sure a forecast is. The timeline shows no weather until there is a simulation behind it.
+Specified for review in 08-weather. Snow, wind and hourly weather haven't been tried.
+
+## 10. Undersown crops and one crop per field
+
+02 says that a field holds one crop, and that another can't be drilled while one is standing (decided, 2026-12-27). Undersowing needs a second crop below the first. Proposed new rule: *one main crop per field, plus at most one undersown crop. When the main crop has been harvested, the undersown one becomes the main crop* (10, §8).
+
+If agreed, joining fields needs both crops to match.
+
+## 11. Soil types on the map
+
+The model needs a soil type for each pixel (09, §1.1), and maps have none (02, Map files). Options:
+
+- **Painted in the map editor.** The author decides. More work for each map.
+- **Generated from a seed and the ground heights** when a game starts: heavier in hollows, lighter on ridges. No work, and every game differs.
+- **Both:** generated unless the author has painted it (suggested).

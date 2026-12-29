@@ -57,16 +57,12 @@ The design must avoid "1 real second → thousands or millions of expensive obje
 | Driving outside field passes | Timed path; events only at transitions such as arrival (Clock model) |
 | Vehicle position on screen | Every frame, read from the path (rendering only) |
 | Weather | Minutes to hours |
-| Crop growth | Hourly or daily |
-| Long-term crop development | Daily |
-| Soil state | Each cell is brought up to date only when needed, using `lastUpdatedTick` (spec §1.3). Implement passes apply when they happen. |
+| Soil and crops | One step a day for each field (04, The day; considered). Field work applies when it happens |
 | Farm finances | Daily |
 | Contracts | When events happen |
 | Economic simulation | Periodic or when events happen |
 
 This points to a **discrete-event or variable-frequency** simulation architecture, where not everything is evaluated on every tick. The clock model below is the design for it.
-
-What triggers a soil cell's catch-up, and how event-counted weather fits that model, is still open (06, question 3).
 
 ## Clock model (decided, 2026-12-27)
 
@@ -79,7 +75,7 @@ A discrete-event clock. The queue, player commands, driving, cancelling and re-p
 - **There are no global ticks.** Events are processed one at a time, in time order. Each event sees the world exactly as all earlier events left it.
 - **Events at the same time** are ordered by a fixed tie-break: system order, then the number of the field or vehicle. The order is arbitrary but always the same.
 - **A field or vehicle has at most one event waiting.** Scheduling another replaces it, so a changed plan leaves no old events behind. That also makes the simulation easy to copy, which the forecast relies on (07).
-- **Each system's resolution is fixed in simulation time:** for example weather every 10 minutes, crops hourly, finances daily, a field pass in pieces of about 1 m. Recurring work is a recurring event. Speed never changes how often a system runs.
+- **Each system's resolution is fixed in simulation time:** for example weather hourly, soil and crops daily, finances daily, a field pass in pieces of about 1 m. Recurring work is a recurring event. Speed never changes how often a system runs.
 - **Between events, state is a function of time.** A vehicle's position is `path.PositionAt(t)`. Fuel is `fuel0 − rate × (t − t0)`. Values that other events read, such as a tank level, are stored this way (value at t0 plus a rate), so a read at any time gives the right answer.
 
 ### Advancing each frame
@@ -144,7 +140,7 @@ Movement is never stepped.
 - **A trip is planned once:** a path of segments (lines, arcs) with cumulative distances, plus a speed profile (accelerate, cruise, slow for corners, stop) that gives each segment a start time.
 - **`PositionAt(t)`** finds the segment by binary search on the start times and computes the position inside it. The renderer calls it every frame. Events call it when they need a position. At high speed the vehicle jumps across the map between frames, which is purely visual.
 - **Events only at meaningful transitions:** arrival; predicted crossings such as running out of fuel, which ends the trip if it comes before arrival; and boundaries where something has to happen, such as entering a field. A two-hour road trip can be just two events: depart and arrive.
-- **Pieces only where the machine writes to the world.** Road driving writes nothing, so it has no pieces. Field work writes per-pixel soil state, so it's processed in pieces. Driving across a field without working gets pieces too, because wheel traffic compacts the soil (04a §5). The pieces apply the ground effects. Position is still a function of time.
+- **Pieces only where the machine writes to the world.** Road driving writes nothing, so it has no pieces. Field work writes per-pixel soil state, so it's processed in pieces. Driving across a field without working gets pieces too, because wheel traffic compacts the soil (09, §3.3). The pieces apply the ground effects. Position is still a function of time.
 - **In field work, each strip schedules the next one,** so timing is planned one strip ahead. Soil-dependent speed (06, question 1) fits this: the timing of a strip's pieces is worked out from the soil ahead when the strip starts. A road trip planned hours ahead can't react like that and is re-planned instead.
 - **Pieces aren't events (decided, 2026-12-27).** The ground of a field under work is a function of time, like a vehicle's position. The field applies its finished pieces, in order, when a strip ends, at the end of every advance, and before anything else reads or changes its ground. An event per piece gave the same result but took about five times as long with 50 machines.
 - **Re-planning.** Whatever changes a plan (a player command, a breakdown, weather making the field unworkable) is itself an event. It cancels the trip's event, takes `PositionAt(Now)` as the new start, plans a new path and schedules its event.
@@ -163,4 +159,4 @@ The model works only for things that can be predicted. Anything that needs const
 - **The total work in one game day is the same at every speed.** At maximum speed that work has to fit into one real second. The event queue removes per-frame overhead, not that work.
 - **The heaviest expected load** is the per-pixel soil effects of field passes. As a rough figure, one 6 m implement working 10 hours on 0.5 m pixels touches a few million pixels a day. Several machines working at once at maximum speed will saturate the CPU.
 - **Frame budget.** If the advance can't reach its target within the budget (for example 10 ms of a frame), the client stops asking and the next frame continues from `Now`. The effective speed drops; the resolution never does. The UI shows the actual speed next to the requested one. Maximum speed is a ceiling, not a promise: on a busy farm, about 12 in-game hours per real second is probably enough (2026-12-27).
-- **Nothing expensive loops over all entities each frame.** An advance ends with a quick check of each worked field for finished pieces. Idle machines, idle fields and untouched soil cost nothing until an event reaches them. This fits the lazy soil catch-up (`lastUpdatedTick`, spec §1.3), which would hold the simulation time of the cell's last update. The spec declares it as an `int`. Counted in milliseconds, an `int` overflows after about 24.8 days, so adopting this model means changing it to a `long` or storing a coarser unit (an edit to 04a, logged in 04).
+- **Nothing expensive loops over all entities each frame.** An advance ends with a quick check of each worked field for finished pieces. Idle machines, idle fields and untouched soil cost nothing until an event reaches them. The daily step of soil and crops is the exception: it visits every pixel in a field once a day (09, §5).

@@ -1,5 +1,7 @@
 # Which Farming Variables Belong in the Game
 
+> **Archived 2026-12-29.** Replaced by 04 and 08–12. References to other docs are as they were then.
+
 **Status: Considered (2026-12-29),** except for the points under Decided. A new soil and crop spec will be based on this and replace 04a. Until then, 04 and 04a are unchanged.
 
 How to read the claims:

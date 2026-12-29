@@ -2,7 +2,7 @@
 
 ## Current state
 
-- The soil simulation spec is complete and stored in the project (04a). It includes the design, the C# configuration schema (§7) and the ten validation scenarios (§8). Issues found in review are listed in 04-soil-model.
+- The farming model is specified for review (04, 08–12, 2026-12-29): weather, soil, crops, leys, undersowing, root crops, and how it is shown to the player. It replaces the first soil spec, which is in `archive/`. A throwaway prototype has checked its rules (12). None of it is built.
 - The overall architecture direction is agreed but not finalized (see 01-architecture).
 - **Maps (2026-12-24):** maps hold fields (with islands and several parts), roads, entrances, boundaries and farmyards. The game works out each field's pixels, checks the map (02, Playable maps) and only starts maps without problems.
 - **3D view (2026-12-26):** the game opens the placeholder map in 3D, with hills, roads, a river, woods, hedges and buildings. The camera pans and zooms, and overlays show ground cover and height. Fields, farmyards, vehicles and implements have windows, and a timeline shows the forecast.
@@ -55,27 +55,20 @@ Measured on 2026-12-29 on the development PC with `tools/FarmGame.Bench`, on the
 - 50 vehicles sharing jobs miss the goal, with or without following, and most of all with support. Most of the time goes to finding routes. This is accepted until there is a soil model to measure with.
 - Measure again after any change to driving, jobs or routes.
 
-## Implementation phases (spec §9)
+## Implementation phases (considered, 2026-12-29)
 
-1. **The spine.**
-   - Systems: moisture, `relDensity` (L0–L2), `aggregateSize`, the transfer matrix, the workability curve.
-   - Implements: plough, disc, power harrow, roller, drill.
-2. **Biology.**
-   - Systems: weed seedbank by depth, dormancy break, residue pools, nitrogen.
-   - Adds the stale-seedbed loop.
-3. **Long game.** Organic matter, earthworms, cementation, freeze–thaw, structural fragility, controlled traffic farming.
-4. **Information economy.** Soil sampling, penetrometer, yield maps, variable-rate application.
+These replace the four phases of the first soil spec. Each one is playable, and explained to the player from the start. The tests are the numbered acceptance tests in 04.
 
-Which validation scenarios each phase unlocks:
+| Phase | Adds | Unlocks tests |
+|---|---|---|
+| 1. **One crop, explained** | Weather and forecast, soil water, tilth, compaction, winter wheat, yield breakdown, spade test, job preview | 3, 4, 6 |
+| 2. **Reasons to choose** | Nitrogen, residue, weeds, spring barley, grain moisture, cost | 1, 2, 5 |
+| 3. **Grass** | Undersowing, leys, catch crops, mowing, drying and collecting | 7–11, 14 |
+| 4. **Roots** | Sugar beet: row crop, lifting, heaps | 12, 13 |
+| 5. **Later variables** | A few at a time (04, Later variables) | – |
 
-- The spec says Phase 1 unlocks scenarios 1, 3 and 5, and Phase 2 adds scenarios 2 and 6.
-- The Phase 1 claim doesn't hold as written (see 04-soil-model, Contradictions).
-
-The spec's phase list differs from the earlier notes in three ways:
-
-- Cementation and earthworms are in Phase 3.
-- The penetrometer is in Phase 4.
-- Phase 1 names a starter set of implements.
+- Before phase 1 is built, the rules need more tuning in a prototype: a fixed plan is still nearly as good as one that reacts (04, Acceptance tests).
+- The properties that must always hold are tested from phase 1.
 
 ## Eventual simulation scope
 

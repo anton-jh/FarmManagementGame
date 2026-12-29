@@ -17,7 +17,8 @@ Start with `docs/00-index.md`, then read only what the task touches.
 - Engine, layers, ECS: `docs/01-architecture.md`
 - Map, fields, per-pixel state: `docs/02-world-and-map.md`
 - Clocks and update frequency: `docs/03-simulation-time.md`
-- Soil: `docs/04-soil-model.md` first (guide and known issues), then the relevant sections of `docs/04a-soil-implement-effects-spec.md`
+- Farming model: `docs/04-farming-model.md` first, then what the task touches: `docs/08-weather.md`, `docs/09-soil.md`, `docs/10-crops.md`, `docs/11-showing-the-player.md`
+- Sources, and what the prototype showed: `docs/12-evidence.md`
 - Vehicles, implements, jobs: `docs/07-vehicles-and-jobs.md`
 - Status and phases: `docs/05-roadmap.md`
 - Undecided design points: `docs/06-open-questions.md`
@@ -27,15 +28,15 @@ Rules:
 - When a doc is wrong, contradictory or incomplete, stop and ask. Propose a fix, then change code and doc together once agreed.
 - Only items marked Decided are settled. Never settle a Considered or Open item in code without asking.
 - Keep `docs/` current: a change to a feature, a decision or the project status updates its page in the same change. Each topic lives in exactly one doc.
-- Docs describe the design as it is now, not its history. Exception: log every edit to 04a in the change log at the bottom of `docs/04-soil-model.md`.
+- Docs describe the design as it is now, not its history.
 - `docs/archive/` is history. The other docs win.
-- The numbers in 04a are tuning starting points, not measured values.
+- The numbers in 08–10 are tuning starting points, not measured values. 12 lists the published figures they aim for.
 - Never present an unverified technical or agronomic claim as fact, in docs, comments or replies. Omit it or label it as inference.
 
 ## Priorities
 
 - Correctness and stability > consistency (code and UI/UX) > readability > performance. Correctness and stability carry by far the most weight.
-- Exception: in hot paths (per-pixel simulation, implement passes, soil catch-up, map rendering, saving and loading), performance ranks right after correctness and stability. Design these for performance from the start: data layout, allocations, batching.
+- Exception: in hot paths (per-pixel simulation, implement passes, the daily soil and crop step, map rendering, saving and loading), performance ranks right after correctness and stability. Design these for performance from the start: data layout, allocations, batching.
 - Elsewhere, optimise only when a real cost is shown.
 - Back performance claims with a measurement.
 
@@ -84,7 +85,7 @@ Commands (from the repository root):
 - All spatial state (soil, crop, field work) is per pixel. Never collapse it to a field-level value; derive field figures from the pixels under the mask.
 - Never update every pixel on every tick. Each system runs only as often as it needs to.
 - Store soil state, not action history. Implements and weather are transfer functions over that state, not assignments.
-- Simulation parameters live in data files, not in code. Adding an implement should mean adding data; special-case code is only for behaviour the parameters can't express (04a §4).
+- Simulation parameters live in data files, not in code. Adding an implement should mean adding data; special-case code is only for behaviour the parameters can't express.
 - Invariants live in the types that own the state, not in their callers.
 
 ## Determinism
@@ -93,7 +94,7 @@ The same build, starting state, seed and commands give bit-identical simulation 
 
 - A day played in real time ends in exactly the same state as the same day at maximum speed. Never use coarser simulation steps at higher speeds.
 - A field pass is a path with known timing. The simulation applies its soil effects in a fixed order along the path; the renderer only works out where the vehicle is right now. Never move vehicles by frame time in simulation code.
-- Rendering, UI and inspection never trigger a state change. This includes bringing a lazily updated soil cell up to date: only simulation events may do that. A view that needs current values computes them on a copy.
+- Rendering, UI and inspection never trigger a state change. This includes bringing a soil pixel up to date: only simulation events may do that. A view that needs current values computes them on a copy.
 - Simulation code never reads the wall clock. Use the simulation clock.
 - Randomness comes only from seeded generators that are part of simulation state, or is derived from stable keys (seed, pixel, tick, purpose). Never use `Random.Shared` or an unseeded `Random`, and never let the draw order depend on threads.
 - Never depend on dictionary, hash set or thread completion order. Sort explicitly.
@@ -131,7 +132,7 @@ The same build, starting state, seed and commands give bit-identical simulation 
 - One main type per file, plus at most a few very small supporting types. Never use `partial` classes to split a large class.
 - Group by feature (Soil, Fields, Weather, ...) rather than by kind.
 - One responsibility per class.
-- Keep comments to a minimum. They describe what the code does now, never its history. Cite the spec section where code implements a formula from it (`// 04a §2.2`).
+- Keep comments to a minimum. They describe what the code does now, never its history. Cite the spec section where code implements a formula from it (`// 09 §2.2`).
 - Use CRLF on Windows and LF elsewhere, except where `.gitattributes` says otherwise.
 
 ### Changing existing code
@@ -145,8 +146,7 @@ The same build, starting state, seed and commands give bit-identical simulation 
 
 - New or changed simulation logic ships with tests in the same change. They run headless.
 - Test properties as well as examples: conservation, valid ranges, determinism, direction of effect (for example, working wet clay makes its structure worse).
-- The scenarios in 04a §8 are the acceptance tests. They must emerge from the model: never script or special-case an outcome to make one pass.
-  - Check `docs/04-soil-model.md` before relying on which phase unlocks which scenario; the spec's mapping has known contradictions.
+- The acceptance tests are listed in `docs/04-farming-model.md`. They must emerge from the model: never script or special-case an outcome to make one pass. `docs/05-roadmap.md` says which phase unlocks which test.
 - Changing a tuning value to make a test pass is a design change. Ask first.
 - Test rendering and UI code only where it is critical or has a very clear benefit.
 
@@ -156,7 +156,7 @@ The same build, starting state, seed and commands give bit-identical simulation 
 - Use the same domain terms in UI, code and docs (field, implement, pass, layer, residue, ...).
 - Reuse shared styles and controls. No one-off margins, colours or fonts.
 - Prefer layout over long sentences: label/value pairs, badges, columns, map overlays.
-- Show the player what they could observe or measure, and make causes discoverable. Don't explain hidden mechanics outright (04a, Phase 4).
+- Show the player what they could observe or measure, and make causes discoverable. Show the rules in words and rough ranges. Never show formulas or a best plan.
 - Errors say what happened in short, plain words. Never show raw exception text.
 - Confirm destructive actions, naming exactly what will be lost.
 - Long operations show progress and never freeze the game.

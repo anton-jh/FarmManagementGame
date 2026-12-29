@@ -1,5 +1,7 @@
 # Soil State & Implement Effects — Design Specification
 
+> **Archived 2026-12-29.** Replaced by 04 and 08–12. References to other docs are as they were then.
+
 A parameterised model where every implement and weather event is a **transfer function** over a soil state vector, rather than a state assignment.
 
 All numeric values are **tunable starting points** chosen to be directionally correct against real agronomy and to produce interesting decisions. Treat them as a first calibration pass, not truth.
