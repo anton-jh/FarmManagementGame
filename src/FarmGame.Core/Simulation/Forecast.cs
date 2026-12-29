@@ -92,7 +92,7 @@ public sealed class Forecast
                 Emptying => ForecastKind.Empty,
                 ChangingImplement => ForecastKind.ChangeImplement,
                 Standing { Pass: not null, Reason: WaitReason.OtherWorkFirst } when endedMs is not null => ForecastKind.Work,
-                Standing => ForecastKind.Wait,
+                Standing or InLine => ForecastKind.Wait,
                 _ => throw new InvalidOperationException($"Unknown activity {activity.GetType().Name}."),
             };
             // A wait for a time ends then, even if that is further ahead than the forecast looks.
@@ -105,7 +105,7 @@ public sealed class Forecast
                 entries[vehicle][^1] = last with { Warning = work?.Warning ?? last.Warning, EndMs = endedMs, After = after };
                 return;
             }
-            var reason = kind == ForecastKind.Wait ? ((Standing)activity).Reason : null;
+            var reason = kind == ForecastKind.Wait ? (activity as Standing)?.Reason ?? WaitReason.NotItsTurn : (WaitReason?)null;
             var beganMs = work?.WorkingSinceMs ?? activity.StartMs;
             // What it has done on a support job before the forecast belongs to the same entry.
             if (kind == ForecastKind.Support && supportedSince.Remove((vehicle, activity.Step), out var sinceMs)) beganMs = sinceMs;

@@ -196,7 +196,7 @@ An overlay is information the player turns on: ground cover or height. More foll
 - **Farmyard window:** shows the vehicles parked there and the implements kept there as two grids of cards, each with a picture (decided, 2026-12-28).
   - A vehicle's picture includes what is attached to it. Its card also says what it is doing.
   - Clicking a card opens the window of that vehicle or implement.
-  - In the first farmyard, buttons unfold the types of vehicles and implements. Clicking a type adds one to the farm (07, Vehicles and implements).
+  - In the first farmyard, buttons unfold the types of vehicles and implements. Clicking a type adds one to the farm (07, Implements).
 - **Vehicle window:** a 3D picture of the vehicle with what is attached now (decided, 2026-12-28).
   - Pointing at an implement, or clicking it, marks it with everything that comes off with it, and names it and its mounting point.
   - The X on the marked implement detaches it where the vehicle stands, instead of what the vehicle has to do or, with Ctrl, before it. The picture shows what is attached now, so the X is hidden while Shift is held.
@@ -205,7 +205,7 @@ An overlay is information the player turns on: ground cover or height. More foll
   - An attached implement counts as part of its vehicle, and a label as what it is about.
   - The outline is equally wide on screen at any zoom, and never too small to see.
 - **Labels:**
-  - Vehicles have one with what they are doing and, while they work, when they are done.
+  - Vehicles have one with what they are doing and, while they work, when they are done. Those that wait in line to unload have one too (07, Unloading in turn).
   - Implements left on fields have a small one with their name.
   - A farmyard has one with its name and how many vehicles are parked there. What is parked has none.
   - A field has its number in its middle, right on the map without a box (decided, 2026-12-29).

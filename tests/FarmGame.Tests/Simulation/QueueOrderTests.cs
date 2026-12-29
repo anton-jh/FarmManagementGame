@@ -123,7 +123,7 @@ public sealed class QueueOrderTests
         var cut = CutPixels(farm);
         GrainTests.Do(farm, new AddEmptyAtFarmyard(Combine) { At = QueuePlace.Front });
         GrainTests.AdvanceUntil(farm, () => CutPixels(farm) > cut);
-        Assert.NotEqual(0, farm.FarmyardGrain.Grams);
+        Assert.NotEqual(0, farm.BinSite.Grain.Grams);
         AssertNothingIsLost(farm);
     }
 
@@ -318,7 +318,7 @@ public sealed class QueueOrderTests
         Do(CombinedOrders.FreeUp(combine));
         AdvanceUntil(() => combine.Steps.Count == 0);
         AssertFree(combine);
-        Assert.NotEqual(0, _farm.FarmyardGrain.Grams);
+        Assert.NotEqual(0, _farm.BinSite.Grain.Grams);
         AssertNothingIsLost(_farm);
     }
 

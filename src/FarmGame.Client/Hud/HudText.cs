@@ -155,6 +155,7 @@ public static class HudText
         Driving { Step: var step } => DrivingFor(step, simulation),
         Emptying { Into: { } trailer } => $"Emptying into {ImplementName(trailer, simulation)}",
         Emptying => "Emptying at the farmyard",
+        InLine => "Waiting to unload",
         ChangingImplement { Step: { } step } => Changing(step, simulation),
         Standing { Step: WorkField, Reason: WaitReason.TankFull } => "Stopped, tank full",
         Standing { Step: WorkField, Reason: WaitReason.Blocked } => "Stopped, something in the way",
@@ -175,7 +176,7 @@ public static class HudText
         Standing { Reason: WaitReason.TankFull } => "tank full",
         Standing { Reason: WaitReason.Blocked } => "blocked",
         Standing { Reason: WaitReason.Collecting } => "collecting",
-        Standing => "waiting",
+        Standing or InLine => "waiting",
         var other => throw new ArgumentException($"Unknown activity {other.GetType().Name}.", nameof(vehicle)),
     };
 
@@ -297,6 +298,7 @@ public static class HudText
 
     private static string WaitingFor(VehicleStep step, WaitReason reason, FarmSimulation simulation) => (step, reason) switch
     {
+        (_, WaitReason.NotItsTurn) => "Waiting to unload",
         (WorkField work, WaitReason.TankFull) => $"Tank full on {FieldName(work, simulation)}",
         (WorkField work, WaitReason.Blocked) => $"Something in the way on {FieldName(work, simulation)}",
         (WorkField work, WaitReason.TrailerComing) => $"Waiting for a trailer on {FieldName(work, simulation)}",

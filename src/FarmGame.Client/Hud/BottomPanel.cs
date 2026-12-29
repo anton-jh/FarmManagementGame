@@ -77,9 +77,9 @@ public sealed partial class BottomPanel : PanelContainer
             _shownMinute = minute;
             _date.Text = HudText.DateTime(_simulation.DateAt(_simulation.NowMs));
         }
-        if (_simulation.FarmyardGrain.Grams != _shownStoredGrams)
+        if (_simulation.BinSite.Grain.Grams != _shownStoredGrams)
         {
-            _shownStoredGrams = _simulation.FarmyardGrain.Grams;
+            _shownStoredGrams = _simulation.BinSite.Grain.Grams;
             _stored.Text = $"Stored {HudText.Tonnes(_shownStoredGrams)}";
         }
         if (_clock.Speed != _shownSpeed) ShowSpeed();

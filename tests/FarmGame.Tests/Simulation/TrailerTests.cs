@@ -91,7 +91,7 @@ public sealed class TrailerTests
             return farm.Vehicles.All(v => v.Steps.Count == 0);
         });
         Assert.Equal(farm.Field(Ripe)!.Pixels.Pixels.PixelCount, CutPixels(farm));
-        Assert.InRange(farm.FarmyardGrain.Grams, 18_000_001, long.MaxValue);
+        Assert.InRange(farm.BinSite.Grain.Grams, 18_000_001, long.MaxValue);
         // Those that finished while the trailer was away took their grain along, and the player was told.
         Assert.Equal(farm.Vehicles.Take(2).Where(v => v.Tank!.Grams > 0).Select(v => (v.Id, v.Tank!.Grams)),
             farm.Alerts.Where(a => a.Kind == AlertKind.LeftWithGrain).OrderBy(a => a.Vehicle).Select(a => (a.Vehicle, a.GrainGrams)));
@@ -113,7 +113,7 @@ public sealed class TrailerTests
         Assert.Equal(load, Load(farm, Trailer1).Grams);
         AssertNothingIsLost(farm);
         AdvanceUntil(farm, () => farm.Vehicles[2].Steps.Count == 0);
-        Assert.Equal(load, farm.FarmyardGrain.Grams);
+        Assert.Equal(load, farm.BinSite.Grain.Grams);
         AssertNothingIsLost(farm);
     }
 
@@ -191,7 +191,7 @@ public sealed class TrailerTests
         AdvanceUntil(farm, () => farm.Vehicles[3].Steps.Count == 0);
         Assert.Null(farm.Implement(Trailer1)!.LeftAt);
         Assert.True(farm.Vehicles[3].Mounted.Has(Trailer1));
-        Assert.True(farm.FarmyardGrain.Grams > 0);
+        Assert.True(farm.BinSite.Grain.Grams > 0);
         Assert.Equal(0, Load(farm, Trailer1).Grams);
         AssertNothingIsLost(farm);
     }
@@ -313,7 +313,7 @@ public sealed class TrailerTests
     {
         var farm = Play(24 * HourMs, () => HourMs);
         Assert.All(farm.Vehicles, v => Assert.Empty(v.Steps));
-        Assert.Equal(farm.Field(Ripe)!.Pixels.Pixels.PixelCount * GramsPerPixel, farm.FarmyardGrain.Grams);
+        Assert.Equal(farm.Field(Ripe)!.Pixels.Pixels.PixelCount * GramsPerPixel, farm.BinSite.Grain.Grams);
     }
 
     [Fact]

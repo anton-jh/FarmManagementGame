@@ -45,6 +45,7 @@ public sealed class Vehicle : IEventHandler
         _queue = new StepQueue(farm);
         FieldWork = new FieldWorker(this, farm);
         Support = new SupportWorker(this, farm);
+        Unloading = new UnloadWorker(this, farm);
         Activity = new Standing(farm.NowMs, null, null);
     }
 
@@ -54,11 +55,12 @@ public sealed class Vehicle : IEventHandler
         _queue = new StepQueue(other._queue, farm);
         _isAtChosenSpot = other._isAtChosenSpot;
         Support = new SupportWorker(other.Support, this, farm);
+        Unloading = new UnloadWorker(other.Unloading, this, farm);
         Activity = other.Activity switch
         {
             Emptying emptying => emptying with
             {
-                Transfer = new GrainTransfer(emptying.Transfer, emptying.From is { } from ? farm.Implement(from)!.Load! : Tank!, emptying.Into is { } into ? farm.Implement(into)!.Load! : farm.FarmyardGrain),
+                Transfer = new GrainTransfer(emptying.Transfer, emptying.From is { } from ? farm.Implement(from)!.Load! : Tank!, emptying.Into is { } into ? farm.Implement(into)!.Load! : farm.BinSite.Grain),
                 Pass = emptying.Pass is { } paused ? Own(paused) : null,
             },
             { Pass: { } pass } => other.Activity with { Pass = Own(pass) },
@@ -89,6 +91,8 @@ public sealed class Vehicle : IEventHandler
 
     internal SupportWorker Support { get; }
 
+    internal UnloadWorker Unloading { get; }
+
     /// <summary>The combine it is on its way to or stands at on a support job.</summary>
     public VehicleId? Meets => Support.Meets;
 
@@ -99,8 +103,8 @@ public sealed class Vehicle : IEventHandler
     public FieldSpot? StandsAt =>
         Activity is Standing or Emptying or ChangingImplement && _place is GroundPlace ground && _farm.TravelGraph.FieldAt(ground) is var id ? new FieldSpot(id, _pose) : null;
 
-    /// <summary>The farmyard it is parked in, or null if it drives, works, empties its grain or stands elsewhere.</summary>
-    public FarmyardArea? ParkedIn => Activity is not (Driving or Working or Emptying) && _place is RoadPlace ? _farm.FarmyardAt(_pose.XPx, _pose.YPx) : null;
+    /// <summary>The farmyard it is parked in, or null if it drives, works, unloads, waits for that on the road or stands elsewhere.</summary>
+    public FarmyardArea? ParkedIn => Activity is Standing or ChangingImplement or InLine { IsAtBinSite: true } && _place is RoadPlace ? _farm.FarmyardAt(_pose.XPx, _pose.YPx) : null;
 
     /// <summary>Whether it stands on a field because the player sent it there.</summary>
     internal bool IsAtChosenSpot => _isAtChosenSpot && StandsAt is not null;
@@ -130,6 +134,7 @@ public sealed class Vehicle : IEventHandler
     {
         Driving driving => driving.Route.PoseAt(nowMs - driving.StartMs),
         Working { Pass: { } pass } => pass.PoseAt(nowMs),
+        InLine waiting => waiting.Approach.PoseAt(waiting.LeftAt(nowMs)),
         _ => _pose,
     };
 
@@ -172,6 +177,9 @@ public sealed class Vehicle : IEventHandler
     {
         switch (Activity)
         {
+            case { Step: { } step } when Unloading.IsUnderWay:
+                if (Unloading.GoOn(nowMs)) GoOnAfterUnloading(step, nowMs);
+                break;
             case Driving { ToTrailer: { } trailer, Step: WorkField work, Pass: var pass }:
                 Stop(nowMs);
                 FieldWork.ArriveAtTrailer(work, pass, trailer, nowMs);
@@ -192,10 +200,6 @@ public sealed class Vehicle : IEventHandler
                 _farm.Support.Release(this);
                 FieldWork.GoOnAfterEmptying(work, pass, nowMs);
                 break;
-            case Emptying { Step: { } step }:
-                Stop(nowMs);
-                Arrive(step, nowMs);
-                break;
             case ChangingImplement change:
                 Stop(nowMs);
                 FinishChange(change, nowMs);
@@ -214,11 +218,12 @@ public sealed class Vehicle : IEventHandler
         var pose = PoseAt(_farm.NowMs);
         yield return Id.Value;
         yield return _farm.VehicleTypes.TakeWhile(t => t.Id != Type.Id).Count();
-        yield return Activity switch { Standing => 0, Driving => 1, Working => 2, Emptying => 3, ChangingImplement => 4, _ => throw new InvalidOperationException($"Unknown activity {Activity}.") };
+        yield return Activity switch { Standing => 0, Driving => 1, Working => 2, Emptying => 3, ChangingImplement => 4, InLine => 5, _ => throw new InvalidOperationException($"Unknown activity {Activity}.") };
         yield return Activity.StartMs;
         yield return _farm.Events.NextMs(this) ?? -1;
         yield return Tank?.Grams ?? -1;
         yield return _isAtChosenSpot ? 1 : 0;
+        yield return Unloading.IsUnderWay ? 1 : 0;
         yield return (Activity as Standing)?.GrainWaitsSinceMs ?? -1;
         foreach (var value in Support.StateToHash()) yield return value;
         yield return BitConverter.DoubleToInt64Bits(pose.XPx);
@@ -277,6 +282,7 @@ public sealed class Vehicle : IEventHandler
     private void StartFirstStep(long nowMs)
     {
         Support.Reset();
+        Unloading.Reset();
         switch (Steps.FirstOrDefault())
         {
             case WorkField work:
@@ -289,7 +295,7 @@ public sealed class Vehicle : IEventHandler
                 FinishStep(nowMs);
                 break;
             case EmptyAtFarmyard step:
-                DriveToYard(step, nowMs);
+                Unloading.Begin(step, nowMs);
                 break;
             case DriveToFarmyard step:
                 DriveToYard(step, nowMs);
@@ -318,11 +324,20 @@ public sealed class Vehicle : IEventHandler
         }
     }
 
-    internal void DriveToYard(VehicleStep step, long nowMs)
+    /// <summary>All its grain is at the bin site.</summary>
+    private void GoOnAfterUnloading(VehicleStep step, long nowMs)
+    {
+        if (step is SupportJob support) Support.GoOnAfterUnloading(support, nowMs);
+        else FinishStep(nowMs);
+    }
+
+    private void DriveToYard(VehicleStep step, long nowMs)
     {
         if (IsAt(_farm.YardPose)) Arrive(step, nowMs);
-        else Drive(step, _farm.Routes(nowMs).ToFarmyard(_pose, _place, Speeds), null, nowMs);
+        else Drive(step, RouteToYard(nowMs), null, nowMs);
     }
+
+    internal Route RouteToYard(long nowMs) => _farm.Routes(nowMs).ToFarmyard(_pose, _place, Speeds);
 
     internal void DriveToEntrance(VehicleStep step, FieldId field, long nowMs) =>
         DriveOrArrive(step, _farm.Routes(nowMs).ToEntrance(_pose, _place, Speeds, field), nowMs);
@@ -388,9 +403,6 @@ public sealed class Vehicle : IEventHandler
                 break;
             case WorkField work:
                 FieldWork.Arrive(work, nowMs);
-                break;
-            case EmptyAtFarmyard:
-                if (!TryEmptyNext(step, nowMs)) FinishStep(nowMs);
                 break;
             case SupportJob support:
                 Support.Arrive(support, nowMs);
@@ -465,7 +477,7 @@ public sealed class Vehicle : IEventHandler
     internal IEnumerable<FarmImplement> Trailers() => Mounted.Items.Where(i => i.Implement.Tank is not null).Select(i => _farm.Implement(i.Implement.Id)!);
 
     /// <summary>What it carries grain in, with its own tank first, as far as there is any.</summary>
-    private IEnumerable<(ImplementId? Trailer, VehicleTank Load)> Loads() =>
+    internal IEnumerable<(ImplementId? Trailer, VehicleTank Load)> Loads() =>
         Trailers().Select(t => ((ImplementId?)t.Implement.Id, new VehicleTank(_farm.Trailers.LoadOf(t)!, t.Implement.Tank!.UnloadGramsPerSecond)))
             .Prepend((null, _tank!)).Where(l => l.Item2 is { Grain.Grams: > 0 });
 
@@ -474,16 +486,6 @@ public sealed class Vehicle : IEventHandler
 
     /// <summary>What it has attached and carries, and where it is.</summary>
     internal ForecastState StateNow() => new(Mounted, Loads().Sum(l => l.Load.Grain.Grams), PoseAt(_farm.NowMs));
-
-    /// <summary>At the bin site: starts with one load after another. False if there is none left.</summary>
-    internal bool TryEmptyNext(VehicleStep step, long nowMs)
-    {
-        if (Loads().Select(l => ((ImplementId? Trailer, VehicleTank Load)?)l).FirstOrDefault() is not { } next) return false;
-        var transfer = new GrainTransfer(next.Load.Grain, _farm.FarmyardGrain, next.Load.UnloadGramsPerSecond, nowMs);
-        GrainTransfer.PlanInto(_farm.FarmyardGrain, [transfer], nowMs);
-        Begin(new Emptying(nowMs, step, transfer, null, next.Trailer, null), transfer.EndMs);
-        return true;
-    }
 
     /// <summary>Empties its own tank into a trailer on the field.</summary>
     internal void EmptyInto(ImplementId trailer, WorkField work, FieldPass? pass, long nowMs)
@@ -557,6 +559,14 @@ public sealed class Vehicle : IEventHandler
     /// <summary>What a pass of the simulation this one was copied from is here.</summary>
     private FieldPass Own(FieldPass pass) => _farm.Field(pass.Job.Field.Pixels.Field.Id)!.Passes.First(p => p.Vehicle == Id);
 
+    /// <summary>Drives on in line. To everybody else it is still doing the same.</summary>
+    /// <param name="arrivesMs">When it is at the bin site, if it is its turn.</param>
+    internal void MoveUp(InLine moving, long? arrivesMs)
+    {
+        Activity = moving;
+        if (arrivesMs is { } ms) _farm.Events.Schedule(ms, this);
+    }
+
     internal void Begin(Activity activity, long? nextEventMs)
     {
         var (before, stoodAt) = (Activity, StandsAt);
@@ -613,6 +623,7 @@ public sealed class Vehicle : IEventHandler
     private Place PlaceAt(long nowMs) => Activity switch
     {
         Driving driving => nowMs < driving.EndMs ? driving.Route.PlaceAt(nowMs - driving.StartMs, _farm.TravelGraph) : driving.Route.End,
+        InLine waiting => waiting.Approach.PlaceAt(waiting.LeftAt(nowMs)),
         Working { Pass: { } pass } => pass.PoseAt(nowMs) is var pose ? _farm.TravelGraph.NearestGround(pass.Job.Field.Pixels.Field.Id, pose.XPx, pose.YPx) : _place,
         _ => _place,
     };

@@ -64,6 +64,8 @@
   // supported harvest stays "gapPasses" of the combine's passes back, so that trailers can wait on the stubble. A trailer
   // counts as full once it holds this share of its capacity, so nobody comes for the last few kilograms.
   "support": { "besideMetres": 6, "behindMetres": 16, "gapPasses": 4, "fullShare": 0.95 },
+  // How many vehicles can unload grain in the farmyard at once, and how much road each takes up while they wait in line.
+  "binSite": { "vehiclesAtOnce": 1, "metresPerVehicle": 20 },
   "growth": [
     { "from": "drilled", "hours": 240, "becomes": "youngCrop" },
     { "from": "youngCrop", "hours": 960, "becomes": "ripeCrop" }

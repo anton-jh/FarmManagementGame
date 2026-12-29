@@ -57,6 +57,9 @@ public enum WaitReason
     /// <summary>Something stands in its strip. It keeps the strip.</summary>
     Blocked,
 
+    /// <summary>It is in line for the bin site.</summary>
+    NotItsTurn,
+
     /// <summary>The next grain it would cut doesn't fit into its tank, and there is no trailer for it. It keeps its strip.</summary>
     TankFull,
 }
@@ -77,6 +80,36 @@ public sealed record Standing(long StartMs, VehicleStep? Step, WaitReason? Reaso
 public sealed record Driving(long StartMs, VehicleStep? Step, Route Route, FieldPass? Pass, ImplementId? ToTrailer = null) : Activity(StartMs, Step, Pass)
 {
     public long EndMs => StartMs + Route.DurationMs;
+}
+
+/// <summary>In line for the bin site: standing, or moving up on the road. Its place is told in metres of road that are left.</summary>
+public sealed record InLine : Activity
+{
+    internal InLine(long startMs, VehicleStep step, Approach approach, double fromMetres, double toMetres, long movesMs, double speedKmPerHour)
+        : base(startMs, step, null) =>
+        (Approach, FromMetres, ToMetres, MovesMs, SpeedKmPerHour) = (approach, fromMetres, toMetres, movesMs, speedKmPerHour);
+
+    internal Approach Approach { get; }
+
+    /// <summary>Where it was when it last started to move.</summary>
+    internal double FromMetres { get; init; }
+
+    /// <summary>Where it stops.</summary>
+    internal double ToMetres { get; init; }
+
+    /// <summary>When it last started to move.</summary>
+    internal long MovesMs { get; init; }
+
+    internal double SpeedKmPerHour { get; }
+
+    /// <summary>Whether it waits at the bin site itself, because it was in the farmyard already.</summary>
+    internal bool IsAtBinSite => FromMetres == 0;
+
+    /// <summary>When it stops.</summary>
+    internal long ArrivesMs => MovesMs + (long)Math.Ceiling((FromMetres - ToMetres) * 3600 / SpeedKmPerHour);
+
+    /// <summary>How much road is left.</summary>
+    internal double LeftAt(long nowMs) => nowMs >= ArrivesMs ? ToMetres : Math.Max(ToMetres, FromMetres - (nowMs - MovesMs) * SpeedKmPerHour / 3600);
 }
 
 /// <summary>Working on a job, one strip after another.</summary>

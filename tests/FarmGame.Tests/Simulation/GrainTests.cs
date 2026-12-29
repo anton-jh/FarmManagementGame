@@ -40,7 +40,7 @@ public sealed class GrainTests
     }
 
     internal static void AssertNothingIsLost(FarmSimulation farm) => Assert.Equal(CutPixels(farm) * GramsPerPixel,
-        farm.FarmyardGrain.Grams + farm.Vehicles.Sum(v => v.Tank?.Grams ?? 0) + farm.Implements.Sum(i => i.Load?.Grams ?? 0));
+        farm.BinSite.Grain.Grams + farm.Vehicles.Sum(v => v.Tank?.Grams ?? 0) + farm.Implements.Sum(i => i.Load?.Grams ?? 0));
 
     [Fact]
     public void A_combine_stops_where_its_tank_is_full_and_keeps_its_strip()
@@ -97,7 +97,7 @@ public sealed class GrainTests
         Do(farm, new AddAttachImplement(Cultivator, CultivatorImplement, Hitch));
         Do(farm, new AddJob(Cultivator, Ripe));
         AdvanceUntil(farm, () => farm.Vehicles[2].Steps.Count == 0);
-        Assert.Equal(0, farm.FarmyardGrain.Grams + farm.Vehicles.Sum(v => v.Tank?.Grams ?? 0));
+        Assert.Equal(0, farm.BinSite.Grain.Grams + farm.Vehicles.Sum(v => v.Tank?.Grams ?? 0));
     }
 
     [Fact]
@@ -111,7 +111,7 @@ public sealed class GrainTests
             AdvanceUntil(farm, () => combine.Activity is Standing);
             if (combine.Steps.Count == 0) break;
             var full = combine.Tank!.Grams;
-            var stored = farm.FarmyardGrain.Grams;
+            var stored = farm.BinSite.Grain.Grams;
             Do(farm, new AddEmptyAtFarmyard(Combine));
             Do(farm, new MoveStep(Combine, combine.Steps[^1].Id, 0));
             AdvanceUntil(farm, () => combine.Activity is Emptying);
@@ -125,7 +125,7 @@ public sealed class GrainTests
             Assert.IsType<Emptying>(combine.Activity);
             farm.AdvanceTo(endMs);
             Assert.IsNotType<Emptying>(combine.Activity);
-            Assert.Equal((0, stored + full), (combine.Tank.Grams, farm.FarmyardGrain.Grams));
+            Assert.Equal((0, stored + full), (combine.Tank.Grams, farm.BinSite.Grain.Grams));
         }
         Assert.Equal(farm.Field(Ripe)!.Pixels.Pixels.PixelCount, CutPixels(farm));
         AssertNothingIsLost(farm);
@@ -148,7 +148,7 @@ public sealed class GrainTests
         AdvanceUntil(farm, () => combine.Activity is Emptying);
         farm.AdvanceTo(combine.Activity.StartMs + 12_345);
         Do(farm, new RemoveStep(Combine, combine.Steps[0].Id));
-        Assert.Equal((full - 1_234_500, 1_234_500), (combine.Tank.Grams, farm.FarmyardGrain.Grams));
+        Assert.Equal((full - 1_234_500, 1_234_500), (combine.Tank.Grams, farm.BinSite.Grain.Grams));
         farm.AdvanceTo(farm.NowMs + HourMs);
         AssertNothingIsLost(farm);
     }
@@ -172,7 +172,7 @@ public sealed class GrainTests
         Assert.Equal(CutPixelsWhenDone(farm) * GramsPerPixel, forecast.Single(e => e.Kind == ForecastKind.Work).After.GrainGrams);
         AdvanceUntil(farm, () => farm.Vehicles[0].Steps.Count == 0);
         Assert.Empty(farm.Alerts);
-        Assert.Equal(CutPixelsWhenDone(farm) * GramsPerPixel, farm.FarmyardGrain.Grams);
+        Assert.Equal(CutPixelsWhenDone(farm) * GramsPerPixel, farm.BinSite.Grain.Grams);
 
         static long CutPixelsWhenDone(FarmSimulation farm) => farm.Field(Ripe)!.Pixels.Pixels.PixelCount;
     }

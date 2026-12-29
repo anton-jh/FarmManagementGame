@@ -46,6 +46,10 @@ public sealed class Route
 
     public long DurationMs => _legs.Length == 0 ? 0 : _endMs[^1];
 
+    internal long StartOfLegMs(int leg) => leg == 0 ? 0 : _endMs[leg - 1];
+
+    internal long EndOfLegMs(int leg) => _endMs[leg];
+
     /// <summary>Where the vehicle is when it has arrived.</summary>
     public Place End { get; }
 
@@ -95,7 +99,7 @@ public sealed class Route
 
     private double ShareOfLeg(int leg, long ms)
     {
-        var startMs = leg == 0 ? 0 : _endMs[leg - 1];
+        var startMs = StartOfLegMs(leg);
         return _endMs[leg] == startMs ? 1 : Math.Clamp((double)(ms - startMs) / (_endMs[leg] - startMs), 0, 1);
     }
 

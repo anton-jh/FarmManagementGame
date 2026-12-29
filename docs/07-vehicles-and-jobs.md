@@ -22,9 +22,24 @@ How the player gets field work done: vehicles, implements, jobs and the timeline
 
 ## Farmyards (decided, 2026-12-28)
 
-- **Nothing has a parking spot.** Vehicles arrive at the farmyard's road node and leave from it, and don't get in each other's way there.
-- **A vehicle is parked** when it stands on a road inside the farmyard's outline (02, Access), whether it has nothing to do, waits or changes implements. While it empties its grain, it isn't parked and stays on the map (decided, 2026-12-29).
+- **Nothing has a parking spot.** Vehicles arrive at the farmyard's road node and leave from it, and don't get in each other's way there, except when they unload (Unloading in turn).
+- **A vehicle is parked** when it stands on a road inside the farmyard's outline (02, Access), whether it has nothing to do, waits or changes implements. While it empties its grain or waits for that on the road, it isn't parked and stays on the map (decided, 2026-12-29).
 - What is parked isn't on the map. The player finds it in the farmyard's window (02, Interface).
+
+### Unloading in turn (decided, 2026-12-29)
+
+Vehicles take turns at the bin site and wait in line on the road. This concerns only those that come to unload. All others drive past the line and are never held up by it.
+
+- **One vehicle unloads at a time.** The config sets how many. With more than one, they stand in the same spot, as the bin site has only one.
+- A turn lasts until the vehicle's tank and all its trailers are empty.
+- **Turns go by the order in which vehicles come to the line.** Ties go by vehicle number.
+- **Each takes up a fixed length of road** (20 m, set in the config), whatever its length.
+- **Roads that meet only in the farmyard have a line each.** Where roads meet before it, those that came first stand on the shared stretch. The others leave room for them where the roads meet.
+- **A vehicle gets its place before it reaches the line,** early enough that everybody who is on the way fits behind each other. It never backs up. If it sets off closer than its place, it stays where it is until its turn is near enough.
+- When a turn is over, all those behind move up at the same time.
+- **If the line reaches back past where a vehicle comes onto the road,** it waits at that entrance and keeps its turn. It never waits on a field. At the entrance it can stand in the same spot as others.
+- **A vehicle that is in the farmyard already** waits there, parked, until it is its turn.
+- A vehicle loses its turn when unloading is no longer its first step.
 
 ## Implements (decided, 2026-12-27)
 
@@ -139,7 +154,7 @@ Anything standing still on a field blocks work. Anything driving through doesn't
 
 ### Where vehicles stand
 
-- A vehicle that is waiting or has nothing left to do drives off the field and stands at the entrance. It doesn't drive home unless the player tells it to. Support vehicles wait elsewhere (Support jobs).
+- A vehicle that is waiting or has nothing left to do drives off the field and stands at the entrance. It doesn't drive home unless the player tells it to. Support vehicles wait elsewhere (Support jobs), and so do those that are to unload (Unloading in turn).
 - Where the player has sent it to a spot on a field, it stays, also while it waits or has nothing left to do. It drives off with its next step that takes it elsewhere.
 - Otherwise it stands on the field only when its work is paused or blocked, it is emptying, it is following and has to wait for ground, or it supports a job.
 
@@ -164,7 +179,7 @@ Anything standing still on a field blocks work. Anything driving through doesn't
 - **A trailer serves one job at a time.** All combines on that job can empty into it at once.
 - **Grain is counted by mass,** in whole grams. A crop's density gives the volume. A tank has a limit for each and is full at whichever comes first.
 - Only ripe crop that is harvested gives grain. A crop that is destroyed gives none.
-- **The bin site** is part of the farmyard and has no limit. For now it is the first farmyard's.
+- **The bin site** is part of the farmyard and has no limit. For now it is the first farmyard's. Vehicles take turns there (Farmyards, Unloading in turn).
 - A combine stops after the last piece of its strip whose grain still fits (03, Interrupting events), and keeps the strip.
 - When its tank is full, it drives to a trailer that stands on the field if one has room, empties beside it, and then goes on where it stopped. If the trailer fills up or leaves first, the combine tries the next.
 - With no trailer to empty into, it pauses its work until there is one, and the player is alerted.
@@ -195,7 +210,7 @@ Anything standing still on a field blocks work. Anything driving through doesn't
 - **Where it stands:** beside the combine on finished ground, facing the same way. If there is none, it comes once the combine has stopped and stands behind it in its strip, or where the combine is if the strip starts there. It isn't in that combine's way until it has taken the grain.
 - **Emptying** ends when the trailer is full or the tank is empty. The combine then goes on if it has room.
 - **A trailer counts as full** a little before its limit (set in the config), so no combine stops for the last few kilograms.
-- A tractor with a full trailer empties it at the bin site and comes back while the job goes on.
+- A tractor with a full trailer empties it at the bin site and comes back while the job goes on. If it has to wait in line there, it comes back later.
 - What is left in a combine's tank at the end of its work isn't foreseen. The tractor sets off when the combine has finished.
 - **A combine on a supported job waits for a tractor** and the player isn't alerted. If a trailer with room stands on the field, it uses that instead, unless a tractor is on its way already.
 - In the field, support vehicles avoid standing crop much more strongly than others do. They cross it only when there is hardly any other way.
@@ -231,6 +246,7 @@ Anything standing still on a field blocks work. Anything driving through doesn't
 - Making the forecast never changes simulation state. A copy of the simulation is run ahead, so the forecast follows exactly the same rules. It is made again after every change to a queue.
 - For every entry it also records what the vehicle has attached and carries and where it is when the entry ends.
 - Attaching or detaching in the farmyard is an entry of its own.
+- Waiting in line to unload is one entry, with the moving up. On a support step, it is part of that step's entry.
 - A support step is one entry in the timeline, from its start to its end.
 - Driving to a trailer on the field, emptying into it and driving back are part of a combine's work in the timeline. Waiting for a trailer or being blocked is an entry of its own.
 - Stops of a following vehicle between two strips are part of its work in the timeline. A stop that the forecast never sees ending is an entry of its own, with a warning.

@@ -43,7 +43,7 @@ public sealed class FarmSimulation
         TravelGraph = graph;
         _routes = new RoutePlanner(graph, config.Driving, Ground);
         _commands = [];
-        FarmyardGrain = new GrainContainer(capacityGrams: null);
+        BinSite = new BinSite(this, config.BinSite);
 
         _fields = map.Fields.Fields
             .Select(f => new FarmField(this, f, config.StartCovers[f.Field.Id.Value % config.StartCovers.Count], config.Growth))
@@ -72,7 +72,7 @@ public sealed class FarmSimulation
         TravelGraph = other.TravelGraph;
         _routes = new RoutePlanner(other._routes, Ground);
         _commands = [.. other._commands];
-        FarmyardGrain = new GrainContainer(other.FarmyardGrain);
+        BinSite = new BinSite(other.BinSite, this);
         Farmyards = other.Farmyards;
         YardPose = other.YardPose;
         _stepsAdded = other._stepsAdded;
@@ -114,8 +114,8 @@ public sealed class FarmSimulation
     /// <summary>What the player should know of what has happened, in order. Not part of the state; a copy starts without any.</summary>
     public IReadOnlyList<Alert> Alerts => _alerts;
 
-    /// <summary>The grain stored at the farmyard's bin site.</summary>
-    public GrainContainer FarmyardGrain { get; }
+    /// <summary>Where vehicles unload grain in the first farmyard.</summary>
+    public BinSite BinSite { get; }
 
     /// <summary>What a crop gives.</summary>
     public GrainConfig Grain => _config.Grain;
@@ -336,7 +336,7 @@ public sealed class FarmSimulation
     public ulong StateHash()
     {
         var hash = Ground.StateHash();
-        foreach (var value in new long[] { NowMs, _stepsAdded, _jobsAdded, FarmyardGrain.Grams }.Concat(_fields.SelectMany(f => f.StateToHash())).Concat(_vehicles.SelectMany(v => v.StateToHash())).Concat(Implements.SelectMany(i => i.StateToHash().Prepend(ImplementTypes.TakeWhile(t => t.Id != i.Implement.Type.Id).Count()))))
+        foreach (var value in new long[] { NowMs, _stepsAdded, _jobsAdded }.Concat(BinSite.StateToHash()).Concat(_fields.SelectMany(f => f.StateToHash())).Concat(_vehicles.SelectMany(v => v.StateToHash())).Concat(Implements.SelectMany(i => i.StateToHash().Prepend(ImplementTypes.TakeWhile(t => t.Id != i.Implement.Type.Id).Count()))))
             hash = (hash ^ (ulong)value) * 1099511628211UL;
         return hash;
     }

@@ -43,7 +43,7 @@ public sealed class SupportTests
             AssertNothingIsLost(farm);
             return farm.Vehicles.All(v => v.Steps.Count == 0);
         });
-        Assert.Equal(farm.Field(Ripe)!.Pixels.Pixels.PixelCount * GramsPerPixel, farm.FarmyardGrain.Grams);
+        Assert.Equal(farm.Field(Ripe)!.Pixels.Pixels.PixelCount * GramsPerPixel, farm.BinSite.Grain.Grams);
         Assert.Empty(farm.Alerts);
     }
 
@@ -61,7 +61,7 @@ public sealed class SupportTests
             AssertNothingIsLost(farm);
             return farm.Vehicles.All(v => v.Steps.Count == 0);
         });
-        Assert.Equal(farm.Field(Ripe)!.Pixels.Pixels.PixelCount * GramsPerPixel, farm.FarmyardGrain.Grams);
+        Assert.Equal(farm.Field(Ripe)!.Pixels.Pixels.PixelCount * GramsPerPixel, farm.BinSite.Grain.Grams);
         Assert.Empty(farm.Alerts);
     }
 
@@ -152,7 +152,7 @@ public sealed class SupportTests
         farm.AdvanceTo(farm.NowMs + 20_000);
         Do(farm, new RemoveStep(Combine, farm.Vehicles[0].Steps[0].Id));
         AdvanceUntil(farm, () => farm.Vehicles[2].Steps.Count == 0);
-        Assert.True(farm.FarmyardGrain.Grams > 0);
+        Assert.True(farm.BinSite.Grain.Grams > 0);
         AssertNothingIsLost(farm);
     }
 

@@ -135,7 +135,7 @@ public sealed class SupportWaitingTests
         // A single tractor has no time to wait between two combines.
         Assert.True(waitedOnField || tractors < combines);
         Assert.Empty(farm.Alerts);
-        Assert.Equal(farm.Field(Ripe)!.Pixels.Pixels.PixelCount * GramsPerPixel, farm.FarmyardGrain.Grams);
+        Assert.Equal(farm.Field(Ripe)!.Pixels.Pixels.PixelCount * GramsPerPixel, farm.BinSite.Grain.Grams);
         var counts = new int[Enum.GetValues<GroundCover>().Length];
         farm.Ground.CountCovers(farm.Field(Ripe)!.Pixels.Pixels, counts);
         Assert.Equal(farm.Field(Ripe)!.Pixels.Pixels.PixelCount, counts[(int)GroundCover.Cultivated]);
@@ -240,7 +240,7 @@ public sealed class SupportWaitingTests
         Do(farm, new AddJob(Chaser, Near));
         AdvanceUntil(farm, () => IsDone(farm));
         Assert.Empty(farm.Alerts);
-        Assert.Equal(farm.Field(Far)!.Pixels.Pixels.PixelCount * GramsPerPixel, farm.FarmyardGrain.Grams);
+        Assert.Equal(farm.Field(Far)!.Pixels.Pixels.PixelCount * GramsPerPixel, farm.BinSite.Grain.Grams);
     }
 
     [Theory]

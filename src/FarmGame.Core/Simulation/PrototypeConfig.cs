@@ -19,9 +19,10 @@ public sealed record GrowthRule(GroundCover From, double Hours, GroundCover Beco
 /// <param name="Start">What the farm has at the start.</param>
 /// <param name="BlockedAlertMinutes">How long something may stand in a vehicle's way before the player is alerted.</param>
 /// <param name="Support">How combines and trailers meet.</param>
+/// <param name="BinSite">How vehicles take turns to unload.</param>
 /// <param name="StartCovers">What the fields start with, taken in turn by field number.</param>
 public sealed record PrototypeConfig(
-    DateOnly StartDate, int ForecastDays, DrivingRules Driving, GrainConfig Grain, ValueList<ImplementType> ImplementTypes, ValueList<VehicleType> VehicleTypes, FarmStart Start, ValueList<GroundCover> StartCovers, ValueList<GrowthRule> Growth, double BlockedAlertMinutes, SupportConfig Support)
+    DateOnly StartDate, int ForecastDays, DrivingRules Driving, GrainConfig Grain, ValueList<ImplementType> ImplementTypes, ValueList<VehicleType> VehicleTypes, FarmStart Start, ValueList<GroundCover> StartCovers, ValueList<GrowthRule> Growth, double BlockedAlertMinutes, SupportConfig Support, BinSiteConfig BinSite)
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
@@ -109,6 +110,8 @@ public sealed record PrototypeConfig(
         if (!IsPositive(Support.BehindMetres)) return $"'support' must have a positive 'behindMetres', got {Support.BehindMetres.ToString(Inv)}.";
         if (Support.GapPasses < 1) return $"'support' must have 'gapPasses' of at least 1, got {Support.GapPasses.ToString(Inv)}.";
         if (!(Support.FullShare > 0.5) || Support.FullShare > 1) return $"'support' must have a 'fullShare' above 0.5 and up to 1, got {Support.FullShare.ToString(Inv)}.";
+        if (BinSite.VehiclesAtOnce < 1) return $"'binSite' must have 'vehiclesAtOnce' of at least 1, got {BinSite.VehiclesAtOnce.ToString(Inv)}.";
+        if (!IsPositive(BinSite.MetresPerVehicle)) return $"'binSite' must have a positive 'metresPerVehicle', got {BinSite.MetresPerVehicle.ToString(Inv)}.";
         if (!(BlockedAlertMinutes >= 0) || !double.IsFinite(BlockedAlertMinutes)) return $"'blockedAlertMinutes' can't be negative, got {BlockedAlertMinutes.ToString(Inv)}.";
         if (StartCovers.Count == 0) return "'startCovers' is empty.";
         if (StartCovers.Contains(GroundCover.Unfarmed)) return "'startCovers' can't have a field start 'unfarmed'.";

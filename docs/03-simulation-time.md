@@ -26,6 +26,8 @@ Moving vehicles are never checked against each other. Vehicles that aren't worki
 
 Things standing still on a field do block work (07, Blocking). That needs no watching either: it changes only when something stops, leaves or claims a strip, and each of those is an event.
 
+Vehicles that wait in line to unload (07, Unloading in turn) aren't checked against each other either. Their places are worked out again only when one sets off to unload, joins the line or leaves it.
+
 This means no vehicle has to be watched continuously, so all movement can be predicted (see Clock model, Only predictable things).
 
 ## Simulation clock vs render clock
@@ -66,7 +68,7 @@ This points to a **discrete-event or variable-frequency** simulation architectur
 
 ## Clock model (decided, 2026-12-27)
 
-A discrete-event clock. The queue, player commands, driving, cancelling and re-planning are built. Trips have a constant speed on each surface so far, and driving across a field doesn't change its ground yet. Interrupting events, fuel and machines handing things over aren't built (05, Next steps). Numbers in this section are suggested starting points, not decisions (06, question 1).
+A discrete-event clock. The queue, player commands, driving, cancelling and re-planning are built. Trips have a constant speed on each surface so far, and driving across a field doesn't change its ground yet. Interrupting events and fuel aren't built. Numbers in this section are suggested starting points, not decisions (06, question 1).
 
 ### Events and time
 

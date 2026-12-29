@@ -9,13 +9,13 @@ namespace FarmGame.Core.Simulation;
 internal sealed class SupportWorker(Vehicle vehicle, FarmSimulation farm)
 {
     internal SupportWorker(SupportWorker other, Vehicle vehicle, FarmSimulation farm)
-        : this(vehicle, farm) => (Meets, StartMs, IsHauling) = (other.Meets, other.StartMs, other.IsHauling);
+        : this(vehicle, farm) => (Meets, StartMs) = (other.Meets, other.StartMs);
 
     /// <summary>The combine it is on its way to or stands at.</summary>
     public VehicleId? Meets { get; private set; }
 
     /// <summary>Whether it is taking its grain to the farmyard.</summary>
-    public bool IsHauling { get; private set; }
+    public bool IsHauling => vehicle.Activity.Step is SupportJob && vehicle.Unloading.IsUnderWay;
 
     /// <summary>When it started with the step.</summary>
     public long StartMs { get; private set; }
@@ -30,7 +30,7 @@ internal sealed class SupportWorker(Vehicle vehicle, FarmSimulation farm)
     public FarmImplement? Trailer => vehicle.Trailers().FirstOrDefault(t => !farm.Trailers.IsFull(t));
 
     /// <summary>It does something else now.</summary>
-    public void Reset() => (Meets, StartMs, IsHauling) = (null, 0, false);
+    public void Reset() => (Meets, StartMs) = (null, 0);
 
     /// <summary>The step is first in the queue.</summary>
     public void Begin(SupportJob step, long nowMs)
@@ -58,14 +58,6 @@ internal sealed class SupportWorker(Vehicle vehicle, FarmSimulation farm)
     public void Arrive(SupportJob step, long nowMs)
     {
         var isNeeded = IsNeeded(step);
-        if (IsHauling)
-        {
-            if (vehicle.TryEmptyNext(step, nowMs)) return;
-            IsHauling = false;
-            if (isNeeded) DriveToWait(step, farm.SupportWaiting.RouteBetweenCalls(vehicle, step, nowMs), nowMs);
-            else vehicle.FinishStep(nowMs);
-            return;
-        }
         if (vehicle.Trailers().Any(farm.Trailers.IsBeingFilled))
         {
             vehicle.Stand(step, WaitReason.Collecting, nowMs);
@@ -79,10 +71,17 @@ internal sealed class SupportWorker(Vehicle vehicle, FarmSimulation farm)
         else StandBy(step, WaitReason.NothingToCollect, nowMs);
     }
 
+    /// <summary>All its grain is at the bin site.</summary>
+    public void GoOnAfterUnloading(SupportJob step, long nowMs)
+    {
+        if (IsNeeded(step)) DriveToWait(step, farm.SupportWaiting.RouteBetweenCalls(vehicle, step, nowMs), nowMs);
+        else vehicle.FinishStep(nowMs);
+    }
+
     /// <summary>The combine it stands at has emptied its tank or gives up on it.</summary>
     public void Leave() => Meets = null;
 
-    internal IEnumerable<long> StateToHash() => [Meets?.Value ?? -1, StartMs, IsHauling ? 1 : 0];
+    internal IEnumerable<long> StateToHash() => [Meets?.Value ?? -1, StartMs];
 
     /// <summary>Stays where the combine it meets has stopped or will stop. False if that is elsewhere by now, or the combine doesn't need it any more.</summary>
     private bool TryCollect(SupportJob step, long nowMs)
@@ -149,12 +148,7 @@ internal sealed class SupportWorker(Vehicle vehicle, FarmSimulation farm)
     /// <summary>Takes what it has to the farmyard. Without any grain, the step is over.</summary>
     private void Haul(SupportJob step, long nowMs)
     {
-        if (!vehicle.HasGrain)
-        {
-            vehicle.FinishStep(nowMs);
-            return;
-        }
-        IsHauling = true;
-        vehicle.DriveToYard(step, nowMs);
+        if (vehicle.HasGrain) vehicle.Unloading.Begin(step, nowMs);
+        else vehicle.FinishStep(nowMs);
     }
 }
