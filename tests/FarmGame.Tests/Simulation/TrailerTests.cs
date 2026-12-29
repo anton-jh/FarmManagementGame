@@ -226,6 +226,23 @@ public sealed class TrailerTests
         Do(farm, new AddWaitForTrailer(Tractor));
     }
 
+    [Fact]
+    public void A_tractor_can_only_wait_for_its_trailer_where_its_queue_has_it_on_a_field()
+    {
+        var farm = new FarmSimulation(Map(), LargerConfig);
+        Do(farm, new AddAttachImplement(Tractor, Trailer1, Hitch));
+        AdvanceUntil(farm, () => farm.Vehicles[2].Steps.Count == 0);
+        Do(farm, new AddDriveToSpot(Tractor, Ripe, 550, 100));
+        var wait = new AddWaitForTrailer(Tractor);
+        const string notOnField = "Tractor 1 has to drive to a spot on a field first.";
+        Assert.Null(farm.ProblemWith(wait with { At = QueuePlace.End }));
+        Assert.Equal(notOnField, farm.ProblemWith(wait with { At = QueuePlace.Instead }));
+        Assert.Equal(notOnField, farm.ProblemWith(wait with { At = QueuePlace.Front }));
+
+        Do(farm, new AddDriveToFarmyard(Tractor));
+        Assert.Equal(notOnField, farm.ProblemWith(wait with { At = QueuePlace.End }));
+    }
+
     [Theory]
     [InlineData(1_000, new long[] { 400, 300 }, 700)]
     [InlineData(500, new long[] { 400, 300 }, 500)]

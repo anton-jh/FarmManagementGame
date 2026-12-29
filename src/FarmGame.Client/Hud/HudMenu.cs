@@ -2,12 +2,12 @@ using Godot;
 
 namespace FarmGame.Client.Hud;
 
-/// <param name="Timing">Finds when the order takes effect if it is chosen now. Null for something that adds nothing to a queue.</param>
+/// <param name="Timing">When the order takes effect. Null for something that adds nothing to a queue.</param>
 /// <param name="IsChecked">Null for an item without a check mark.</param>
 /// <param name="Job">Finds, once it was chosen, the job it was about, for other vehicles to be given too. Null for something that isn't about a job.</param>
-public sealed record HudMenuItem(string Text, Action Chosen, Func<OrderTiming>? Timing = null, bool? IsChecked = null, Func<GrabbedJob?>? Job = null);
+public sealed record HudMenuItem(string Text, Action Chosen, OrderTiming? Timing = null, bool? IsChecked = null, Func<GrabbedJob?>? Job = null);
 
-/// <summary>Menus whose items are found when they open. An item always does what it said when it was shown.</summary>
+/// <summary>Menus whose items are found when they open, and again when the keys for orders change. An item always does what it said when it was shown.</summary>
 public static class HudMenu
 {
     public static MenuButton Create(string text, string tooltip, Func<IEnumerable<HudMenuItem>> items)
@@ -20,18 +20,15 @@ public static class HudMenu
     }
 
     /// <summary>Opens a menu at a place on the screen, which is gone once it closes.</summary>
-    public static void Open(Node owner, Vector2 at, IReadOnlyList<HudMenuItem> items)
+    /// <param name="items">Finds what can be done with the keys held then.</param>
+    public static void Open(Node owner, Vector2 at, Func<IEnumerable<HudMenuItem>> items)
     {
-        if (items.Count == 0) return;
-        var popup = new OrderPopup(items);
+        var popup = new OrderPopup((Vector2I)at, items);
         owner.AddChild(popup);
-        Fill(popup, items);
-        popup.IndexPressed += index => items[(int)index].Chosen();
-        popup.PopupHide += popup.QueueFree;
-        popup.Popup(new Rect2I((Vector2I)at, Vector2I.Zero));
+        popup.Open();
     }
 
-    private static void Fill(PopupMenu popup, IReadOnlyList<HudMenuItem> items)
+    public static void Fill(PopupMenu popup, IReadOnlyList<HudMenuItem> items)
     {
         popup.Clear();
         for (var i = 0; i < items.Count; i++)
@@ -47,11 +44,11 @@ public static class HudMenu
         ShowTimings(popup, items);
     }
 
-    /// <summary>Shows for every item when it would take effect. The edge is that of the first that does.</summary>
-    public static void ShowTimings(PopupMenu popup, IReadOnlyList<HudMenuItem> items)
+    /// <summary>Shows for every item when it takes effect. The edge is that of the first that does.</summary>
+    private static void ShowTimings(PopupMenu popup, IReadOnlyList<HudMenuItem> items)
     {
-        popup.ThemeTypeVariation = items.FirstOrDefault(i => i.Timing is not null)?.Timing is { } first ? HudTheme.MenuOf(first()) : "";
+        popup.ThemeTypeVariation = items.FirstOrDefault(i => i.Timing is not null)?.Timing is { } first ? HudTheme.MenuOf(first) : "";
         for (var i = 0; i < items.Count; i++)
-            if (items[i].Timing is { } timing) popup.SetItemIcon(i, OrderMark.Icon(timing(), popup));
+            if (items[i].Timing is { } timing) popup.SetItemIcon(i, OrderMark.Icon(timing, popup));
     }
 }

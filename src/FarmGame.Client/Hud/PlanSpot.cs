@@ -6,11 +6,9 @@ namespace FarmGame.Client.Hud;
 /// <summary>A place in a vehicle's queue where something can be dropped. It stays with the step it is in front of when others get done.</summary>
 /// <param name="Before">Null for the end of the queue.</param>
 /// <param name="WaitUntilMs">The time to wait for first, if it is well after everything in the queue.</param>
-public sealed record PlanSpot(Vehicle Vehicle, VehicleStep? Before, long? WaitUntilMs = null) : OrderSpot(Vehicle)
+public sealed record PlanSpot(Vehicle Vehicle, VehicleStep? Before, long? WaitUntilMs = null) : OrderSpot(Vehicle, OrderTiming.Planned)
 {
     private const long WaitGridMs = 15 * 60_000;
-
-    public override OrderTiming Timing => OrderTiming.Planned;
 
     public override QueuePlace.InQueue Place => Before is null ? QueuePlace.End : new QueuePlace.InQueue(IndexWithout(null));
 

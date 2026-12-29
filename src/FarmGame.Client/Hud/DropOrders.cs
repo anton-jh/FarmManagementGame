@@ -62,7 +62,7 @@ public sealed class DropOrders(FarmSimulation simulation, PlayerOrders orders, S
         {
             _ when job.Field.Job(job.Id) is null => null,
             JobRole.Work => CanWork(at) ? new JoinJob(vehicle, field, job.Id) : null,
-            JobRole.Support => at.HasTrailer && IsHarvested(job) ? new AddSupportJob(vehicle, field, job.Id) : null,
+            JobRole.Support => new AddSupportJob(vehicle, field, job.Id) { At = at.Place } is var support && simulation.ProblemWith(support) is null ? support : null,
             JobRole.WaitFor => new AddWaitForJob(vehicle, field, job.Id),
             _ => throw new ArgumentOutOfRangeException(nameof(role), role, null),
         };
@@ -87,8 +87,6 @@ public sealed class DropOrders(FarmSimulation simulation, PlayerOrders orders, S
         HudMenuItem NewJob(string text, JobStart start) => JobItem(text, new AddJob(vehicle, id, start), at, () => new GrabbedJob(field.Jobs[^1], JobRole.Work));
     }
 
-    private bool IsHarvested(FieldJob job) => simulation.Vehicles.Any(v => v.Tank is not null && v.Steps.Any(s => s is WorkField work && work.Job == job.Id));
-
     /// <summary>Every place an implement fits, and what would make way for it. If something else would stay attached, that can come off first.</summary>
     private List<HudMenuItem> ToAttach(OrderSpot at, FarmImplement subject)
     {
@@ -98,11 +96,11 @@ public sealed class DropOrders(FarmSimulation simulation, PlayerOrders orders, S
         var items = places.Select(place =>
         {
             var instead = mounted.At(place) is { } taken ? $" instead of {taken.Implement.Name}" : "";
-            return new HudMenuItem($"{(places.Count == 1 ? "Attach" : HudText.Name(place, simulation))}{instead}", () => spotOrders.Give(at, spot => Attach(place, spot) with { At = spot.Place }), () => at.Timing);
+            return new HudMenuItem($"{(places.Count == 1 ? "Attach" : HudText.Name(place, simulation))}{instead}", () => spotOrders.Give(at, spot => Attach(place, spot) with { At = spot.Place }), at.Timing);
         }).ToList();
         var ownPlaces = places.Where(p => p.Carrier is null && mounted.With(implement, p).Items.Count > 1).ToList();
         items.AddRange(ownPlaces.Select(place =>
-            new HudMenuItem($"Detach all, then attach{(ownPlaces.Count == 1 ? "" : $": {HudText.Name(place, simulation)}")}", () => spotOrders.Give(at, spot => CombinedOrders.DetachAll(vehicle, spot.Place, Attach(place, spot))), () => at.Timing)));
+            new HudMenuItem($"Detach all, then attach{(ownPlaces.Count == 1 ? "" : $": {HudText.Name(place, simulation)}")}", () => spotOrders.Give(at, spot => CombinedOrders.DetachAll(vehicle, spot.Place, Attach(place, spot))), at.Timing)));
         return items;
 
         // What comes later waits until nobody has it.
@@ -132,7 +130,7 @@ public sealed class DropOrders(FarmSimulation simulation, PlayerOrders orders, S
             // The step is the last one by then.
             if (to.WaitUntilMs is { } untilMs) commands.Add(new AddWaitUntil(to.Vehicle.Id, untilMs) { At = new QueuePlace.InQueue(to.Vehicle.Steps.Count - (isOwn ? 1 : 0)) });
             orders.Give(commands);
-        }, () => to.Timing)];
+        }, to.Timing)];
     }
 
     private static (double X, double Y)? SpotOn(FarmField field, (double X, double Y)? spot) => spot is var (x, y) && field.Has(x, y) ? (x, y) : null;
@@ -141,8 +139,8 @@ public sealed class DropOrders(FarmSimulation simulation, PlayerOrders orders, S
     private HudMenuItem JobItem(string text, StepCommand command, OrderSpot at, Func<GrabbedJob> given)
     {
         GrabbedJob? job = null;
-        return new HudMenuItem(text, () => job = spotOrders.Give(at, spot => command with { At = spot.Place }) ? given() : null, () => at.Timing, Job: at is PlanSpot ? () => job : null);
+        return new HudMenuItem(text, () => job = spotOrders.Give(at, spot => command with { At = spot.Place }) ? given() : null, at.Timing, Job: at is PlanSpot ? () => job : null);
     }
 
-    private HudMenuItem Item(string text, StepCommand command, OrderSpot at) => new(text, () => spotOrders.Give(at, spot => command with { At = spot.Place }), () => at.Timing);
+    private HudMenuItem Item(string text, StepCommand command, OrderSpot at) => new(text, () => spotOrders.Give(at, spot => command with { At = spot.Place }), at.Timing);
 }

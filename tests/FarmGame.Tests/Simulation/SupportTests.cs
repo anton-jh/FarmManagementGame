@@ -165,6 +165,19 @@ public sealed class SupportTests
         Assert.Equal("Tractor 1 won't have a trailer then.", farm.Apply(new AddSupportJob(Tractor, Ripe, Harvest)));
     }
 
+    [Fact]
+    public void A_tractor_can_only_support_where_its_queue_gives_it_a_trailer()
+    {
+        var farm = new FarmSimulation(Map(), LargerConfig);
+        Do(farm, new AddJob(Combine, Ripe));
+        Do(farm, new AddAttachImplement(Tractor, Trailer1, Hitch));
+        var support = new AddSupportJob(Tractor, Ripe, Harvest);
+        Assert.Null(farm.ProblemWith(support with { At = QueuePlace.End }));
+        Assert.Null(farm.ProblemWith(support with { At = new QueuePlace.First(farm.LastStep) }));
+        Assert.Equal("Tractor 1 won't have a trailer then.", farm.ProblemWith(support with { At = QueuePlace.Instead }));
+        Assert.Equal("Tractor 1 won't have a trailer then.", farm.ProblemWith(support with { At = QueuePlace.Front }));
+    }
+
     private static FarmSimulation Play(long endMs, Func<long> step)
     {
         var farm = Supported(2, 2);

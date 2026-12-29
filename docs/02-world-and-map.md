@@ -226,6 +226,7 @@ An overlay is information the player turns on: ground cover or height. More foll
   | Planned: where it is put in the planning view | | Blue, dashed | Clock |
 
   - Menus, the tag beside the cursor and the target while dragging show this, and follow the keys.
+  - Menus offer what the vehicle can do at that place in its queue, with the implements it has by then. The choices change with the keys while a menu is open. If there is nothing to do with the keys held, it says so.
   - The planning view has a blue top edge. Its button is blue while it is open.
 - **Several orders with Ctrl** follow each other until it is let go: the first starts at once, and each goes right behind the one before. Each vehicle has its own row of them.
 - **Asking first:** an order that would replace field work, a support job or more than one step asks, and lists what will be lost. A single errand is replaced without asking.

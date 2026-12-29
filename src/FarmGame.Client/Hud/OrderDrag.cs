@@ -106,7 +106,7 @@ public sealed partial class OrderDrag : Control
         var at = GetViewport().GetMousePosition();
         var (target, items) = Find(inHand, at);
         Target = target;
-        ShowTiming(items.Count > 0 ? items[0].Timing?.Invoke() : null);
+        ShowTiming(items.Count > 0 ? items[0].Timing : null);
         _name.Text = NameOf(inHand);
         _what.Visible = target is not null;
         if (target is not null) _what.Text = items.Count == 1 && target is not (FieldPixels or PlanSpot) ? $"{items[0].Text}: {NameOf(target)}" : NameOf(target);
@@ -116,9 +116,10 @@ public sealed partial class OrderDrag : Control
 
     private void Drop(object inHand, Vector2 at)
     {
-        var (_, items) = Find(inHand, at);
+        var spot = _spotAt(at);
+        var (target, items) = Find(inHand, at);
         if (items.Count == 1) Choose(items[0]);
-        else if (items.Count > 1) HudMenu.Open(this, at, items.Select(i => i with { Chosen = () => Choose(i) }).ToList());
+        else if (items.Count > 1) HudMenu.Open(this, at, () => _orders.At(inHand, target!, spot).Select(i => i with { Chosen = () => Choose(i) }));
     }
 
     private void Choose(HudMenuItem item)

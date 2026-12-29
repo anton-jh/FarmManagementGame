@@ -96,7 +96,7 @@ public sealed partial class PlanPanel : PanelContainer
 
         _addHeading.Text = selected is { } place ? $"Add after {HudText.Name(vehicle.Steps[place], _simulation)}" : "Add at the end";
         var spot = SpotToAdd(vehicle);
-        (_addEmpty.Visible, _addWait.Visible) = (spot.CanCarryGrain, spot.HasTrailer);
+        (_addEmpty.Visible, _addWait.Visible) = (spot.CanCarryGrain, _simulation.ProblemWith(new AddWaitForTrailer(vehicle.Id) { At = spot.Place }) is null);
     }
 
     private void ShowState(Vehicle vehicle)
@@ -156,15 +156,13 @@ public sealed partial class PlanPanel : PanelContainer
             {
                 var text = places.Count == 1 ? implement.Name : $"{implement.Name}: {HudText.Name(place, _simulation)}";
                 if (_simulation.HolderOf(implement.Id) is { } holder) text += $" ({holder.Name})";
-                yield return new HudMenuItem(text, () => Add(v => new AddAttachImplement(v.Id, implement.Id, place)), Planned);
+                yield return new HudMenuItem(text, () => Add(v => new AddAttachImplement(v.Id, implement.Id, place)), OrderTiming.Planned);
             }
         }
     }
 
     private IEnumerable<HudMenuItem> ToDetach() =>
-        _planning.Vehicle is { } vehicle ? SpotToAdd(vehicle).Mounted.Items.Select(i => new HudMenuItem(i.Implement.Name, () => Add(v => new AddDetachImplement(v.Id, i.Implement.Id)), Planned)) : [];
-
-    private static OrderTiming Planned() => OrderTiming.Planned;
+        _planning.Vehicle is { } vehicle ? SpotToAdd(vehicle).Mounted.Items.Select(i => new HudMenuItem(i.Implement.Name, () => Add(v => new AddDetachImplement(v.Id, i.Implement.Id)), OrderTiming.Planned)) : [];
 
     private void Give(Func<Vehicle, Command> command)
     {

@@ -17,16 +17,15 @@ public sealed partial class SpotOrders : Control
         MouseFilter = MouseFilterEnum.Ignore;
     }
 
-    /// <summary>The place that the keys say.</summary>
-    public DirectSpot Direct(Vehicle vehicle) => new(vehicle, _chain);
+    /// <summary>The place that the keys held now say.</summary>
+    public DirectSpot Direct(Vehicle vehicle) => new(vehicle, OrderMark.ByKeys, _chain);
 
     /// <param name="order">Finds the order for a place, which can be another one if the player chooses that when asked.</param>
     /// <param name="canBeLast">Whether to offer that when asking.</param>
     /// <returns>Whether it was given right away.</returns>
     public bool Give(OrderSpot at, Func<OrderSpot, QueueCommand> order, bool canBeLast = true)
     {
-        if (at is not DirectSpot direct) return _orders.Give(order(at));
-        var now = direct with { Chosen = direct.Timing };
+        if (at is not DirectSpot now) return _orders.Give(order(at));
         var command = order(now);
         // One that is refused anyway needs no question.
         var costs = _simulation.ProblemWith(command) is null ? CostsOf(command) : [];
@@ -34,10 +33,10 @@ public sealed partial class SpotOrders : Control
 
         var replaces = now.Timing == OrderTiming.Replace && OrderCosts.Replacing(now.Vehicle).Count > 0;
         var choices = new List<DialogChoice> { new(replaces ? "Replace" : "Take it", default, () => GiveNow(now, order)) };
-        if (replaces) choices.Add(new DialogChoice("Do first", KeyModifierMask.MaskCtrl, () => GiveNow(now with { Chosen = OrderTiming.First }, order)));
+        if (replaces) choices.Add(new DialogChoice("Do first", KeyModifierMask.MaskCtrl, () => GiveNow(now with { Timing = OrderTiming.First }, order)));
         if (canBeLast)
         {
-            var last = now with { Chosen = OrderTiming.Last };
+            var last = now with { Timing = OrderTiming.Last };
             choices.Add(new DialogChoice("Do last", KeyModifierMask.MaskShift, () => GiveNow(last, order), IsPossible: _simulation.ProblemWith(order(last)) is null));
         }
         HudDialog.Ask(this, replaces ? $"Replace what {now.Vehicle.Name} has to do?" : "Take the implement?", costs, choices);

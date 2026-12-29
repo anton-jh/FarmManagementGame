@@ -8,19 +8,19 @@ namespace FarmGame.Client.Hud;
 public sealed partial class VehicleMenu(FarmSimulation simulation, PlayerOrders orders, SpotOrders spotOrders, FarmyardOrders farmyard) : Control
 {
     /// <param name="at">Where on the screen.</param>
-    public void Open(Vehicle vehicle, Vector2 at) => HudMenu.Open(this, at, ToDoNow(vehicle).ToList());
+    public void Open(Vehicle vehicle, Vector2 at) => HudMenu.Open(this, at, () => ToDoNow(vehicle));
 
     /// <param name="step">What was clicked in its row, or null for none. New steps go right behind it, or else to the end of the queue.</param>
     /// <param name="at">Where on the screen.</param>
-    public void OpenPlan(Vehicle vehicle, StepId? step, Vector2 at) => HudMenu.Open(this, at, ToPlan(vehicle, step).ToList());
+    public void OpenPlan(Vehicle vehicle, StepId? step, Vector2 at) => HudMenu.Open(this, at, () => ToPlan(vehicle, step));
 
     private IEnumerable<HudMenuItem> ToDoNow(Vehicle vehicle)
     {
         var spot = spotOrders.Direct(vehicle);
         foreach (var item in ToContinue(vehicle).Concat(farmyard.Visit(spot)).Concat(farmyard.DetachAll(spot))) yield return item;
-        if (vehicle.StandsAt is not null && spot.HasTrailer)
-            yield return new HudMenuItem("Wait until the trailer is full or the harvest done", () => spotOrders.Give(spot, at => new AddWaitForTrailer(vehicle.Id) { At = at.Place }), () => spot.Timing);
-        yield return new HudMenuItem("Free up", () => LoseQueue(vehicle, $"Free up {vehicle.Name}?", "Free up", () => orders.Give(CombinedOrders.FreeUp(vehicle))), () => OrderTiming.Replace);
+        if (simulation.ProblemWith(new AddWaitForTrailer(vehicle.Id) { At = spot.Place }) is null)
+            yield return new HudMenuItem("Wait until the trailer is full or the harvest done", () => spotOrders.Give(spot, at => new AddWaitForTrailer(vehicle.Id) { At = at.Place }), spot.Timing);
+        yield return new HudMenuItem("Free up", () => LoseQueue(vehicle, $"Free up {vehicle.Name}?", "Free up", () => orders.Give(CombinedOrders.FreeUp(vehicle))), OrderTiming.Replace);
         foreach (var item in ToClear(vehicle)) yield return item;
     }
 
