@@ -1,6 +1,6 @@
 # Which Farming Variables Belong in the Game
 
-**Status: Considered (2026-12-29).** This is a proposal. Nothing here is decided, and 04 and 04a are unchanged. Where this doc differs from them, it is a suggestion to change them.
+**Status: Considered (2026-12-29),** except for the points under Decided. A new soil and crop spec will be based on this and replace 04a. Until then, 04 and 04a are unchanged.
 
 How to read the claims:
 
@@ -8,12 +8,22 @@ How to read the claims:
 - Other agronomic statements are general knowledge and unverified. They need checking before they become numbers in the model.
 - Prototype results come from a throwaway test with made-up prices. They test the design, not the agronomy.
 
+## Decided (2026-12-29)
+
+- **Region:** north-west Europe.
+- **Rules are mostly visible to the player,** at least indirectly. The player must not be able to calculate the best strategy from them.
+- **Yield breakdown:** field totals are always shown. Maps for each cause need yield mapping on the combine.
+- **Measuring tools,** such as yield mapping and soil analysis, can be gated behind progression, once the game has it.
+- **Length:** a typical game lasts 10–20 farm years, but the model must also hold up in much longer ones.
+- **Livestock** is out of scope for now. Manure is something to buy.
+- **A new soil and crop spec replaces 04a,** based on this proposal.
+
 ## Conclusion
 
 - **The worry is justified, but the cause isn't the computing cost.** The soil spec (04a) has too many hidden values for a player to tell apart, has no crop model to turn soil into yield, and leaves explaining things to its last phase.
 - **The core idea of 04a is right:** state that changes continuously, tools whose effect depends on soil moisture, and mistakes that show up months later. Keep that.
 - **Build the crop model so that it explains itself.** Each day, named *brakes* slow the crop, and every kilogram lost is booked to the brake that took it. The sum is always exact, so the harvest report needs no guesswork.
-- **Hide the state, never the rules.** The player can always look up what wheat needs. What they have to find out is what is in the field, and what the weather will do.
+- **Show the rules, but don't hand over the answer.** The player can look up what wheat needs, in words and rough ranges. What they have to find out is what is in the field, and what the weather will do.
 - **Track fewer, bigger things:** 15 variables in the core, about 17 later, and a list of things to leave out on purpose.
 - **Three changes to 04a matter most:** merge clod size, fines and cementation into one *tilth* value; keep structure only where it drives a decision instead of in all four layers; and replace the per-species weed arrays with two weed groups.
 
@@ -66,10 +76,10 @@ Clicking *Thin stand* would open its map and its reason, for example: "Cloddy se
 
 - **Looking at the ground.** The free, always available source. Wet soil is dark, clods are visible, hungry crops are pale, and wheel tracks show.
 - **Spade test.** Click a spot to see the soil at three depths in words: dry, crumbly, plastic, waterlogged; loose, firm, compacted. Farmers have a real version of this [2].
-- **Job preview.** Before confirming a pass, show the expected before and after for the ground it covers, and the share that is too wet. It uses the same rules as the simulation, run on a copy.
-- **Expected yield.** A range for every growing crop, with its brakes and what is still at risk. The width of the range comes from the weather still to come.
+- **Job preview.** Before confirming a pass, show the expected before and after for the ground it covers, and the share that is too wet. It uses the same rules as the simulation, run on a copy. It describes the soil after the pass and never predicts yield or profit, so it can't be used to search for the best plan.
+- **Expected yield.** A range for every growing crop, with its brakes and what is still at risk. The width of the range comes from the weather still to come. It counts only the work done so far, not planned jobs, for the same reason as the preview.
 - **Forecast.** Good for a few days, vague after that. It includes a line for *when will this field be fit to work*.
-- **Crop handbook.** What each crop needs, with the real thresholds. Always open.
+- **Crop handbook.** What each crop needs, in words and rough ranges, not formulas. Always open.
 
 **After harvest**
 
@@ -86,6 +96,28 @@ Clicking *Thin stand* would open its map and its reason, for example: "Cloddy se
 - satellite greenness map
 - penetrometer survey
 - yield mapping on the combine. Without it, there is only a field average from the weighbridge
+
+### Why the best strategy can't be calculated
+
+Open rules are safe as long as the answer depends on things the player can't know or can't do all at once:
+
+- **Weather to come.** The forecast fades after a few days, and seasons differ in character.
+- **The field itself.** Fields have traits that show only through measuring and experience, and measurements have a margin of error.
+- **Competition for time.** Every field wants the same dry days. The best plan for one field is rarely the best for the farm.
+- **Years that affect each other.** What pays this year can cost later, as with compaction and weeds.
+- **Prices** that move after the decision.
+
+Two tools could undo this, so they are limited:
+
+- **The job preview** shows the soil, not the yield.
+- **The "what if" replay** works only after harvest, on weather that won't come back.
+
+This can be tested automatically: no fixed plan may come close to a plan that reacts to the weather, and the best fixed plan must differ between fields. The prototype doesn't pass yet. On heavy soil the best fixed drilling plan fell well short of choosing with hindsight, but on light soil it came within 3%, and it was the same plan on both.
+
+### Long games
+
+- Slow values must settle at a level that depends on how the land is farmed. They must not climb or fall for ever.
+- Yield maps for every year would grow without limit. Keep maps for recent years and field totals for older ones.
 
 ## Tests a variable must pass
 
@@ -373,15 +405,6 @@ Each step is playable and explained from the first day.
 4. **The long game.** Soil life, drainage, pH, resistance, bought measurements, variable rate, what-if replay.
 
 Crops that ask different questions: winter wheat (the standard), spring barley (beats grass weeds, short season), oilseed rape (early drilling, clashes with harvest), beans (leave nitrogen behind, low income).
-
-## Questions
-
-1. **Which region?** This proposal assumes north-west Europe, which is also what 04a's examples suggest. A dry or hot region changes which variables matter. Keep it?
-2. **May the rules be fully open?** CLAUDE.md says not to explain hidden mechanics outright. Change that to *hide the state, never the rules*?
-3. **Is the full breakdown always available?** Suggested: field totals always, and maps per cause only with yield mapping on the combine.
-4. **How many farm years should a typical game last?** It decides how fast slow variables have to move. Assumed here: 10–20.
-5. **Are livestock and manure in scope?** Suggested: no livestock, and manure as something to buy.
-6. **Should a new soil and crop spec replace 04a,** based on this proposal?
 
 ## Sources
 

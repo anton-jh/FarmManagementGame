@@ -20,7 +20,7 @@ The reference point is Farming Simulator, as a baseline to beat on agronomic and
 | 05-roadmap | Current status, the four implementation phases, eventual simulation scope |
 | 06-open-questions | Unresolved design-level questions |
 | 07-vehicles-and-jobs | Vehicles, implements, how the player plans jobs, driving, vehicles working together, the timeline as a forecast |
-| 08-variables-proposal | Proposal, not decided: which soil, crop, weed, disease and weather variables belong in the game, which don't, and how yield is explained to the player |
+| 08-variables-proposal | Basis for the spec that will replace 04a. Mostly a proposal, with some points decided: which soil, crop, weed, disease and weather variables belong in the game, which don't, and how yield is explained to the player |
 
 ## Status at a glance
 

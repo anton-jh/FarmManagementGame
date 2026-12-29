@@ -57,7 +57,7 @@ Most validation scenarios end in emergence, rooting, drought stress or yield. No
 - Which soil values does the crop model consume?
 - Crop state is per pixel (02). How is it brought up to date without updating every pixel every tick?
 
-08-variables-proposal suggests answers. They are not decided.
+08-variables-proposal suggests answers, and a new spec will be based on it.
 
 ## 5. ECS adoption
 

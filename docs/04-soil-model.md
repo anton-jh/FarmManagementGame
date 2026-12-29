@@ -1,5 +1,7 @@
 # Soil Simulation Model
 
+**A new soil and crop spec will replace 04a** (decided, 2026-12-29). It will be based on 08-variables-proposal.
+
 The full spec is **04a-soil-implement-effects-spec**. This doc is a guide to it and a list of issues found when reviewing it. Edits made to the spec after upload are logged at the bottom.
 
 The spec's numbers are tuning starting points, not measured values (spec intro).
