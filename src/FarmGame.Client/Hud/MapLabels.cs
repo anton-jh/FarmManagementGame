@@ -159,7 +159,7 @@ public sealed partial class MapLabels : Control
             var entry = _entries[i];
             var isOnMap = entry.Subject switch
             {
-                Vehicle { ParkedIn: not null } or FarmImplement { LeftAt: null } => false,
+                Vehicle or FarmImplement => _view.OnMap(entry.Subject) == entry.Subject,
                 _ => true,
             };
             entry.Label.Visible = isOnMap;

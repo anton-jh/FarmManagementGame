@@ -35,17 +35,17 @@ public sealed partial class VehicleView : Node3D
         for (var i = 0; i < _vehicles.Count; i++)
         {
             var vehicle = _simulation.Vehicles[i];
-            _vehicles[i].Visible = vehicle.ParkedIn is null;
+            _vehicles[i].Visible = OnMap(vehicle) is not null;
             if (_vehicles[i].Visible) _vehicles[i].Transform = Place(vehicle.PoseAt(_simulation.NowMs));
         }
         for (var i = 0; i < _implements.Count; i++)
         {
             var implement = _simulation.Implements[i];
-            var holder = _simulation.HolderOf(implement.Implement.Id);
-            _implements[i].Visible = holder is null ? implement.LeftAt is not null : holder.ParkedIn is null;
-            if (!_implements[i].Visible) continue;
-            var place = Place(PoseOf((object?)holder ?? implement));
-            _implements[i].Transform = holder is null ? place : place.TranslatedLocal(new Vector3(0, 0, MachineModels.BehindMetres(holder.Mounted, implement.Implement.Id)));
+            var onMap = OnMap(implement);
+            _implements[i].Visible = onMap is not null;
+            if (onMap is null) continue;
+            var place = Place(PoseOf(onMap));
+            _implements[i].Transform = onMap is Vehicle holder ? place.TranslatedLocal(new Vector3(0, 0, MachineModels.BehindMetres(holder.Mounted, implement.Implement.Id))) : place;
         }
     }
 
@@ -63,6 +63,15 @@ public sealed partial class VehicleView : Node3D
         }
     }
 
+    /// <summary>What a vehicle or implement is part of on the map now: an attached implement is part of its vehicle, and anything else is by itself. Null for what is in a farmyard.</summary>
+    public object? OnMap(object vehicleOrImplement) => vehicleOrImplement switch
+    {
+        Vehicle vehicle => vehicle.ParkedIn is null ? vehicle : null,
+        FarmImplement implement when _simulation.HolderOf(implement.Implement.Id) is { } holder => OnMap(holder),
+        FarmImplement implement => implement.LeftAt is null ? null : implement,
+        _ => throw NotAMachine(vehicleOrImplement),
+    };
+
     /// <summary>The <see cref="Vehicle"/> or standing <see cref="FarmImplement"/> under a screen position, if any. An attached implement counts as its vehicle.</summary>
     public object? At(Camera3D camera, Vector2 screen)
     {
@@ -71,17 +80,13 @@ public sealed partial class VehicleView : Node3D
         var nearestPx = float.PositiveInfinity;
         var nearestIsUnder = false;
         for (var i = 0; i < _vehicles.Count; i++) Consider(_vehicles[i], _simulation.Vehicles[i]);
-        for (var i = 0; i < _implements.Count; i++)
-        {
-            var implement = _simulation.Implements[i];
-            Consider(_implements[i], (object?)_simulation.HolderOf(implement.Implement.Id) ?? implement);
-        }
+        for (var i = 0; i < _implements.Count; i++) Consider(_implements[i], _simulation.Implements[i]);
         return nearest;
 
         // What is right under the position comes before what is only close to it.
-        void Consider(MeshInstance3D node, object subject)
+        void Consider(MeshInstance3D node, object machine)
         {
-            if (!node.Visible) return;
+            if (!node.Visible || OnMap(machine) is not { } subject) return;
             var box = node.GetAabb();
             var distancePx = camera.UnprojectPosition(node.Transform * box.GetCenter()).DistanceTo(screen);
             var toNode = node.Transform.AffineInverse();
@@ -92,7 +97,7 @@ public sealed partial class VehicleView : Node3D
         }
     }
 
-    /// <summary>The corners, in map pixels, of a box on the ground around a vehicle with everything attached to it, or around an implement that stands on a field.</summary>
+    /// <summary>The corners, in map pixels, of a box on the ground around a vehicle with everything attached to it, or around an implement that stands on a field. It has to be what <see cref="OnMap"/> gives.</summary>
     /// <param name="minMetres">The box is at least this long and wide.</param>
     public void BoxAround(object vehicleOrImplement, float minMetres, Span<Vector2> cornersPx)
     {

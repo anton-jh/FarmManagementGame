@@ -203,6 +203,7 @@ An overlay is information the player turns on: ground cover or height. More foll
   - Below that are what it does now, its grain, and a short list of what comes next. A button opens the planning view for it.
 - **Hovering:** what a click would select is outlined on the map, and its label is highlighted (decided, 2026-12-28).
   - An attached implement counts as part of its vehicle, and a label as what it is about.
+  - What is in a farmyard has no outline, also while something is dragged to its card.
   - The outline is equally wide on screen at any zoom, and never too small to see.
 - **Labels:**
   - Vehicles have one with what they are doing and, while they work, when they are done. Those that wait in line to unload have one too (07, Unloading in turn).
