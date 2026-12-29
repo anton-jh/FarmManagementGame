@@ -25,10 +25,10 @@ internal sealed class SupportWaiting(FarmSimulation farm)
     public Route RouteBetweenCalls(Vehicle vehicle, SupportJob step, long nowMs) =>
         HarvestedSpot(vehicle, step, nowMs) is { } spot ? vehicle.RouteTo(spot, nowMs) : RouteBeforeCalls(vehicle, step, nowMs);
 
-    /// <summary>The way to where a vehicle is to wait for its first call: outside the field if there is a place for it.</summary>
+    /// <summary>The way to where a vehicle is to wait for its first call: on the way in to where the harvest is, outside the field if there is a place for it.</summary>
     public Route RouteBeforeCalls(Vehicle vehicle, SupportJob step, long nowMs)
     {
-        var way = farm.Routes(nowMs).WayInto(step.Field, vehicle.Speeds);
+        var way = farm.Routes(nowMs).WayInto(step.Field, CellsAtFront(step, nowMs), vehicle.Speeds);
         if (way.FieldBefore is { } edge)
         {
             var fieldBefore = farm.TravelGraph.FieldAt(edge);
@@ -38,18 +38,43 @@ internal sealed class SupportWaiting(FarmSimulation farm)
         return vehicle.RouteToRoadOf(way, nowMs);
     }
 
+    /// <summary>How far a harvest has got across its field.</summary>
+    /// <param name="FinishedTo">How far across all ground is finished.</param>
+    /// <param name="Pass">How far across a pass of the widest combine reaches.</param>
+    private readonly record struct Front(FieldJob Harvest, long FinishedTo, double Pass);
+
+    /// <summary>Null if the harvest is gone.</summary>
+    private Front? FrontOf(SupportJob step, long nowMs)
+    {
+        var field = farm.Field(step.Field)!;
+        if (field.Job(step.Job) is not { } harvest) return null;
+        field.BringUpToDate(nowMs);
+        return new Front(harvest, Math.Min(harvest.FinishedTo, field.Lines.Whole.AcrossTo), field.WidestPassMetres(harvest) * field.Lines.UnitsPerMetre);
+    }
+
+    /// <summary>The travel graph's cells around where a harvest is: its newest finished passes and the next one to finish.</summary>
+    private HashSet<int> CellsAtFront(SupportJob step, long nowMs)
+    {
+        var cells = new HashSet<int>();
+        if (FrontOf(step, nowMs) is not { } front) return cells;
+        var from = front.FinishedTo - (long)(farm.SupportRules.GapPasses * front.Pass);
+        foreach (var pixel in farm.Field(step.Field)!.Lines.Between(from, front.FinishedTo + (long)front.Pass))
+        {
+            var (y, x) = Math.DivRem(pixel, farm.World.WidthPx);
+            if (farm.TravelGraph.CellAt(x, y) is var cell and >= 0) cells.Add(cell);
+        }
+        return cells;
+    }
+
     /// <summary>
     /// A spot on the newest finished pass of a harvest, as near along it as possible and apart from everything else that
     /// stands there. Further back if that pass has no room. Null if there is no such ground that nobody else has claimed.
     /// </summary>
     private FieldSpot? HarvestedSpot(Vehicle vehicle, SupportJob step, long nowMs)
     {
+        if (FrontOf(step, nowMs) is not var (harvest, finishedTo, pass)) return null;
         var field = farm.Field(step.Field)!;
-        if (field.Job(step.Job) is not { } harvest) return null;
-        field.BringUpToDate(nowMs);
         var lines = field.Lines;
-        var pass = field.WidestPassMetres(harvest) * lines.UnitsPerMetre;
-        var finishedTo = Math.Min(harvest.FinishedTo, lines.Whole.AcrossTo);
         var next = field.JobAfter(harvest);
         var taken = TakenOn(step.Field, vehicle).ToList();
         var pose = vehicle.PoseAt(nowMs);

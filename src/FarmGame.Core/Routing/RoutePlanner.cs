@@ -97,13 +97,16 @@ internal sealed class RoutePlanner
         return Build(from, at, vertices, new GroundPlace(cell.X, cell.Y), null, speeds);
     }
 
-    /// <summary>The way into a field from the first farmyard.</summary>
-    public WayIn WayInto(FieldId field, DrivingSpeeds speeds)
+    /// <summary>The way into a field from the first farmyard, to the nearest of some of its ground.</summary>
+    /// <param name="cells">The ground, as cells of the graph. Any of the field's ground if there are none.</param>
+    public WayIn WayInto(FieldId field, IReadOnlySet<int> cells, DrivingSpeeds speeds)
     {
-        var vertices = _search.Find(_graph.Yard, speeds, _search.On(field));
-        var road = vertices.FindLastIndex(v => _graph.AccessOf(v) >= 0);
-        // The way ends on the field's first cell. What comes before that is a road or another field.
-        var before = _graph.CellOf(vertices[^2]);
+        var index = _graph.FieldIndex(field);
+        var vertices = _search.Find(_graph.Yard, speeds, cells.Count > 0 ? _search.OnAny(cells) : _search.On(field));
+        // The way can go on inside the field. What comes before that is a road or another field.
+        var outside = vertices.FindLastIndex(v => _graph.CellOf(v) is var cell && (cell < 0 || _graph.Cells[cell].Field != index));
+        var road = vertices.FindLastIndex(outside, v => _graph.AccessOf(v) >= 0);
+        var before = _graph.CellOf(vertices[outside]);
         return new WayIn(_graph.AccessOf(vertices[road]), before < 0 ? null : new GroundPlace(_graph.Cells[before].X, _graph.Cells[before].Y));
     }
 

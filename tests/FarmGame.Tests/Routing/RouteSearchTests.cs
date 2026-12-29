@@ -77,6 +77,8 @@ public sealed class RouteSearchTests
                 var target = random.Next(graph.VertexCount);
                 if (double.IsFinite(costs[target])) AssertCheapest(search.At(target));
                 AssertCheapest(search.On(map.Fields.Fields[random.Next(map.Fields.Fields.Count)].Field.Id));
+                var some = Enumerable.Range(0, random.Next(1, 20)).Select(_ => random.Next(graph.Cells.Length)).ToHashSet();
+                if (some.Any(c => double.IsFinite(costs[graph.CellVertex(c)]))) AssertCheapest(search.OnAny(some));
                 AssertCheapest(search.AnyRoad);
                 // Vehicles mostly drive to ground.
                 var spot = graph.CellVertex(random.Next(graph.Cells.Length));

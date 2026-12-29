@@ -60,6 +60,29 @@ public sealed class SupportWaitingTests
         return farm;
     }
 
+    /// <summary>
+    /// The harvest of the far field starts along its top edge, at the near field. The farmyard is at the bottom edge, where
+    /// the far field has a road.
+    /// </summary>
+    private static FarmSimulation HarvestedFromBehind(bool hasRoadToNear)
+    {
+        var definition = new MapDefinition
+        {
+            Name = "Test",
+            Image = "map.png",
+            MetresPerPixel = 1,
+            Fields = ValueList.Of(Field(1, "Near", Rect(60, 20, 460, 220)), Field(2, "Far", Rect(60, 220, 460, 420))),
+            RoadNodes = ValueList.Of(Node(1, 5, 420), Node(2, 480, 420), Node(3, 5, 20), Node(4, 480, 20)),
+            RoadSegments = hasRoadToNear ? ValueList.Of(Segment(1, 1, 2), Segment(2, 1, 3), Segment(3, 3, 4)) : ValueList.Of(Segment(1, 1, 2)),
+            Farmyards = ValueList.Of(Farmyard(1, "Yard", 1, 5, 420)),
+        };
+        var map = Check(definition, 490, 440);
+        Assert.Empty(map.Problems);
+        var farm = new FarmSimulation(map, LargerConfig with { StartCovers = ValueList.Of(GroundCover.RipeCrop, GroundCover.Stubble) });
+        Do(farm, new AddJob(Combine, Far));
+        return farm;
+    }
+
     private static CheckedMap CheckAndAssert(MapDefinition definition)
     {
         var map = Check(definition, 310, 440);
@@ -218,6 +241,32 @@ public sealed class SupportWaitingTests
         AdvanceUntil(farm, () => IsDone(farm));
         Assert.Empty(farm.Alerts);
         Assert.Equal(farm.Field(Far)!.Pixels.Pixels.PixelCount * GramsPerPixel, farm.FarmyardGrain.Grams);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_tractor_waits_by_the_side_that_is_harvested(bool hasStarted)
+    {
+        var farm = HarvestedFromBehind(hasRoadToNear: true);
+        if (hasStarted) AdvanceUntil(farm, () => farm.Vehicles[0].Activity is Working);
+        Support(farm, Tractor, Trailer1, Far);
+        var tractor = farm.Vehicles[2];
+        AdvanceUntil(farm, () => Waits(tractor));
+        Assert.Equal(Near, tractor.StandsAt!.Field);
+        Assert.InRange(tractor.StandsAt.Pose.YPx, 200, 220);
+    }
+
+    [Fact]
+    public void A_tractor_waits_outside_when_the_way_to_the_harvest_goes_on_inside_the_field()
+    {
+        var farm = HarvestedFromBehind(hasRoadToNear: false);
+        Support(farm, Tractor, Trailer1, Far);
+        var tractor = farm.Vehicles[2];
+        AdvanceUntil(farm, () => Waits(tractor));
+        Assert.Null(tractor.StandsAt);
+        Assert.Equal(420, tractor.PoseAt(farm.NowMs).YPx, 1);
+        Assert.InRange(tractor.PoseAt(farm.NowMs).XPx, 50, 470);
     }
 
     [Fact]

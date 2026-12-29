@@ -77,6 +77,19 @@ internal sealed class RouteSearch
         return new Goal(v => _graph.CellOf(v) is var cell and >= 0 && _graph.Cells[cell].Field == index, AreaOf(field));
     }
 
+    /// <summary>Any of some ground cells. There has to be at least one.</summary>
+    public Goal OnAny(IReadOnlySet<int> cells)
+    {
+        var area = new Area(double.PositiveInfinity, double.PositiveInfinity, double.NegativeInfinity, double.NegativeInfinity, double.PositiveInfinity);
+        foreach (var cell in cells)
+        {
+            var vertex = _graph.CellVertex(cell);
+            var (x, y) = _graph.Positions[vertex];
+            area = new Area(Math.Min(area.Left, x), Math.Min(area.Top, y), Math.Max(area.Right, x), Math.Max(area.Bottom, y), Math.Min(area.FromRoadPx, _toRoad.OfVertex(vertex)));
+        }
+        return new Goal(v => cells.Contains(_graph.CellOf(v)), area);
+    }
+
     private Area AreaOf(FieldId field)
     {
         var ground = _graph.GroundOf(field);

@@ -183,11 +183,12 @@ Anything standing still on a field blocks work. Anything driving through doesn't
   - It leaves only when a vehicle has claimed the ground it stands on and still has to work it, or when the job behind has worked it already.
   - Then it moves to the combines' newest finished pass, as near as possible and apart from others. It never waits on ground that the job behind has worked.
 - **Waiting after the farmyard** (decided, 2026-12-28): it drives straight to such a finished pass, so that it is near when the combine calls.
-- **Waiting before the first call** (decided, 2026-12-28): it takes the first of these that is possible, on the way in from the farmyard:
+- **Waiting before the first call** (decided, 2026-12-28): it takes the first of these that is possible, on the way in from the farmyard to where the harvest is:
   1. At the entrance, if the way in comes straight from a road.
   2. In the field before, at the edge where the way crosses over, if that field has no jobs.
   3. On harvested ground that nobody has claimed.
   4. Where the way in leaves the road.
+- **Where the harvest is:** its next pass to be finished and the finished ones right behind it, as many as the gap (Following). Before it starts, that is where its first strip will be.
 - Whenever a tractor finds no harvested ground to wait on, it goes to one of these places.
 - **On the way to where it waits,** a tractor counts as free. It turns to a combine at once if it would have to set off to it before it gets there, so it can be a little early.
 - **Order:** the combine that is full first is served first, by the free tractor that gets there soonest. Ties go by vehicle number.
