@@ -61,14 +61,15 @@ These replace the four phases of the first soil spec. Each one is playable, and 
 
 | Phase | Adds | Unlocks tests |
 |---|---|---|
-| 1. **One crop, explained** | Weather and forecast, soil water, tilth, compaction, winter wheat, yield breakdown, spade test, job preview | 3, 4, 6 |
-| 2. **Reasons to choose** | Nitrogen, residue, weeds, spring barley, grain moisture, cost | 1, 2, 5 |
+| 1. **One crop, explained** | Weather and forecast, soil water, tilth, compaction, winter wheat, the season's story, spade test, job preview | 3, 4, 6 |
+| 2. **Reasons to choose** | Nitrogen and how much each field releases, pH and lime, residue, weeds, leaf disease, falling over, spring barley, grain moisture, cost | 1, 2, 5, 15–17 |
 | 3. **Grass** | Undersowing, leys, catch crops, mowing, drying and collecting | 7–11, 14 |
 | 4. **Roots** | Sugar beet: row crop, lifting, heaps | 12, 13 |
 | 5. **Later variables** | A few at a time (04, Later variables) | – |
 
-- Before phase 1 is built, it must be decided whether yield has a ceiling, and 10 and 11 rewritten if not (06, question 4). So far, attention has been shown to beat routine only in the version without one (12, §5).
-- The properties that must always hold are tested from phase 1.
+- Next in the prototype: the four choices that don't reward attention yet (06, question 4).
+- *Attention beats routine* and the two properties after it (04) can first be tested in phase 2, when there is something to notice.
+- The other properties that must always hold are tested from phase 1.
 
 ## Eventual simulation scope
 

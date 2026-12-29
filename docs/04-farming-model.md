@@ -11,7 +11,9 @@ How weather, soil, crops and field work turn into yield. This is the overview. D
 - **Root crops, leys that regrow for several years, and undersowing** belong in the game.
 - **Attention beats routine.** A player who looks at the fields and reacts does clearly better than one who does the same thing year after year.
 - **The rules are mostly visible** to the player, in words and rough ranges. Never as formulas, and never as a best plan.
-- **Yield breakdown:** field totals are always shown. Maps for each cause need yield mapping on the combine.
+- **No perfect yield.** Crops, weeds and undersown plants share light, water and nitrogen, and the harvest is what the crop managed to build (10, §2).
+- **Harvest report:** the season's story, with what trouble cost and *What if* answers that don't add up to a total (11, §4). Field figures are always shown. Maps need yield mapping on the combine.
+- **pH, leaf disease and nitrogen release that differs between fields** belong to the core.
 - **Measuring tools,** such as yield mapping and soil analysis, can be gated behind progression, once the game has it.
 - **Length:** a typical game lasts 10–20 farm years, but the model must also hold up in much longer ones.
 - **Livestock** is out of scope for now. Manure is something to buy.
@@ -19,9 +21,10 @@ How weather, soil, crops and field work turn into yield. This is the overview. D
 ## Principles
 
 - **Store state, not history.** Weather and field work change the state of each pixel. They never set it outright.
-- **A crop explains itself.** Each day it could have grown a certain amount. Named brakes take shares of that, and each loss is booked to the brake that took it (10, §2).
+- **A crop explains itself.** Each day it notes what held it back most (10, §2.4). That becomes the season's story.
+- **Good things have a price.** No choice is simply better. A lush crop grows faster, but dries out the ground, gets more disease and falls over more easily.
 - **Every variable must be a decision.** The player can change it or plan around it, see or measure it in time, and trace it to yield, quality, cost or time.
-- **Attention needs four things** (12, §5):
+- **Attention needs four things** (12, §4):
   - fields that differ, and stay different
   - signs the player can see before the decision, early enough to act on
   - work that costs something when it isn't needed
@@ -36,10 +39,10 @@ Each field gets one daily step, at a fixed time. It works through every pixel un
 1. Rain, runoff, drainage and evaporation (09, §2.1)
 2. Frost, settling and slow recovery of the soil (09, §2.2)
 3. Nitrogen release, tie-up and losses (09, §2.3)
-4. Weeds (10, §6)
-5. The undersown crop (10, §8)
-6. Roots, water use and nitrogen use (10, §4–5)
-7. Growth, brakes and the breakdown (10, §2)
+4. Weeds that emerge and seeds that die (10, §6)
+5. Leaf disease (10, §7.1)
+6. All plants together: light, water, nitrogen and growth (10, §2–5)
+7. Crops that fall over (10, §7.2), and the season record (10, §2.4)
 
 - Field work changes the ground when it happens, in pieces (03).
 - Between two daily steps, the seedbed's water is the stored value plus today's rain so far, minus today's drying so far. It is worked out when needed and stored only by the next step.
@@ -56,19 +59,23 @@ Each field gets one daily step, at a fixed time. It works through every pixel un
 | 5 | Residue on the surface | 09 | Bale or chop, bury or leave |
 | 6 | Buried residue and its nitrogen | 09 | Straw, beet tops, ploughed-in leys |
 | 7 | Available nitrogen: topsoil, subsoil | 09 | Rate, timing, previous crop, clover, catch crop |
-| 8 | Weeds: autumn grasses and spring broadleaves | 10 | Plough, wait, spring crops, leys, spray, hoe |
-| 9 | Plant stand | 10 | Seed rate, seedbed, date |
-| 10 | Growth stage (worked out, not stored) | 10 | Drilling date, cutting date |
-| 11 | Root depth | 10 | Avoid compaction, drill in time |
-| 12 | Undersown crop | 10 | Thinner main crop, less nitrogen, straw off quickly |
-| 13 | Clover share in a ley | 10 | Seed mix, less nitrogen |
-| 14 | Growth and the yield breakdown | 10, 11 | Everything |
-| 15 | Ripeness, grain moisture and crop lying on the ground | 10 | When to cut and when to collect |
-| 16 | Weather and forecast | 08 | Plan around it |
-| 17 | Hours fit for work (worked out) | 08, 09 | Machine size, field order |
-| 18 | Cost, booked to the ground | 11 | Skip passes that don't pay |
+| 8 | Nitrogen release, different in each field | 09 | Feed each field by what it needs |
+| 9 | pH | 09 | Lime where it is acid |
+| 10 | Weeds: autumn grasses and spring broadleaves | 10 | Plough, wait, spring crops, leys, spray, hoe |
+| 11 | Leaf disease | 10 | Fungicide when spots and rain come together, drill later |
+| 12 | Plants, leaves and reserves | 10 | Seed rate, seedbed, date |
+| 13 | Falling over | 10 | Less nitrogen, thinner stand |
+| 14 | Growth stage (worked out, not stored) | 10 | Drilling date, cutting date |
+| 15 | Root depth | 10 | Avoid compaction, drill in time |
+| 16 | Undersown crop | 10 | Thinner main crop, straw off quickly |
+| 17 | Clover in a ley | 10 | Seed mix, less nitrogen |
+| 18 | The season record | 10, 11 | Learn from it |
+| 19 | Ripeness, grain moisture and crop lying on the ground | 10 | When to cut and when to collect |
+| 20 | Weather and forecast | 08 | Plan around it |
+| 21 | Hours fit for work (worked out) | 08, 09 | Machine size, field order |
+| 22 | Cost, booked to the ground | 11 | Skip passes that don't pay |
 
-Variables 6, 12 and 13 were added to the earlier core because leys, beet tops and undersowing need them.
+Falling over is in the core because it is the price of a lush crop (10, §2.3).
 
 ## Core crops
 
@@ -89,15 +96,14 @@ In outline only. Each must pass the same tests as the core before it is added.
 | Variable | What it adds | Main levers |
 |---|---|---|
 | Soil-borne disease, one value per crop family | The reason to rotate: take-all in wheat, nematodes in beet and potatoes | Years between host crops |
-| Leaf disease, one per crop | A spray decision that depends on the year | Variety, date, fungicide timing |
+| Leaf disease in other crops than wheat | More spray decisions that depend on the year | Variety, date, fungicide timing |
 | Variety traits | Choice of seed. Every strength must cost something | Choice at drilling |
-| Lodging | The penalty for pushing too hard | Nitrogen, seed rate, variety |
 | Quality: protein, sugar, damage | A second goal besides tonnes | Late nitrogen, harvest date |
 | Surface crust | The penalty for a dusty seedbed before hard rain | Fewer passes, ribbed roller |
 | Slugs (worked out, not stored) | Risk in rough, trashy, wet seedbeds | Fine, firm seedbed |
 | Soil life: structure, organic matter and worms as one value | The long-term reward for less tillage, residue and leys | Tillage, residue, leys, manure |
 | Drainage work | The long-term fix for wet land | Pipe drains, mole drains |
-| pH, and phosphorus with potassium | Rare, simple jobs that vary within a field | Lime, fertiliser |
+| Phosphorus with potassium | A rare, simple job that varies within a field | Fertiliser |
 | Herbicide resistance | Stops spraying from being the only answer | Mixing methods |
 | Creeping weeds (couch, docks) | A stronger reason to end an old ley | Tillage, timing |
 | Irrigation | A direct answer to drought, mostly for potatoes | Water and equipment |
@@ -107,13 +113,13 @@ In outline only. Each must pass the same tests as the core before it is added.
 
 | Variable | Why |
 |---|---|
-| Cementation, fines, structural fragility | Hidden memories of old mistakes. Tilth and compaction tell the same story visibly |
+| Cementation, fines, structural fragility | Hidden memories of old mistakes. Tilth and compaction tell the same story visibly. The one exception is freshly loosened subsoil, which a spade test shows |
 | Clod size, moisture and organic matter in four layers | Nobody decides anything about clod size at 50 cm |
 | Nitrate and ammonium separately | One lever, one symptom |
 | Weed species and rhizomes | Two groups are enough for every decision so far |
 | Sulphur, magnesium, trace elements | Same answer as nitrogen: buy a product |
 | Water flowing between pixels | Ties every pixel to its neighbours. A fixed wetness map from the heights does the job |
-| Leaves, tillers and ears | The brakes cover their effect |
+| Tillers and ears one by one | Leaf area and room for grain cover their effect |
 | Fungi, bacteria, humidity, CO₂, salinity | No lever, or it doesn't vary here |
 | Combine settings, wear of each part, birds and deer | Busywork, or loss without an answer |
 
@@ -124,30 +130,34 @@ These must emerge from the model. Never script or special-case one to make it pa
 | | Scenario | Prototype |
 |---|---|---|
 | 1 | Clay ploughed in autumn gets better tilth from a hard winter than from a mild one. Ploughed in spring, it stays cloddy and gives a thinner stand | Yes |
-| 2 | Wheat after wheat without ploughing: grass weeds build up over the years until they take a large share of the yield. Ploughing, spring crops or a ley prevent it | Partly. A spring crop every other year only delays it, and with yearly ploughing the weeds die out |
-| 3 | Deep compaction: roots stay shallow, and the crop runs dry while there is water below. The loss is booked to *blocked roots* | Yes |
-| 4 | Subsoiling in dry soil, then loaded trailers on it when wet: the gain is lost | Not tested |
-| 5 | Waiting for a flush of weeds and killing it means fewer weeds and a later drilling date | Not tested |
+| 2 | Wheat after wheat without ploughing: grass weeds build up over the years until they take a large share of the yield. Ploughing, spring crops or a ley prevent it | Partly. Ploughing prevents it so well that the weeds nearly die out. A spring crop every other year, with spraying, only delays it |
+| 3 | Deep compaction: roots stay shallow, and the crop runs dry while there is water below. The season's story says so | Yes, but the story doesn't tell the two kinds of dry apart yet |
+| 4 | Subsoiling in dry soil, then loaded trailers on it when wet: the gain is lost | Yes |
+| 5 | Waiting for a flush of weeds and killing it means fewer weeds and a later drilling date | Partly. Waiting works, but working the ground early to start the flush doesn't help |
 | 6 | Headlands and tramlines yield less than the rest of the field | Not tested |
-| 7 | A catch crop undersown in barley cuts nitrogen leaching, most in kilograms on sand | Yes |
-| 8 | A dense, well-fed barley crop leaves a thinner undersown ley than a thin, hungry one. Straw left lying makes it thinner still | Yes |
-| 9 | Without nitrogen, a clover ley yields far more than pure grass. With plenty of nitrogen, the difference is small and the clover fades | Yes |
-| 10 | A last cut in September lowers next spring's first cut, compared with mid-August | Yes |
+| 7 | A catch crop undersown in barley cuts nitrogen leaching, most in kilograms on sand | Yes, but too well |
+| 8 | A dense barley crop leaves a thinner undersown ley than a thin one. Straw left lying makes it thinner still | Partly. The stand differs at harvest, but the next year's yield hardly does. Straw isn't tested |
+| 9 | Without nitrogen, a clover ley yields far more than pure grass. With plenty of nitrogen, the difference is small and the clover fades | Yes, from the second year |
+| 10 | A last cut in September lowers next spring's first cut, compared with mid-August | Partly. The effect is much too small |
 | 11 | Wheat after a ley needs less nitrogen than wheat after wheat, and has fewer grass weeds | Yes |
 | 12 | Beet gains less for each week it stays in the ground in autumn, while the damage from lifting grows | Yes |
-| 13 | Lifting late leaves no time to drill winter wheat | No. The prototype has a fixed last date for wheat, so the outcome is scripted |
-| 14 | A ley is usually worth ploughing up after about 3–5 years, and the best year depends on how it was treated | No. Yields fall too slowly to decide it, and there are no prices yet |
+| 13 | Lifting late leaves no time to drill winter wheat | Not tested |
+| 14 | A ley is usually worth ploughing up after about 3–5 years, and the best year depends on how it was treated | Partly. Yields peak around year 4 and then fall, but there are no prices yet |
+| 15 | Lime pays on an acid field and is wasted on a good one | Yes |
+| 16 | Fungicide pays in wet springs and is wasted in dry ones | Yes |
+| 17 | A lush, well-fed cereal falls over in heavy rain. A hungry one stands | Yes |
 
 Properties that must always hold:
 
-- **The breakdown adds up:** possible yield minus the booked losses is the harvested yield, for every pixel.
 - **Conservation:** water, nitrogen, seeds and plant matter balance over any period.
+- **The season record only records.** The simulation gives the same result without it.
 - **Long games:** after 100 years of any rotation, every value is within its range and has settled at a level that depends on the farming.
 - **Determinism:** same state for any speed, frame rate and thread count.
-- **No recipe wins:** on every soil type, a plan that reacts to weather and soil beats the best fixed plan by a clear margin (suggested: 5% of the yield). The best fixed plan differs between soil types.
+- **Attention beats routine:** on every soil type, an attentive player with plain rules of thumb beats the best habit that a search can find by a clear margin (suggested: 5% of the result after costs). More crop must be part of it, not only lower costs.
+- **No single recipe:** clearly different ways of farming end up close to each other.
 - **No choice is always right:** for each choice, both sides win in a fair share of simulated years (suggested: at least 20%).
 
-**No recipe wins** fails with the rules in 10. With the alternative in 06, question 4, a plain attentive plan beat the best habit found by 18% after costs, on a farm with all three soils (12, §5). It isn't tested for each soil type alone. **No choice is always right** also fails with the rules in 10. With the alternative, it holds for the drilling day of wheat only in part: each of eight days won in 5–20% of seasons.
+In the prototype, attention beat the best habit by 18% on a farm with all three soils. It isn't tested for each soil type alone. Four choices don't reward attention yet, and the last property isn't met for all choices (06, question 4).
 
 ## What this needs from other systems
 

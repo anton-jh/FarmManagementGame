@@ -30,13 +30,13 @@ Decided (2026-12-04): all spatial state is per pixel (02-world-and-map). What re
 - **Pixel size in metres.** 1 m is being tried in the prototype. This sets both memory use and how fine effects like tramlines can be.
 - **Storage layout.** One world-wide layer, chunks/tiles, or data only under field masks? One struct per pixel, or one array per variable?
 
-Rough scale, from the estimate in 09, §5 (38 bytes per field pixel always, 78 at most while a crop stands):
+Rough scale, from the estimate in 09, §5 (57 bytes per field pixel always, 109 at most while a crop stands):
 
 | Pixel size | Pixels per km² | Always | At most |
 |---|---|---|---|
-| 2 m | 250,000 | ~10 MB | ~20 MB |
-| 1 m | 1,000,000 | ~38 MB | ~78 MB |
-| 0.5 m | 4,000,000 | ~150 MB | ~310 MB |
+| 2 m | 250,000 | ~14 MB | ~27 MB |
+| 1 m | 1,000,000 | ~57 MB | ~110 MB |
+| 0.5 m | 4,000,000 | ~230 MB | ~440 MB |
 
 ## 3. When and how soil state is brought up to date
 
@@ -48,38 +48,16 @@ What remains open: at what time of day the step runs, and whether all fields tak
 
 ## 4. Farming model
 
-Specified for review in 04 and 08–12. What remains open:
+Decided (2026-12-29): there is no perfect yield (10, §2), the harvest report is the season's story (11, §4), attention must beat routine, and pH, leaf disease and differing nitrogen release are in the core (04). The rest is specified for review in 04 and 08–12. What remains open:
 
-### How yield comes about
-
-10, §2 starts from the growth of a perfect crop and takes away losses. That gives every field a 100%, and every choice one right answer. The alternative has no ceiling:
-
-- **Everything green on a pixel follows the same rules:** crop, weeds, undersown ley, grass and clover. Each catches light with its leaves, takes water and nitrogen with its roots, and spends what it gains on leaves, roots, reserves or grain.
-- **They share what the pixel offers.** Weeds and undersown crops cost yield because they take light, water and nitrogen. There is no loss percentage, no ideal drilling day and no special rule for undersowing.
-- **Good things have a price.** A big leaf area catches more light, but drinks the subsoil dry earlier, invites disease and goes down in heavy rain.
-- **The player gets the season's story** instead of a list of losses from a perfect yield:
-  - what held growth back, week by week: cold, dry, short of nitrogen, waterlogged or nothing
-  - comparisons with the field's other years, other fields and other parts of the field
-  - *What if* answers for one change at a time. They don't add up to a total, because causes affect each other.
-
-A prototype of it is in 12, §5. It costs about four times as much computing time. Suggested: switch to it, and rewrite 10, §2–9 and 11, §3–4 to match.
-
-### Variables that attention needs
-
-The prototype where attention pays uses three things that 04 lists as later, or doesn't have. Suggested: move them into the core.
-
-- **pH**, different in each field, with lime as the lever. It was worth as much as avoiding wet ground.
-- **Leaf disease** that breaks out only in some springs.
-- **Nitrogen release** that differs between fields. The player learns it from soil tests, crop colour or a small unfertilised square.
-
-Root disease, slugs and herbicide resistance were in it too, but no choice about them paid. They can stay in the later list.
-
-### Known problems
-
-- **Fixed plans do too well** in the version with a perfect yield (12, §4). Without a ceiling, attention beats the best habit by a clear margin (12, §5). Most of that comes from fields that differ and work that has a price. The version with a perfect yield hasn't been tried with those.
-- **Deep compaction matters too little** in the version with a perfect yield.
-- **When is a ley worth ploughing up?** In the version without a ceiling, old leys decline as weeds get in. In the other, they barely decline.
-- **Prices for forage** decide most of what is worth doing with a ley.
+- **Four choices don't reward attention yet** (12, §4): when to plough, late drilling where weedy, changing crop, and replacing a thin stand. They need tuning in the prototype, not another model.
+- **How strong should weeds be?** Strong weeds make those choices matter, but then a field is lost before the signs show. Mild ones hardly matter on a ploughed farm.
+- **Starting values of the fields:** how compaction, weed seeds, pH and nitrogen release are spread over the map. Suggested: from the game's seed, with a value for each field and smooth variation within it, so that the same map plays differently every time.
+- **Do fields stay different** in very long games? Lime and subsoiling even them out. In the prototype, the lead over the best habit fell from 18% in 12 years to 12% in 36.
+- **Leys:** young ones yield too little, and the date of the last cut hardly matters (12, §3).
+- **Undersowing:** the barley's seed rate hardly matters to the next year's ley.
+- **Prices for forage** decide most of what is worth doing with a ley, and when to plough it up.
+- **Computing time** must come down for the highest game speeds (09, §5).
 
 ## 5. ECS adoption
 

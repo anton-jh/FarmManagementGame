@@ -21,8 +21,8 @@ The reference point is Farming Simulator, as a baseline to beat on agronomic and
 | 07-vehicles-and-jobs | Vehicles, implements, how the player plans jobs, driving, vehicles working together, the timeline as a forecast |
 | 08-weather | Climate of southern Sweden, how daily weather is made, and the forecast |
 | 09-soil | Soil state for each pixel, the daily step, field work, traffic, storage and cost |
-| 10-crops | One model for cereals, leys and root crops: growth, brakes, weeds, undersowing, cutting and harvest |
-| 11-showing-the-player | What the player can see and measure, the job preview, expected yield and the harvest report |
+| 10-crops | One model for cereals, leys, root crops and weeds: sharing light, water and nitrogen, growth, disease, undersowing, cutting and harvest |
+| 11-showing-the-player | What the player can see and measure, the job preview, expected yield, the season's story and *What if* |
 | 12-evidence | Which numbers have sources, what the throwaway prototype showed, and where it falls short |
 
 ## Status at a glance
@@ -36,7 +36,7 @@ The reference point is Farming Simulator, as a baseline to beat on agronomic and
 - **Fields during play:** decided — one main crop per field plus at most one undersown crop, and the player can split and join fields (02).
 - **Spatial resolution:** decided — all spatial state is per pixel (02). Pixel size and storage layout are open (06).
 - **Vehicles and jobs:** decided — the player dispatches every job, there are no drivers, and vehicles work through queues and can share, follow and support each other's work (07).
-- **Farming model:** specified for review (04, 08–12). A few points are decided (04). The main open points are whether yield should have a ceiling at all, and which variables attention needs in the core (06, question 4).
+- **Farming model:** specified for review (04, 08–12). Decided: no perfect yield, attention must beat routine, and which variables are in the core (04). The main open points are four choices that don't reward attention yet, and computing time (06, question 4).
 - **Implementation:** five phases are proposed. None has started. Field work that the player plans runs as a prototype without a soil model (05).
 - **Not specified yet:** prices and the rest of the economy.
 

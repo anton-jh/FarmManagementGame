@@ -85,52 +85,41 @@ Ley trial with three cuts, t dry matter/ha, at 0 / 90 / 180 / 270 kg N [S5]:
 
 ## 3. The prototype against these figures
 
-A throwaway program ran the rules in 08–10 for one pixel at a time, on clay, loam and sand. It isn't in the project. Its numbers were adjusted towards the figures above, so agreement proves little. Disagreement says more.
+A throwaway program ran the rules in 08–10. It isn't in the project. Each field is one pixel. Its numbers were adjusted towards the figures above, so agreement proves little. Disagreement says more. It also holds three things from the later list in 04: root disease, slugs and herbicide resistance.
+
+Single fields in good order:
 
 | | Prototype (clay / loam / sand) | Published |
 |---|---|---|
-| Winter wheat, t/ha | 11.4 / 11.2 / 7.8 | 8.0 |
-| Spring barley, t/ha | 7.6 / 7.3 / 5.0 | 6.1 |
-| Sugar beet, t/ha | 71 / 71 / 51 | 72 |
-| Grass ley on loam, 0 / 90 / 180 / 270 N, year 1 | 7.8 / 10.7 / 12.9 / 13.9 | 8.0 / 12.8 / 15.5 / 16.9 |
-| The same, year 4 | 7.2 / 10.8 / 12.4 / 12.7 | 8.3 / 10.5 / 12.3 / 13.2 |
-| Clover ley, the same rates, year 1 | 13.9 / 14.2 / 14.4 / 14.5 | 12.5 / 14.9 / 15.8 / 16.3 |
-| Less leaching with a catch crop | 78 / 75 / 64% | 27–68% |
+| Winter wheat at 170 kg N, t/ha | 9.2 / 8.8 / 5.4 | 8.0 |
+| Spring barley, t/ha | 6.8 / 6.5 / 4.3 | 6.1 |
+| Sugar beet, t/ha | 71 / 69 / 50 | 72 |
+| Less leaching with a catch crop | 93 / 91 / 88% | 27–68% |
 
-- **Wheat yields are too high.** Disease, lodging and pests are missing, and at 170 kg N/ha nitrogen is never short.
-- **Young, well-fertilised leys yield too little,** and catch crops work too well.
+| | Prototype | Published |
+|---|---|---|
+| Wheat on clay at 0 / 50 / 100 / 150 / 200 N | 4.8 / 7.5 / 8.9 / 9.3 / 9.2 | – |
+| Wheat on clay drilled 18 September / 4 October / 20 October | 8.5 / 8.5 / 7.8 | 8.6–8.8 / 8.9–9.1 / 8.6–8.8 for 15 September / 1 October / 15 October |
+| Grass weeds: ploughing / drilling 24 days later / spring barley | −73% / −33% / −80% | −69% / −31% / −88% |
+| Loss of wheat from 12 autumn grass plants/m² | 3% | about 5% |
+| Grass ley on loam, 0 / 90 / 180 / 270 N, year 1 | 5.4 / 8.6 / 10.4 / 11.0 | 8.0 / 12.8 / 15.5 / 16.9 |
+| The same, year 4 | 4.7 / 9.1 / 11.9 / 13.4 | 8.3 / 10.5 / 12.3 / 13.2 |
+| Clover ley, the same rates, year 1 | 6.2 / 8.8 / 9.9 / 10.5 | 12.5 / 14.9 / 15.8 / 16.3 |
+| The same, year 4 | 9.6 / 11.5 / 12.9 / 13.7 | 10.8 / 12.3 / 12.6 / 13.5 |
+| Last cut in early September instead of early August: the next first cut | −60 kg/ha | −200 to −700 kg/ha |
+
+- **Young leys yield far too little.** From the third year they are close, except grass without nitrogen.
+- **Catch crops work too well.**
+- **Drilling late** costs more than in the trial.
+- **Leaf disease** isn't checked against published figures. Without fungicide it costs wheat on clay 0.3 t/ha in the middle season and over 4 t/ha in the worst tenth.
 
 ## 4. What the prototype showed
 
-**It holds together.** Over 60–100 years, water and nitrogen balanced, and the breakdown added up to within 0.1 kg/ha. Repeated runs gave identical bits.
+### It holds together
 
-**It behaves as intended:**
+Over 100 years, water and nitrogen balanced on all soils, and repeated runs gave identical bits.
 
-| | Result |
-|---|---|
-| Autumn-ploughed clay in spring | Tilth 0.48 after hard winters, 0.34 after mild ones, 0.17 when ploughed in spring |
-| Deep compaction from 0.05 to 0.6, loam | Blocked roots cost 1.5 t/ha instead of 0.2. The yield falls by only 0.4 t, as less is lost to drought |
-| Undersown ley, full barley or a third less seed | Barley 6.7 or 6.4 t/ha. Ley the next year 11.8 or 12.5 t/ha. Poor stands in 25% or none of the years |
-| Straw left lying for three weeks | Ley the next year 10.1 instead of 11.8 t/ha |
-| Last cut in mid-August or late September | Next first cut 5.5 or 4.7 t/ha |
-| Beet on loam lifted 17 September, 17 October or 16 November | 57, 65 or 67 t/ha. Added deep compaction 0.009, 0.013 or 0.028 |
-| Wheat without fertiliser, after wheat or a ley | 6.5 or 7.4 t/ha |
-
-**It fails or falls short here:**
-
-- **A fixed plan is nearly as good as a reacting one.** Wheat drilled on the best fixed day every year, whatever the ground was like, yielded 1.3% less than waiting for fit ground on clay, and the same on loam and sand. In 300 seasons, days after 1 October almost never won.
-- **Weeds are all or nothing.** Without ploughing, wheat after wheat fell to about 3 t/ha with far more seeds in the soil than is believable. With yearly ploughing and spraying, weeds died out completely.
-- **Old leys barely decline.** From year 1 to year 8, the yield fell only from 13.1 to 11.6 t/ha.
-- **Deep compaction matters too little,** and least in the driest years, when the subsoil is empty anyway.
-- **Not tried:** feed value, crop lying on the ground, prices, several fields competing for the same dry days, and tests 4–6 in 04.
-
-An earlier, simpler prototype included disease, varieties and money. In it, the best plan changed from year to year far more on heavy soil than on light (`archive/08-variables-proposal`).
-
-## 5. A second prototype, without a ceiling
-
-It uses the alternative in 06, question 4: plants share light, water and nitrogen, and yield is whatever comes out. Weather is the same as before. Leaf disease, root disease, lodging, acid soil, herbicide resistance and slugs are included. Again, its numbers were adjusted towards the figures in §2.
-
-### Does attention pay?
+### Attention pays
 
 A farm of eight fields on clay, loam and sand grew wheat, barley and beet for 12 years. Fields started with different weeds, compaction, pH and nitrogen release. The result is the crop's value after direct costs, in tonnes of wheat per hectare.
 
@@ -168,35 +157,41 @@ What each detail is worth, as a share of the typical habit's result, over 200 ga
 - **Wet work that does real harm.** With mild harm and fields that differed less, attention only saved costs, and gave 3% less crop.
 - **Signs that come in time.** When grass weeds multiplied about 15 times in a year, ploughing only where they were seen cost 19%. By then it was too late.
 
-### Against the published figures
+### It behaves as intended
 
-| | Prototype | Published |
-|---|---|---|
-| Wheat at 170 kg N, clay / loam / sand, t/ha | 9.2 / 8.8 / 5.4 | 8.0 |
-| Spring barley | 6.8 / 6.5 / 4.3 | 6.1 |
-| Sugar beet | 71 / 69 / 50 | 72 |
-| Wheat on clay at 0 / 50 / 100 / 150 / 200 N | 4.8 / 7.5 / 8.9 / 9.3 / 9.2 | – |
-| Wheat on clay drilled 18 September / 4 October / 20 October | 8.5 / 8.5 / 7.8 | 8.6–8.8 / 8.9–9.1 / 8.6–8.8 for 15 September / 1 October / 15 October |
-| Grass weeds: ploughing / drilling 24 days later / spring barley | −73% / −33% / −80% | −69% / −31% / −88% |
-| Loss of wheat from 12 autumn grass plants/m² | 4% | about 5% |
+| | Result |
+|---|---|
+| Clay before spring sowing | Tilth 0.43 after winters with many frosts, 0.35 after few, 0.16 when ploughed in spring. 260 or 208 plants/m² after autumn or spring ploughing |
+| Drilling day of wheat | Over 240 seasons, each of eight days from 2 September to 28 October was best in 5–20% of them, on every soil |
+| Deep compaction 0.05 / 0.25 / 0.45, wheat on clay | 9.0 / 8.2 / 6.6 t/ha |
+| Subsoiling a compacted loam when dry | Next wheat 8.3 instead of 6.6 t/ha. With loaded trailers on it afterwards: 8.3 when dry, 6.8 when wet |
+| Fungicide on wheat, by rain from late April to mid-June | +0.2 t/ha in the driest third of seasons, +2.3 in the wettest |
+| Wheat without fertiliser on loam, after wheat or a two-year ley | 5.6 or 8.1 t/ha. With 120 kg N, 8.1 or 8.3 |
+| Beet on loam lifted 17 September, 17 October or 16 November | 59, 65 or 67 t/ha. Added deep compaction 0.009, 0.015 or 0.022 |
+| Clover in a second-year ley, 0 or 270 N | 79% or 38% |
+| Clover ley with 60 N, year 1 to 8 | 7.6, 9.8, 10.2, 10.6, 10.4, 9.6, 9.4, 8.4 t/ha |
+| Grass weeds in wheat drilled 10 September or 5 October | 14 or 5 plants/m² |
 
-These are single fields in good order. On the farm above, the attentive farmer got 7.4 t/ha wheat and 4.7 t/ha barley.
-
-- **No drilling day is always right.** Over 240 seasons, each of eight days from 2 September to 28 October was best in 5–20% of them, on every soil.
-- **Deep compaction matters.** Going from 0.05 to 0.25 costs wheat on clay 0.8 t/ha.
-- **Disease comes in some springs only.** Without fungicide it costs wheat on clay 0.3 t/ha in the middle season and over 4 t/ha in the worst tenth. That spread isn't checked against published figures.
-- **Clover fades with nitrogen** without a rule for it.
-- Water and nitrogen balanced over 100 years on all soils, and repeated runs gave identical bits.
-
-**What doesn't work:**
+### It falls short here
 
 - **Four details don't pay:** when to plough, late drilling where weedy, changing crop and thin stands. Weeds are now mild enough that they rarely decide anything on a ploughed farm.
-- **Last cut in autumn:** a late one costs about 0.3 t/ha the next year, but the first cut loses only about 60 kg/ha, against 200–700 in the trials.
-- **Undersown ley:** less barley seed gives a visibly better stand at harvest, but almost the same ley the next year. More nitrogen helps the ley instead of thinning it (test 8).
-- **Unfertilised grass** yields too little: 5.5 instead of 8.0 t/ha in the first year.
-- **Drilling late** costs more than in the trial.
-- **Slower:** about 320 ns per pixel per day on one thread and 130 ns on four, against 74 and 29. It isn't optimised.
-- Not tried: prices that change, leys on the farm above, straw on an undersown ley, beet lifting dates and everything in §4 under *Not tried*.
+- **Without ploughing,** spraying alone fails once the grass weeds are resistant. Wheat every year on clay then fell from 8.4 to about 4.5 t/ha.
+- **Working the ground early** to start a flush of weeds doesn't help. Wheat drilled on 5 October had 7 grass weeds per m² after a pass on 25 August, and 5 without it.
+- **Undersown ley:** a third less barley seed gives over half more leaf below at harvest, but almost the same ley the next year. More nitrogen helps the ley instead of thinning it.
+- **Slow:** see 09, §5.
+- **Not tried:** differences within a field, feed value, crop lying on the ground, prices that change, leys on the farm above, straw on an undersown ley, tests 6 and 13 in 04, and the season record's two kinds of dry.
+
+## 5. Why there is no perfect yield
+
+An earlier prototype started from the growth of a perfect crop and took away named losses. Its figures were easy to explain, as they added up. It was dropped for these reasons:
+
+- Every choice had one right answer. Drilling after 1 October almost never won in 300 seasons.
+- A fixed plan did as well as one that reacted. It wasn't tried with the field differences in §4, though.
+- Deep compaction hardly mattered, old leys barely declined, and weeds were all or nothing.
+
+It ran about four times faster: 74 ns per pixel per day on one thread and 29 on four.
+
+One result from it hasn't been repeated: straw left lying for three weeks lowered the next year's ley from 11.8 to 10.1 t/ha.
 
 ## 6. Sources
 
