@@ -44,7 +44,9 @@ public sealed partial class Timeline : Control
     private readonly Dictionary<long, string> _tickText = [];
     private readonly Dictionary<string, float> _nameWidths = [];
     private readonly List<List<ImplementPeriod>> _periods = [];
-    private int _rows;
+
+    /// <summary>The vehicle of each row.</summary>
+    private List<Vehicle> _vehicles = [];
     private double _spanMs = 2 * DayMs;
 
     /// <summary>How far ahead and down it is scrolled.</summary>
@@ -59,6 +61,7 @@ public sealed partial class Timeline : Control
     private PlanSpot? _drawnSpot;
     private long _drawnMs = -1;
     private Vehicle? _drawnFront;
+    private Vehicle? _drawnHovered;
     private Forecast? _drawnForecast;
 
     public Timeline(FarmSimulation simulation, PlayerOrders orders, InfoWindows windows, VehicleMenu menu, OrderDrag drag, Planning planning)
@@ -88,6 +91,9 @@ public sealed partial class Timeline : Control
 
     private Vehicle? Highlighted => _planning.IsOpen ? _planning.Vehicle : _windows.FrontVehicle;
 
+    /// <summary>The vehicle whose row the pointer is over. An open menu is a window with the focus.</summary>
+    private Vehicle? Hovered => Window.GetFocusedWindow() == GetWindow() && GetViewport().GuiGetHoveredControl() == this ? VehicleAt(GetLocalMousePosition()) : null;
+
     private float XAt(double ms) => NamesWidth + (float)((ms - StartMs) * PxPerMs);
 
     private double MsAt(float x) => StartMs + (x - NamesWidth) / PxPerMs;
@@ -95,17 +101,19 @@ public sealed partial class Timeline : Control
     /// <summary>A row for every vehicle on the farm.</summary>
     private void MakeRows()
     {
-        _rows = _simulation.Vehicles.Count;
-        CustomMinimumSize = new Vector2(0, RowHeight * (Math.Min(_rows, MostRows) + 1) + BarInset);
+        _vehicles = MachineOrder.Vehicles(_simulation);
+        _periods.Clear();
+        _drawnForecast = null;
+        CustomMinimumSize = new Vector2(0, RowHeight * (Math.Min(_vehicles.Count, MostRows) + 1) + BarInset);
         QueueRedraw();
     }
 
     public override void _Process(double delta)
     {
-        if (_rows != _simulation.Vehicles.Count) MakeRows();
+        if (_vehicles.Count != _simulation.Vehicles.Count) MakeRows();
         // Less than half a pixel can't be seen.
         var hasMoved = _simulation.NowMs != _drawnMs && (_drawnMs < 0 || (_simulation.NowMs - _drawnMs) * PxPerMs >= 0.5);
-        if (!hasMoved && _drawnFront == Highlighted && _drawnForecast == _orders.Forecast && _drawnSpot == _drag.Target as PlanSpot) return;
+        if (!hasMoved && _drawnFront == Highlighted && _drawnHovered == Hovered && _drawnForecast == _orders.Forecast && _drawnSpot == _drag.Target as PlanSpot) return;
         QueueRedraw();
     }
 
@@ -113,21 +121,23 @@ public sealed partial class Timeline : Control
     {
         _drawnMs = _simulation.NowMs;
         _drawnFront = Highlighted;
+        _drawnHovered = Hovered;
         _drawnSpot = _drag.Target as PlanSpot;
         if (_drawnForecast != _orders.Forecast)
         {
             _drawnForecast = _orders.Forecast;
             _periods.Clear();
-            if (_drawnForecast is not null) _periods.AddRange(_simulation.Vehicles.Select(v => ImplementPeriod.Of(v.Id, _drawnForecast)));
+            if (_drawnForecast is not null) _periods.AddRange(_vehicles.Select(v => ImplementPeriod.Of(v.Id, _drawnForecast)));
         }
         var font = GetThemeDefaultFont();
         DrawLine(Vector2.Zero, new Vector2(Size.X, 0), HudTheme.Line);
         PlaceTicks();
+        DrawHovered(Size.X);
         foreach (var (ms, isMidnight) in _ticks) DrawLine(new Vector2(XAt(ms), 0), new Vector2(XAt(ms), Size.Y), isMidnight ? HudTheme.StrongLine : HudTheme.Line);
 
-        for (var i = 0; i < _simulation.Vehicles.Count; i++)
+        for (var i = 0; i < _vehicles.Count; i++)
         {
-            var vehicle = _simulation.Vehicles[i];
+            var vehicle = _vehicles[i];
             var top = TopOf(i);
             if (_planning.IsOpen) DrawLine(new Vector2(0, top - RowGap / 2), new Vector2(Size.X, top - RowGap / 2), HudTheme.Line);
             if (_drawnForecast is null) continue;
@@ -147,9 +157,10 @@ public sealed partial class Timeline : Control
 
         // Over the bars, which run out of sight behind the names.
         DrawRect(new Rect2(0, 1, NamesWidth, Size.Y), HudTheme.Surface with { A = 1 });
-        for (var i = 0; i < _simulation.Vehicles.Count; i++)
+        DrawHovered(NamesWidth);
+        for (var i = 0; i < _vehicles.Count; i++)
         {
-            var vehicle = _simulation.Vehicles[i];
+            var vehicle = _vehicles[i];
             Write(font, vehicle.Name, 2 * HudTheme.Gap, TopOf(i), vehicle == _drawnFront ? HudTheme.Text : HudTheme.MutedText);
             if (_planning.IsOpen) Write(font, "Implements", 4 * HudTheme.Gap, TopOf(i) + RowHeight, HudTheme.StrongLine);
         }
@@ -164,6 +175,13 @@ public sealed partial class Timeline : Control
                 _tickText[ms] = text = isMidnight ? HudText.Date(_simulation.DateAt(ms)) : HudText.Time(_simulation.DateAt(ms));
             Write(font, text, XAt(ms) + HudTheme.Gap, 0, HudTheme.MutedText);
         }
+    }
+
+    /// <summary>Marks the row under the pointer, with all its lanes, from the left edge on.</summary>
+    private void DrawHovered(float width)
+    {
+        if (_drawnHovered is not { } hovered) return;
+        DrawRect(new Rect2(0, TopOf(_vehicles.IndexOf(hovered)) - (_planning.IsOpen ? RowGap / 2 : 0), width, RowPx), HudTheme.HoveredRow);
     }
 
     private void PlaceTicks()
@@ -189,7 +207,7 @@ public sealed partial class Timeline : Control
         var entries = forecast.Of(spot.Vehicle.Id);
         double ms = spot.WaitUntilMs ?? (spot.Before is { } step && PlanSpot.TimesOf(step.Id, spot.Vehicle, forecast) is { } times ? times.StartMs : entries.Count > 0 ? entries[^1].EndMs ?? forecast.EndMs : _simulation.NowMs);
         var x = Math.Clamp(XAt(ms), NamesWidth + 1, Size.X - 1);
-        var top = TopOf(_simulation.Vehicles.TakeWhile(v => v != spot.Vehicle).Count());
+        var top = TopOf(_vehicles.IndexOf(spot.Vehicle));
         DrawLine(new Vector2(x, top - RowGap / 2), new Vector2(x, top + RowPx - RowGap / 2), HudTheme.Later, 3);
     }
 
@@ -334,7 +352,7 @@ public sealed partial class Timeline : Control
     private void Look(double aheadMs, float downPx)
     {
         _aheadMs = _planning.IsOpen ? Math.Clamp(aheadMs, 0, Math.Max(0, _simulation.ForecastMs - _spanMs * (1 - NowShare))) : 0;
-        _downPx = Math.Clamp(downPx, 0, Math.Max(0, RowHeight + RowPx * _rows - Size.Y));
+        _downPx = Math.Clamp(downPx, 0, Math.Max(0, RowHeight + RowPx * _vehicles.Count - Size.Y));
         QueueRedraw();
     }
 
@@ -351,7 +369,7 @@ public sealed partial class Timeline : Control
     private Vehicle? VehicleAt(Vector2 at)
     {
         var row = RowAt(at);
-        return row >= 0 && row < _simulation.Vehicles.Count ? _simulation.Vehicles[row] : null;
+        return row >= 0 && row < _vehicles.Count ? _vehicles[row] : null;
     }
 
     private int RowAt(Vector2 at) => at.Y < RowHeight ? -1 : (int)MathF.Floor((at.Y - TopOf(0)) / RowPx);

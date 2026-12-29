@@ -148,7 +148,7 @@ public sealed partial class PlanPanel : PanelContainer
     {
         if (_planning.Vehicle is not { } vehicle) yield break;
         var mounted = SpotToAdd(vehicle).Mounted;
-        foreach (var implement in _simulation.Implements.Select(i => i.Implement))
+        foreach (var implement in MachineOrder.Implements(_simulation).Select(i => i.Implement))
         {
             if (mounted.Has(implement.Id)) continue;
             var places = mounted.PlacesFor(implement).ToList();

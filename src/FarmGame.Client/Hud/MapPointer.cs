@@ -12,8 +12,8 @@ namespace FarmGame.Client.Hud;
 /// <summary>
 /// The mouse buttons on the map. A click opens the window of the vehicle, implement, farmyard or field under it. What
 /// a click would select is marked. Holding the button while an overlay is on opens a round window onto the real ground.
-/// Vehicles and implements can be dragged, and fields too while planning. A right click on a vehicle opens its menu;
-/// dragging with that button moves the map.
+/// Vehicles and implements can be dragged, and fields too while planning. A right click on a vehicle opens its menu,
+/// and anywhere else it sends the selected vehicle there; dragging with that button moves the map.
 /// </summary>
 public sealed partial class MapPointer : Control
 {
@@ -96,7 +96,7 @@ public sealed partial class MapPointer : Control
         {
             case InputEventMouseButton { ButtonIndex: MouseButton.Right } right:
                 if (right.Pressed) _rightPressedAt = right.Position;
-                else if (_rightPressedAt is not null && _drag.InHand is null && TargetAt(right.Position) is Vehicle vehicle) _menu.Open(vehicle, right.Position);
+                else if (_rightPressedAt is not null && _drag.InHand is null) RightClick(right.Position);
                 if (!right.Pressed) _rightPressedAt = null;
                 return;
             case InputEventMouseMotion motion when _rightPressedAt is { } from && from.DistanceTo(motion.Position) >= HudTheme.DragStartPx:
@@ -155,6 +155,15 @@ public sealed partial class MapPointer : Control
                 break;
         }
     }
+
+    private void RightClick(Vector2 at)
+    {
+        if (TargetAt(at) is Vehicle vehicle) _menu.Open(vehicle, at);
+        else if (Selected is { } selected) _drag.Drop(selected, at);
+    }
+
+    /// <summary>The vehicle that a right click sends, as it would be in hand: while planning, for the end of its queue.</summary>
+    private object? Selected => !_planning.IsOpen ? _windows.FrontVehicle : _planning.Vehicle is { } planned ? new PlanSpot(planned, null) : null;
 
     /// <summary>What a click selects at a screen position.</summary>
     private object? TargetAt(Vector2 at) => TargetsAt(at).FirstOrDefault();

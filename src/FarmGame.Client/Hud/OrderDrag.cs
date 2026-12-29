@@ -114,7 +114,8 @@ public sealed partial class OrderDrag : Control
         _tag.Position = (at + TagOffset).Clamp(Vector2.Zero, Size - _tag.Size);
     }
 
-    private void Drop(object inHand, Vector2 at)
+    /// <summary>Does what can be done with something at a screen position, as if it were dragged there. If that is several things, a menu asks.</summary>
+    public void Drop(object inHand, Vector2 at)
     {
         var spot = _spotAt(at);
         var (target, items) = Find(inHand, at);

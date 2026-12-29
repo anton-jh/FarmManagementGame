@@ -20,7 +20,7 @@ public sealed class GameClock(FarmSimulation simulation)
     private double _remainderMs;
     private int _speedBeforePause = 60;
 
-    public static IReadOnlyList<int> Speeds { get; } = [0, 1, 60, 600, 3600, 21600, 86400];
+    public static IReadOnlyList<int> Speeds { get; } = [0, 1, 10, 60, 600, 3600, 21600, 86400];
 
     /// <summary>Simulated seconds per real second; 0 is paused.</summary>
     public int Speed

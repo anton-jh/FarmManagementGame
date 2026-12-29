@@ -49,6 +49,19 @@ public sealed class FarmyardTests
     }
 
     [Fact]
+    public void A_vehicle_that_empties_its_grain_in_the_farmyard_is_not_parked_until_it_is_done()
+    {
+        var combine = Vehicle(Combine);
+        Do(new AddJob(Combine, GrainTests.Ripe));
+        AdvanceUntil(() => combine.Tank!.Grams > 3_000_000);
+        Do(new AddEmptyAtFarmyard(Combine) { At = QueuePlace.Instead });
+        AdvanceUntil(() => combine.Activity is Emptying);
+        Assert.Null(combine.ParkedIn);
+        AdvanceUntil(() => combine.Steps.Count == 0);
+        Assert.Same(_farm.Farmyards[0], combine.ParkedIn);
+    }
+
+    [Fact]
     public void Attaching_and_detaching_take_a_fixed_time()
     {
         Do(new AddAttachImplement(Drill, DrillImplement, Rear));

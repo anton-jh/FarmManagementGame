@@ -40,7 +40,7 @@ It opens in windowed full screen: a window without borders that fills the screen
 | Right-drag up or down in the timeline or the planning view | See the vehicles there is no room for |
 | "Add vehicle" and "Add implement" in the farmyard's window | Choose what to add to the farm |
 | Left click | Open the window of the vehicle, implement, farmyard or field under the cursor, which is outlined. A row in the timeline opens its vehicle |
-| Right click | Open the menu of the vehicle under the cursor, also on its label, its card in a farmyard or its row in the timeline. The keys for orders below count while choosing. In the planning view, orders go where you clicked |
+| Right click | Open the menu of the vehicle under the cursor, also on its label, its card in a farmyard or its row in the timeline. The keys for orders below count while choosing. In the planning view, orders go where you clicked. On a field, farmyard or implement on the map: the same as dragging the selected vehicle there, which is the one whose window is in front or the one selected in the planning view |
 | P, or "Plan" beside the timeline | Open or close the planning view. In it, click a step to see the vehicle after it, drag a step along its row or to another vehicle's, and drag fields and implements into a row to plan them there |
 | Drag a vehicle or implement | Give it an order at the field, farmyard, vehicle or implement it is dropped on. It can be dragged from the map, its label, its card in a farmyard, the picture in a vehicle's window or, for vehicles, its name in the timeline. By its name in the planning view, that goes to the end of its queue. Ctrl and Shift keep it in hand for the next place. Esc: put it back |
 | Keys for orders | None: do it now, instead of everything else. Ctrl: do it first, then the rest. Shift: do it last. If work would be lost, a dialog asks, with the same keys and Enter |
@@ -51,7 +51,7 @@ It opens in windowed full screen: a window without borders that fills the screen
 | M | Show the whole map |
 | F | Go to the next vehicle, or to the farmyard it is parked in |
 | Space | Pause and resume |
-| 1 to 6 | Game speed: 1×, 1 min/s, 10 min/s, 1 h/s, 6 h/s, 1 day/s |
+| 1 to 7 | Game speed: 1×, 10×, 1 min/s, 10 min/s, 1 h/s, 6 h/s, 1 day/s |
 | Tab | Next overlay: none, ground cover, height |
 
 ## Development options

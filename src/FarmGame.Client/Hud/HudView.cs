@@ -88,7 +88,7 @@ public sealed partial class HudView : CanvasLayer
     {
         if (@event is not InputEventKey { Pressed: true, Echo: false } key) return;
         if (key.PhysicalKeycode == Key.Space) _clock.TogglePause();
-        else if (key.PhysicalKeycode is >= Key.Key1 and <= Key.Key6) _clock.Speed = GameClock.Speeds[(int)(key.PhysicalKeycode - Key.Key0)];
+        else if (key.PhysicalKeycode is >= Key.Key1 and <= Key.Key7) _clock.Speed = GameClock.Speeds[(int)(key.PhysicalKeycode - Key.Key0)];
         else if (key.PhysicalKeycode == Key.Home && Windows.FrontVehicle is { } vehicle) _farmyardOrders.GoTo(_spotOrders.Direct(vehicle));
         else if (key.PhysicalKeycode == Key.P) _planning.IsOpen = !_planning.IsOpen;
         else if (key.PhysicalKeycode == Key.Tab) _overlay.Shown = (Overlay)(((int)_overlay.Shown + 1) % Enum.GetValues<Overlay>().Length);

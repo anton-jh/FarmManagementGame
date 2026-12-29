@@ -23,7 +23,7 @@ How the player gets field work done: vehicles, implements, jobs and the timeline
 ## Farmyards (decided, 2026-12-28)
 
 - **Nothing has a parking spot.** Vehicles arrive at the farmyard's road node and leave from it, and don't get in each other's way there.
-- **A vehicle is parked** when it stands on a road inside the farmyard's outline (02, Access), whether it has nothing to do, waits, empties its grain or changes implements.
+- **A vehicle is parked** when it stands on a road inside the farmyard's outline (02, Access), whether it has nothing to do, waits or changes implements. While it empties its grain, it isn't parked and stays on the map (decided, 2026-12-29).
 - What is parked isn't on the map. The player finds it in the farmyard's window (02, Interface).
 
 ## Implements (decided, 2026-12-27)

@@ -99,8 +99,8 @@ public sealed class Vehicle : IEventHandler
     public FieldSpot? StandsAt =>
         Activity is Standing or Emptying or ChangingImplement && _place is GroundPlace ground && _farm.TravelGraph.FieldAt(ground) is var id ? new FieldSpot(id, _pose) : null;
 
-    /// <summary>The farmyard it is parked in, or null if it drives, works or stands elsewhere.</summary>
-    public FarmyardArea? ParkedIn => Activity is not (Driving or Working) && _place is RoadPlace ? _farm.FarmyardAt(_pose.XPx, _pose.YPx) : null;
+    /// <summary>The farmyard it is parked in, or null if it drives, works, empties its grain or stands elsewhere.</summary>
+    public FarmyardArea? ParkedIn => Activity is not (Driving or Working or Emptying) && _place is RoadPlace ? _farm.FarmyardAt(_pose.XPx, _pose.YPx) : null;
 
     /// <summary>Whether it stands on a field because the player sent it there.</summary>
     internal bool IsAtChosenSpot => _isAtChosenSpot && StandsAt is not null;

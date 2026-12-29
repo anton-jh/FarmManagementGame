@@ -66,9 +66,10 @@ public sealed partial class FarmyardWindow(FarmyardArea farmyard, FarmSimulation
         bool IsUnder(MachineCard card) => card.Visible && card.GetGlobalRect().HasPoint(screen);
     }
 
-    /// <summary>Makes a card for everything that has come to the farm.</summary>
+    /// <summary>Makes a card for everything that has come to the farm, and puts it in its place among the others.</summary>
     private void AddNew()
     {
+        var (hasNewVehicle, hasNewImplement) = (simulation.Vehicles.Count > _vehicles.Count, simulation.Implements.Count > _implements.Count);
         foreach (var vehicle in simulation.Vehicles.Skip(_vehicles.Count))
         {
             var card = AddCard(_vehicleGrid, vehicle, vehicle.Name, spot => windows.Open(vehicle, spot));
@@ -81,6 +82,14 @@ public sealed partial class FarmyardWindow(FarmyardArea farmyard, FarmSimulation
             card.About = HudText.Name(implement.Implement.Kind);
             card.Picture.Show(implement.Implement);
             _implements.Add(implement, card);
+        }
+        if (hasNewVehicle) Arrange(_vehicleGrid, MachineOrder.Vehicles(simulation).Select(v => _vehicles[v]));
+        if (hasNewImplement) Arrange(_implementGrid, MachineOrder.Implements(simulation).Select(i => _implements[i]));
+
+        static void Arrange(GridContainer grid, IEnumerable<MachineCard> cards)
+        {
+            var place = 0;
+            foreach (var card in cards) grid.MoveChild(card, place++);
         }
     }
 

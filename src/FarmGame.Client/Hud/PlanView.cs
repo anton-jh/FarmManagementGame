@@ -19,7 +19,7 @@ public sealed partial class PlanView : HBoxContainer
         AddChild(panel);
         planning.Changed += () =>
         {
-            if (planning.IsOpen && planning.Vehicle is null && (windows.FrontVehicle ?? simulation.Vehicles.FirstOrDefault()) is { } vehicle) planning.Select(vehicle);
+            if (planning.IsOpen && planning.Vehicle is null && (windows.FrontVehicle ?? MachineOrder.Vehicles(simulation).FirstOrDefault()) is { } vehicle) planning.Select(vehicle);
             else Arrange();
         };
     }

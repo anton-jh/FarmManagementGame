@@ -11,7 +11,7 @@ namespace FarmGame.Client.Hud;
 
 /// <summary>
 /// A small label beside every farmyard, and every vehicle and implement outside them, in view, joined to it by a line.
-/// Fields have theirs in their middle, with the jobs in progress. Labels keep clear of each other.
+/// Fields have theirs in their middle. Labels keep clear of each other.
 /// </summary>
 public sealed partial class MapLabels : Control
 {
@@ -21,8 +21,8 @@ public sealed partial class MapLabels : Control
     private const float SparePx = 12;
     private const double FieldRefreshSeconds = 0.25;
 
-    /// <summary>How wide a field has to be on screen for its whole name, and for a label at all if nothing goes on there.</summary>
-    private const float FieldNamePx = 130, FieldNumberPx = 44;
+    /// <summary>How wide a field has to be on screen for a label if nothing goes on there.</summary>
+    private const float QuietFieldPx = 44;
 
     /// <summary>The place right on top of what a label is about, only for fields.</summary>
     private const int Middle = 0;
@@ -36,41 +36,35 @@ public sealed partial class MapLabels : Control
            select (side.X, side.Y, step * StepPx),
     ];
 
-    private enum Look { Normal, Hovered, Front, DropReplace, DropFirst, DropLast, DropPlanned }
-
     private sealed class Entry
     {
         /// <summary>A <see cref="Vehicle"/>, <see cref="FarmyardArea"/>, <see cref="FarmImplement"/> or <see cref="FieldPixels"/>.</summary>
         public required object Subject { get; init; }
-        public required PanelContainer Panel { get; init; }
-        public required Label Name { get; init; }
 
-        /// <summary>What a vehicle is doing, how many a farmyard has, or the jobs in progress on a field. Implements have only their name.</summary>
-        public Label? State { get; init; }
+        /// <summary>A <see cref="FieldMark"/> for a field and a <see cref="MapTag"/> for anything else.</summary>
+        public required Control Label { get; init; }
         public Vector2 Anchor { get; set; }
         public float DistancePx { get; set; }
         public int Place { get; set; } = Middle + 1;
         public int? ShownParked { get; set; }
         public Activity? Shown { get; set; }
         public Forecast? ShownForecast { get; set; }
-        public Look? Look { get; set; }
-
-        /// <summary>Whether its state is something the player should look at.</summary>
-        public bool IsAlert { get; set; }
-        public bool ShownAlert { get; set; }
     }
 
     private sealed class FieldEntry
     {
         public required Entry Entry { get; init; }
+        public required FieldMark Mark { get; init; }
         public required FarmField Field { get; init; }
         public required Vector3 Middle { get; init; }
 
         /// <summary>The side of a square as large as the field.</summary>
         public required float SideMetres { get; init; }
-        public required string NumberText { get; init; }
-        public string Jobs { get; set; } = "";
-        public string AbandonedJobs { get; set; } = "";
+
+        /// <summary>The jobs in progress, and those of them with nobody on them.</summary>
+        public IReadOnlyList<JobRing> Jobs { get; set; } = [];
+        public IReadOnlyList<JobRing> AbandonedJobs { get; set; } = [];
+        public int QueuedJobs { get; set; }
     }
 
     private readonly FarmSimulation _simulation;
@@ -82,7 +76,7 @@ public sealed partial class MapLabels : Control
     /// <summary>First those of the fields, in the same order.</summary>
     private readonly List<Entry> _entries;
     private int _vehicleEntries;
-    private Look _hoveredLook;
+    private LabelLook _hoveredLook;
     private int _implementEntries;
     private readonly MapSurface _surface;
     private readonly FieldLayer _fieldLayer;
@@ -100,16 +94,20 @@ public sealed partial class MapLabels : Control
         _surface = surface;
         _fieldLayer = fields;
         MouseFilter = MouseFilterEnum.Ignore;
-        _fields = fields.Fields.Select((field, i) => new FieldEntry
+        _fields = fields.Fields.Select((field, i) =>
         {
-            Entry = NewEntry(field, field.Field.Name, new Label { Visible = false }),
-            Field = simulation.Field(field.Field.Id)!,
-            NumberText = field.Field.Id.Value.ToString(),
-            Middle = surface.At(fieldMiddles[i]),
-            SideMetres = MathF.Sqrt(field.Pixels.PixelCount) * surface.MetresPerPixel,
+            var mark = new FieldMark(field.Field.Id.Value);
+            return new FieldEntry
+            {
+                Entry = new Entry { Subject = field, Label = mark },
+                Mark = mark,
+                Field = simulation.Field(field.Field.Id)!,
+                Middle = surface.At(fieldMiddles[i]),
+                SideMetres = MathF.Sqrt(field.Pixels.PixelCount) * surface.MetresPerPixel,
+            };
         }).ToArray();
-        _entries = [.. _fields.Select(f => f.Entry), .. simulation.Farmyards.Select(y => NewEntry(y, y.Farmyard.Name, new Label()))];
-        foreach (var entry in _entries) AddChild(entry.Panel);
+        _entries = [.. _fields.Select(f => f.Entry), .. simulation.Farmyards.Select(y => new Entry { Subject = y, Label = new MapTag(y.Farmyard.Name, hasState: true) })];
+        foreach (var entry in _entries) AddChild(entry.Label);
         AddNew();
     }
 
@@ -119,18 +117,18 @@ public sealed partial class MapLabels : Control
         for (; _vehicleEntries < _simulation.Vehicles.Count; _vehicleEntries++)
         {
             var vehicle = _simulation.Vehicles[_vehicleEntries];
-            Add(NewEntry(vehicle, vehicle.Name, new Label()));
+            Add(new Entry { Subject = vehicle, Label = new MapTag(vehicle.Name, hasState: true) });
         }
         for (; _implementEntries < _simulation.Implements.Count; _implementEntries++)
         {
             var implement = _simulation.Implements[_implementEntries];
-            Add(NewEntry(implement, implement.Implement.Name, state: null));
+            Add(new Entry { Subject = implement, Label = new MapTag(implement.Implement.Name, hasState: false) });
         }
 
         void Add(Entry entry)
         {
             _entries.Add(entry);
-            AddChild(entry.Panel);
+            AddChild(entry.Label);
         }
     }
 
@@ -138,7 +136,7 @@ public sealed partial class MapLabels : Control
     public object? At(Vector2 screen)
     {
         foreach (var entry in _entries)
-            if (entry.Panel.Visible && entry.Panel.GetGlobalRect().HasPoint(screen)) return entry.Subject;
+            if (entry.Label.Visible && entry.Label.GetGlobalRect().HasPoint(screen)) return entry.Subject;
         return null;
     }
 
@@ -148,21 +146,14 @@ public sealed partial class MapLabels : Control
     /// <param name="dropTiming">When an order given by dropping something there takes effect, or null if nothing is dragged.</param>
     public void Show(MapCamera camera, float mapHeightPx, object? hovered, OrderTiming? dropTiming)
     {
-        _hoveredLook = dropTiming switch
-        {
-            OrderTiming.Replace => Look.DropReplace,
-            OrderTiming.First => Look.DropFirst,
-            OrderTiming.Last => Look.DropLast,
-            OrderTiming.Planned => Look.DropPlanned,
-            _ => Look.Hovered,
-        };
+        _hoveredLook = dropTiming is { } timing ? LabelLooks.Of(timing) : LabelLook.Hovered;
         var area = new Rect2(0, 0, Size.X, mapHeightPx);
         _placed.Clear();
         AddNew();
         // Fields with jobs stand still, so the others keep clear of them. Those without give way to everything.
         var central = _surface.PixelAt(camera.MapPointAt(area.GetCenter())) is var (x, y) ? _fieldLayer.FieldAt(x, y)?.Field.Id : null;
         foreach (var field in _fields)
-            if (JobsShown(field, camera).Length > 0) ShowField(field, camera, area, field.Field.Pixels.Field.Id == central, hovered);
+            if (JobsShown(field, camera).Count > 0) ShowField(field, camera, area, field.Field.Pixels.Field.Id == central, hovered);
         for (var i = _fields.Length; i < _entries.Count; i++)
         {
             var entry = _entries[i];
@@ -171,22 +162,22 @@ public sealed partial class MapLabels : Control
                 Vehicle { ParkedIn: not null } or FarmImplement { LeftAt: null } => false,
                 _ => true,
             };
-            entry.Panel.Visible = isOnMap;
+            entry.Label.Visible = isOnMap;
             if (!isOnMap) continue;
             var position = _view.MiddleOf(entry.Subject);
             entry.Anchor = camera.UnprojectPosition(position);
-            entry.Panel.Visible = area.HasPoint(entry.Anchor);
-            if (!entry.Panel.Visible) continue;
+            entry.Label.Visible = area.HasPoint(entry.Anchor);
+            if (!entry.Label.Visible) continue;
             var reachPx = entry.Anchor.DistanceTo(camera.UnprojectPosition(position + camera.Basis.X * VehicleModels.LengthMetres / 2));
             entry.DistancePx = Math.Max(NearPx, reachPx);
-            if (entry is { Subject: Vehicle vehicle, State: { } state }) ShowState(entry, vehicle, state);
-            if (entry is { Subject: FarmyardArea farmyard, State: { } parked }) ShowParked(entry, farmyard, parked);
+            if (entry is { Subject: Vehicle vehicle, Label: MapTag tag }) ShowState(entry, vehicle, tag);
+            if (entry is { Subject: FarmyardArea farmyard, Label: MapTag sign }) ShowParked(entry, farmyard, sign);
             ShowLook(entry, hovered);
             FitText(entry);
             Place(entry);
         }
         foreach (var field in _fields)
-            if (JobsShown(field, camera).Length == 0) ShowField(field, camera, area, field.Field.Pixels.Field.Id == central, hovered);
+            if (JobsShown(field, camera).Count == 0) ShowField(field, camera, area, field.Field.Pixels.Field.Id == central, hovered);
         QueueRedraw();
     }
 
@@ -194,8 +185,8 @@ public sealed partial class MapLabels : Control
     {
         foreach (var entry in _entries)
         {
-            if (!entry.Panel.Visible) continue;
-            var box = entry.Panel.GetRect();
+            if (!entry.Label.Visible) continue;
+            var box = entry.Label.GetRect();
             DrawLine(entry.Anchor, entry.Anchor.Clamp(box.Position, box.End), HudTheme.Light, 1.5f, true);
         }
     }
@@ -209,19 +200,16 @@ public sealed partial class MapLabels : Control
         foreach (var field in _fields)
         {
             var jobs = field.Field.Jobs.Where(j => j.IsStarted).ToList();
-            field.Jobs = LinesOf(jobs);
-            field.AbandonedJobs = LinesOf(jobs.Where(abandoned.Contains));
+            field.Jobs = jobs.Select(RingOf).ToList();
+            field.AbandonedJobs = field.Jobs.Where(j => j.IsAbandoned).ToList();
+            field.QueuedJobs = field.Field.Jobs.Count - jobs.Count;
         }
 
-        string LinesOf(IEnumerable<FieldJob> jobs) => string.Join('\n', jobs.Select(job =>
-        {
-            var progress = HudText.JobProgress(job, abandoned.Contains(job), _simulation);
-            return job.Field.Jobs.Count == 1 ? progress : $"Job {HudText.JobNumber(job)}: {progress}";
-        }));
+        JobRing RingOf(FieldJob job) => new((float)job.WorkedShareAt(_simulation.NowMs), abandoned.Contains(job));
     }
 
     /// <summary>Close up, only jobs with nobody on them are shown.</summary>
-    private static string JobsShown(FieldEntry field, MapCamera camera) => camera.IsClosest ? field.AbandonedJobs : field.Jobs;
+    private static IReadOnlyList<JobRing> JobsShown(FieldEntry field, MapCamera camera) => camera.IsClosest ? field.AbandonedJobs : field.Jobs;
 
     /// <summary>A field where nothing goes on has a label only in its middle, and only if there is room.</summary>
     /// <param name="isCentral">Whether it is what the camera looks at. Its label then stays in view when its middle doesn't.</param>
@@ -230,75 +218,56 @@ public sealed partial class MapLabels : Control
         var entry = field.Entry;
         var jobs = JobsShown(field, camera);
         var sidePx = field.SideMetres / camera.ViewHeightMetres * Size.Y;
-        entry.Panel.Visible = false;
-        if (jobs.Length == 0 && (camera.IsClosest || sidePx < FieldNumberPx)) return;
+        entry.Label.Visible = false;
+        if (jobs.Count == 0 && (camera.IsClosest || sidePx < QuietFieldPx)) return;
         entry.Anchor = camera.UnprojectPosition(field.Middle);
         if (!isCentral && !area.HasPoint(entry.Anchor)) return;
 
         entry.DistancePx = NearPx;
-        entry.IsAlert = field.AbandonedJobs.Length > 0;
-        entry.Name.Text = sidePx < FieldNamePx ? field.NumberText : field.Field.Pixels.Field.Name;
-        entry.State!.Text = jobs;
-        entry.State.Visible = jobs.Length > 0;
-        entry.Name.ThemeTypeVariation = jobs.Length > 0 ? HudTheme.Heading : HudTheme.Muted;
+        field.Mark.Show(jobs, field.QueuedJobs);
         ShowLook(entry, hovered);
-        FitText(entry);
         if (isCentral)
         {
-            var margin = entry.Panel.Size / 2 + Vector2.One * HudTheme.Gap;
+            var margin = entry.Label.Size / 2 + Vector2.One * HudTheme.Gap;
             entry.Anchor = entry.Anchor.Clamp(area.Position + margin, area.End - margin);
         }
-        if (jobs.Length == 0) entry.Place = Middle;
-        entry.Panel.Visible = jobs.Length > 0 || IsFree(RectAt(entry, Middle));
-        if (entry.Panel.Visible) Place(entry);
+        if (jobs.Count == 0) entry.Place = Middle;
+        entry.Label.Visible = jobs.Count > 0 || IsFree(RectAt(entry, Middle));
+        if (entry.Label.Visible) Place(entry);
     }
 
-    private void ShowState(Entry entry, Vehicle vehicle, Label state)
+    private void ShowState(Entry entry, Vehicle vehicle, MapTag tag)
     {
         var activity = vehicle.Activity;
         var forecast = _orders.IsForecastCurrent ? _orders.Forecast : null;
         if (ReferenceEquals(activity, entry.Shown) && (activity is not Working || forecast == entry.ShownForecast)) return;
         (entry.Shown, entry.ShownForecast) = (activity, forecast);
         var doing = HudText.Doing(vehicle, _simulation);
-        state.Text = activity is Working && HudText.EndMs(vehicle, _orders) is { } endMs
+        tag.State = activity is Working && HudText.EndMs(vehicle, _orders) is { } endMs
             ? $"{doing}, done {HudText.When(_simulation.DateAt(endMs), _simulation.DateAt(_simulation.NowMs))}"
             : doing;
     }
 
-    private void ShowParked(Entry entry, FarmyardArea farmyard, Label state)
+    private void ShowParked(Entry entry, FarmyardArea farmyard, MapTag tag)
     {
         var count = 0;
         for (var i = 0; i < _simulation.Vehicles.Count; i++)
             if (_simulation.Vehicles[i].ParkedIn == farmyard) count++;
         if (count == entry.ShownParked) return;
         entry.ShownParked = count;
-        state.Text = count switch { 0 => "No vehicles", 1 => "1 vehicle", _ => $"{count} vehicles" };
+        tag.State = count switch { 0 => "No vehicles", 1 => "1 vehicle", _ => $"{count} vehicles" };
     }
 
     private void ShowLook(Entry entry, object? hovered)
     {
-        var look = entry.Subject == hovered && _hoveredLook != Look.Hovered ? _hoveredLook : entry.Subject == _windows.FrontSubject ? Look.Front : entry.Subject == hovered ? Look.Hovered : Look.Normal;
-        if (look == entry.Look && entry.IsAlert == entry.ShownAlert) return;
-        (entry.Look, entry.ShownAlert) = (look, entry.IsAlert);
-        entry.Panel.ThemeTypeVariation = look switch
-        {
-            Look.Front => HudTheme.FrontTag,
-            Look.Hovered => HudTheme.HoverTag,
-            Look.DropReplace => HudTheme.TagOf(OrderTiming.Replace),
-            Look.DropFirst => HudTheme.TagOf(OrderTiming.First),
-            Look.DropLast => HudTheme.TagOf(OrderTiming.Last),
-            Look.DropPlanned => HudTheme.TagOf(OrderTiming.Planned),
-            _ => HudTheme.Tag,
-        };
-        var colour = look == Look.Front ? HudTheme.DarkText : HudTheme.Text;
-        entry.Name.AddThemeColorOverride("font_color", colour);
-        entry.State?.AddThemeColorOverride("font_color", entry.IsAlert && look != Look.Front ? HudTheme.Alert : colour);
+        var isHovered = entry.Subject == hovered;
+        ((IMapLabel)entry.Label).Look = isHovered && _hoveredLook != LabelLook.Hovered ? _hoveredLook : entry.Subject == _windows.FrontSubject ? LabelLook.Front : isHovered ? LabelLook.Hovered : LabelLook.Normal;
     }
 
     /// <summary>The size its text needs is only known some time after the text changes.</summary>
     private static void FitText(Entry entry)
     {
-        if (entry.Panel.Size != entry.Panel.GetCombinedMinimumSize()) entry.Panel.ResetSize();
+        if (entry.Label.Size != entry.Label.GetCombinedMinimumSize()) entry.Label.ResetSize();
     }
 
     /// <summary>
@@ -315,40 +284,23 @@ public sealed partial class MapLabels : Control
             entry.Place = place;
             break;
         }
-        entry.Panel.Position = RectAt(entry, entry.Place).Position;
+        entry.Label.Position = RectAt(entry, entry.Place).Position;
         _placed.Add(entry);
     }
 
     private bool IsFree(Rect2 rect)
     {
         foreach (var placed in _placed)
-            if (placed.Panel.GetRect().Intersects(rect)) return false;
+            if (placed.Label.GetRect().Intersects(rect)) return false;
         return true;
     }
 
     private static Rect2 RectAt(Entry entry, int place)
     {
         var (x, y, further) = Places[place];
-        var size = entry.Panel.Size;
+        var size = entry.Label.Size;
         if (place == Middle) return new Rect2(entry.Anchor - size / 2, size);
         var corner = entry.Anchor + new Vector2(x, y) * (entry.DistancePx + further);
         return new Rect2(corner - new Vector2(x < 0 ? size.X : 0, y < 0 ? size.Y : 0), size);
-    }
-
-    private static Entry NewEntry(object subject, string name, Label? state)
-    {
-        var entry = new Entry
-        {
-            Subject = subject,
-            Panel = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore },
-            Name = new Label { Text = name, ThemeTypeVariation = state is null ? HudTheme.Muted : HudTheme.Heading },
-            State = state,
-        };
-        var lines = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        lines.AddThemeConstantOverride("separation", 0);
-        lines.AddChild(entry.Name);
-        if (state is not null) lines.AddChild(state);
-        entry.Panel.AddChild(lines);
-        return entry;
     }
 }

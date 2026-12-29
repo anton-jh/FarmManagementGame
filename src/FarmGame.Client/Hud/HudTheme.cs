@@ -14,6 +14,9 @@ public static class HudTheme
     /// <summary>Label styles, set as a control's theme type variation.</summary>
     public static readonly StringName Title = "Title", Muted = "Muted", Heading = "Heading";
 
+    /// <summary>The style of text right on the map, with an edge instead of a box behind it.</summary>
+    public static readonly StringName OnMap = "OnMap";
+
     /// <summary>Panel styles, set as a control's theme type variation.</summary>
     public static readonly StringName BottomBar = "BottomBar", PlanningBar = "PlanningBar", Tag = "Tag", HoverTag = "HoverTag", FrontTag = "FrontTag", Readout = "Readout";
 
@@ -43,10 +46,16 @@ public static class HudTheme
     /// <summary>Only for orders done at once, and only for those done later.</summary>
     public static readonly Color AtOnce = new("ffc247"), Later = new("6fb4f0");
 
+    /// <summary>The edge that keeps things drawn right on the map legible on any ground.</summary>
+    public const int OnMapEdgePx = 3;
+
     private const int OrderEdgePx = 2;
 
     private static readonly Color Raised = new("272c2e");
     private static readonly Color Hover = new("3a4244");
+
+    /// <summary>Behind the row of a list that the pointer is over.</summary>
+    public static Color HoveredRow => Raised;
 
     /// <summary>The controls that look like buttons.</summary>
     private static readonly string[] ButtonTypes = ["Button", "MenuButton"];
@@ -78,6 +87,7 @@ public static class HudTheme
         AddLabel(theme, Title, bold, 19, Text);
         AddLabel(theme, Heading, bold, 16, Text);
         AddLabel(theme, Muted, regular, 15, MutedText);
+        AddLabel(theme, OnMap, bold, 19, Text);
 
         theme.SetStylebox("panel", "PanelContainer", Box(Surface, 12, border: true));
         AddPanel(theme, BottomBar, Box(new Color(Surface, 1), 0, border: false));

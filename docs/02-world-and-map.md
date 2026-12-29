@@ -164,7 +164,7 @@ The editor is part of the game app. The main menu opens it on an existing map, o
 - Ground colours blend between pixels, so the pixel grid doesn't show.
 - Vehicles and implements are simple 3D icons, drawn at their true size at every zoom (decided, 2026-12-28).
 - The land has hills.
-- A farmyard is a gravel area. What is parked there isn't drawn (decided, 2026-12-28).
+- A farmyard is a gravel area. What is parked there (07, Farmyards) isn't drawn (decided, 2026-12-28).
 - The ground's fine detail (soil texture, rows, patches, grassy field edges, headlands) is drawn from noise and the field's shape. It doesn't show simulation state; only the ground cover does.
 
 ## Overlays (decided, 2026-12-26)
@@ -181,6 +181,8 @@ An overlay is information the player turns on: ground cover or height. More foll
 
 - One panel along the bottom: date, game speed and overlays, with the timeline below them. The timeline can be folded away.
 - **Timeline:** a row per vehicle with its job under way and the planned ones. Now stays in place and time slides past it. It shows up to eight vehicles at once and scrolls to the others.
+  - The row under the pointer is highlighted, with the vehicle's name (decided, 2026-12-29).
+- **Order of machines** (decided, 2026-12-29): vehicles and implements are listed by type, in the config's order, then by number. This holds for the timeline, the farmyard window and the planning view.
 - **Windows:** clicking a field, a farmyard, a vehicle or an implement opens a window about it. The front one decides which field outline and path ahead are marked on the map.
   - A window closes when another opens, unless it is pinned. Moving a window pins it, and so does its Pin button (decided, 2026-12-28).
   - Esc closes the windows that aren't pinned. Pressing it twice quickly closes the pinned ones too (decided, 2026-12-28).
@@ -201,8 +203,11 @@ An overlay is information the player turns on: ground cover or height. More foll
   - Vehicles have one with what they are doing and, while they work, when they are done.
   - Implements left on fields have a small one with their name.
   - A farmyard has one with its name and how many vehicles are parked there. What is parked has none.
-  - A field has one in its middle with its name and how far each job in progress is (decided, 2026-12-28).
-    - Zoomed out, only its number is shown, and in the end only fields with jobs in progress have a label.
+  - A field has its number in its middle, right on the map without a box (decided, 2026-12-29).
+    - A ring around the number shows how far a job in progress is. It fills clockwise from the bottom. Each job in progress has its own ring, the first one innermost.
+    - The ring and number of a job with nobody on it are in the alert colour.
+    - A blue "+2" beside the number means that two more jobs are queued and haven't started.
+    - Zoomed out, only fields with jobs in progress have a label.
     - At the closest zoom, only jobs with nobody on them are shown.
     - The label of the field in the middle of the view stays in view.
     - Labels of fields without jobs in progress give way to all others.
@@ -237,6 +242,7 @@ An overlay is information the player turns on: ground cover or height. More foll
   - **A vehicle to a field:** work there, support a harvest, wait for a job, or drive to the spot. **To a farmyard:** drive there or empty there.
   - **An implement to a vehicle, or a vehicle to an implement,** attaches it. If another vehicle has it, that one detaches it on the spot first, unless the order is for later (07, Implements).
   - **An attached implement to a field** is left at that spot, and to a farmyard it is detached there. With Shift, that needs the vehicle to still have it at the end of its queue.
+  - **Right-clicking** a field, a farmyard or an implement on the map does the same as dragging the selected vehicle there, with the same keys (decided, 2026-12-29). The selected vehicle is the one whose window is in front. In the planning view, it is the one selected there, and the order goes to the end of its queue.
   - What it is over is marked if something can be done there. If there is only one thing to do, it is done at once. Otherwise a menu asks.
   - Ctrl and Shift keep the machine in hand for the next place. Esc puts it back.
   - If something else would stay attached, the vehicle can also detach everything in the farmyard before it attaches the implement.

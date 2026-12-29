@@ -37,7 +37,9 @@ public sealed partial class FarmView : Node3D
     private readonly HudView _hud;
     private readonly DirectionalLight3D _sun;
     private readonly DevRun? _devRun;
-    private int _vehicle;
+
+    /// <summary>The vehicle the camera went to last.</summary>
+    private Vehicle? _vehicle;
 
     public FarmView(CheckedMap map, HeightField heights, byte[] fieldEdges, IReadOnlyList<PixelPoint> fieldMiddles, FarmSimulation simulation, DevOptions options)
     {
@@ -56,13 +58,13 @@ public sealed partial class FarmView : Node3D
         var orders = new PlayerOrders(simulation);
         _hud = new HudView(simulation, orders, _clock, _overlay, heightScale, _tiles, _camera, _vehicles, surface, map.Fields, fieldMiddles, options.Lens, options.Hover);
         _sun = Sun();
-        _vehicle = options.Vehicle;
+        _vehicle = simulation.Vehicles.ElementAtOrDefault(options.Vehicle);
 
         foreach (var node in (ReadOnlySpan<Node>)
                  [Sky(), _sun, new TerrainView(surface, simulation.Ground, _tiles, heightScale), new Backdrop(surface, heightScale), new SceneryView(surface, map), _crops, _vehicles, _marks, _hoverMark, _camera, orders, _hud])
             AddChild(node);
 
-        Vector3? lookAt = options.At is { } at ? surface.At(at.X, at.Y) : _vehicle < simulation.Vehicles.Count ? _vehicles.MiddleOf(simulation.Vehicles[_vehicle]) : null;
+        Vector3? lookAt = options.At is { } at ? surface.At(at.X, at.Y) : _vehicle is not null ? _vehicles.MiddleOf(_vehicle) : null;
         if (lookAt is { } start)
             _camera.JumpTo(start, (options.ViewHeightMetres ?? StartViewHeightMetres) * _camera.Distance / _camera.ViewHeightMetres);
 
@@ -100,8 +102,9 @@ public sealed partial class FarmView : Node3D
                 _camera.ShowWholeMap();
                 break;
             case Key.F when _simulation.Vehicles.Count > 0:
-                _vehicle = (_vehicle + 1) % _simulation.Vehicles.Count;
-                _camera.GlideTo(_vehicles.MiddleOf(_simulation.Vehicles[_vehicle]));
+                var vehicles = MachineOrder.Vehicles(_simulation);
+                _vehicle = vehicles[(_vehicle is null ? 0 : vehicles.IndexOf(_vehicle) + 1) % vehicles.Count];
+                _camera.GlideTo(_vehicles.MiddleOf(_vehicle));
                 break;
         }
     }
