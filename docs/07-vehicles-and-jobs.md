@@ -112,7 +112,7 @@ A trailer is collected by attaching it and then emptying at the farmyard.
 ### Claiming ground
 
 - **Paths are simple:** all work goes back and forth in parallel strips. Headlands aren't worked separately.
-- **Turning presses the soil.** Vehicles turn at the ends of their strips, and that traffic compacts the ground there like any other (04a §5).
+- **Turning presses the soil.** Vehicles turn at the ends of their strips, and that traffic compacts the ground there like any other (09, §3.3).
 - **A vehicle claims its first strip when it reaches the field,** not when it sets off.
 - **A vehicle claims one strip at a time,** as wide as its own implement, next to the last one claimed. When it finishes, it claims the next. Vehicles can join and leave at any time, and different widths and speeds even out.
 - It starts at the end of the strip that is nearer to it.

@@ -29,8 +29,8 @@ Instead of storing "field #7 is 63% cultivated", the game stores *where* the cul
 
 All spatial simulation state — soil, crop, field work — is stored per pixel. Nothing spatial is collapsed to a single value for the whole field.
 
-- In the soil spec, one `SoilCell` (04a §1.3) is one pixel.
-- Pixel-resolution mechanics in the spec (subsoiler striping §4.2, headland compaction §5.3, tramlines §5) depend on this.
+- What each pixel stores is in 09, §1 (soil) and 10, §1.1 (crops).
+- Effects such as compacted headlands and tramlines depend on this.
 
 Earlier notes ("Summary of previous discussions") considered keeping field-level state plus masks, with raster work only when needed, to keep costs down. That option is rejected. The cost concern is handled by *when* pixels are updated, not by storing less per pixel (see Large-world cost below).
 
@@ -60,11 +60,12 @@ The outline is what the map stores (decided, 2026-12-24):
 
 ## Fields during play (decided, 2026-12-27)
 
-- **One crop per field.** A different crop can't be drilled while one is standing.
+- **One main crop per field, plus at most one undersown crop** (decided, 2026-12-29). The point is that different parts of a field never hold different crops. A different main crop can't be drilled while one is standing.
+  - When the main crop has been harvested, the undersown crop becomes the main crop (10, §8).
 - **The player can split and join fields** while playing. This is how part of a field gets a crop or treatment of its own.
 - Soil and crops belong to the pixels, so splitting and joining changes only the outlines. A joined field keeps its uneven history.
 - A field can't be split or joined while a job is queued or under way there.
-- Fields can be joined only if they have the same crop, or none has a crop.
+- Fields can be joined only if they have the same crops, main and undersown, or none has a crop.
 - Every resulting field, and every part of it, must be reachable (see Access).
 - The outlines are therefore part of a saved game. The map holds the ones a new game starts with.
 
@@ -78,10 +79,14 @@ huge map × many pixels × many simulation properties × many ticks
 
 Per-pixel storage keeps the first three. The fourth is what has to be cut: pixels must not all be updated on every tick.
 
-- **Soil:** each cell is brought up to date only when needed, using `lastUpdatedTick` (04a §1.3). What triggers the catch-up is open (06, question 3).
-- **Crops:** how crop state is updated per pixel belongs to the crop model, which isn't specified yet (06, question 4).
+- **Soil and crops:** one step a day for field pixels, plus the effects of field work when it happens (04, The day; considered). Measurements are in 09, §5.
+- Ground outside the fields isn't simulated.
 
 This matters most at high time acceleration (see 03-simulation-time).
+
+## Soil types (decided, 2026-12-29)
+
+Every field pixel has a soil type (09, §1.1). It is generated from a seed and the ground heights, unless the map's author has painted it in the map editor. Neither is built yet. Details are in 06, question 11.
 
 ## Map files (decided, 2026-12-24)
 
