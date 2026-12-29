@@ -2,7 +2,7 @@
 
 ## Current state
 
-- The farming model is specified for review (04, 08–12, 2026-12-29): weather, soil, crops, leys, undersowing, root crops, and how it is shown to the player. It replaces the first soil spec, which is in `archive/`. A throwaway prototype has checked its rules (12). None of it is built.
+- The farming model is specified for review (04, 08–12, 2026-12-29): weather, soil, cereals, maize, leys, undersowing, beet, potatoes, and how it is shown to the player. It replaces the first soil spec, which is in `archive/`. A throwaway prototype has checked its rules (12). None of it is built.
 - The overall architecture direction is agreed but not finalized (see 01-architecture).
 - **Maps (2026-12-24):** maps hold fields (with islands and several parts), roads, entrances, boundaries and farmyards. The game works out each field's pixels, checks the map (02, Playable maps) and only starts maps without problems.
 - **3D view (2026-12-26):** the game opens the placeholder map in 3D, with hills, roads, a river, woods, hedges and buildings. The camera pans and zooms, and overlays show ground cover and height. Fields, farmyards, vehicles and implements have windows, and a timeline shows the forecast.
@@ -61,13 +61,12 @@ These replace the four phases of the first soil spec. Each one is playable, and 
 
 | Phase | Adds | Unlocks tests |
 |---|---|---|
-| 1. **One crop, explained** | Weather and forecast, soil water, tilth, compaction, winter wheat, the season's story, spade test, job preview | 3, 4, 6 |
+| 1. **One crop, explained** | Weather and forecast, soil water, tilth, compaction, winter wheat, the season's story, spade test, job preview | 3, 4, 6, 23 |
 | 2. **Reasons to choose** | Nitrogen and how much each field releases, pH and lime, residue, weeds, leaf disease, falling over, spring barley, grain moisture, cost | 1, 2, 5, 15–17 |
 | 3. **Grass** | Undersowing, leys, catch crops, mowing, drying and collecting | 7–11, 14 |
-| 4. **Roots** | Sugar beet: row crop, lifting, heaps | 12, 13 |
+| 4. **Row crops** | Sugar beet, maize and potatoes: lifting, chopping, blight, sick ground, heaps | 12, 13, 18–22 |
 | 5. **Later variables** | A few at a time (04, Later variables) | – |
 
-- Next in the prototype: the four choices that don't reward attention yet (06, question 4).
 - *Attention beats routine* and the two properties after it (04) can first be tested in phase 2, when there is something to notice.
 - The other properties that must always hold are tested from phase 1.
 

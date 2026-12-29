@@ -49,7 +49,7 @@ Random draws use lookup tables, not `Log` and `Cos` (determinism rules in CLAUDE
 Farm-wide, one value per day, kept in a table. Pixels look them up, so nothing is worked out twice.
 
 - **Evaporation:** `0.65 × f(temperature) × sunlight ÷ 2.45`, in mm (Makkink's formula). It gives about 580 mm a year, which hasn't been checked against a source.
-- **Temperature sums:** the running sum of degrees above 0 °C and above 5 °C. A crop's growth stage is the difference between two entries (10, §3).
+- **Temperature sums:** the running sum of degrees above 0 °C, above 5 °C, and above 8 °C for maize. A crop's growth stage is the difference between two entries (10, §3).
 - **Frost nights:** nights that freeze wet ground and thaw again.
 - **Drying power, by the hour:** for ground, grain and cut grass.
 - **Fit for spraying:** calm and dry for long enough.

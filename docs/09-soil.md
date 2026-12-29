@@ -116,7 +116,7 @@ In this order. Several implements on one vehicle work from front to back (07).
 
 **Ploughing wet ground** also presses the furrow bottom, where the tractor's wheels run: up to 0.02 more deep compaction each time.
 
-Still to be given numbers: lime spreader, roller, disc harrow, direct drill, row hoe, slurry and dung spreaders. Lifting beet is a pass too (10, §10).
+Still to be given numbers: lime spreader, roller, disc harrow, direct drill, row hoe, slurry and dung spreaders, potato planter and ridger. Lifting beet and potatoes is a pass too (10, §10).
 
 ### 3.3 Traffic
 
@@ -130,6 +130,7 @@ W(layer, a, b) = 0.08 + 0.92 × smooth step of the layer's wetness from a to b
 ```
 
 - `share` is how much of the working width runs under wheels.
+- **Heaviest in the prototype,** in tonnes per wheel: 9 for a loaded lifter of beet or potatoes, 7 for chopping maize with loaded trailers, 6.5 for a combine.
 - `pressure` is the tyre pressure against a hard, fully loaded tyre. It only matters near the surface. Deep damage follows from the load, so wider tyres don't prevent it.
 - Wheels also break standing plants. In a ley, up to 6% of the plants under the wheels are lost on wet ground.
 - Headlands and tramlines come from the vehicles' paths. Nothing is added for them.
@@ -150,16 +151,17 @@ Estimated with 1–2 bytes per value:
 | Soil type, drainage and nitrogen release | 5 | Always |
 | Soil state | 26 | Always |
 | Weed seeds and weed plants | 26 | Always |
+| Sick ground, three crop families | 6 | Always |
 | Main crop, with disease and falling over | 20 | While it grows |
 | Grass and clover, undersown or as a ley | 22 | While they grow |
 | Season record | 6 | While something grows |
 | Crop lying on the ground | 4 | Only while it lies there |
-| **Most at once** | **109** | |
+| **Most at once** | **115** | |
 
-- Only field pixels need this. At 1 m, 400 ha take about 230 MB bare and up to about 440 MB while everything grows.
+- Only field pixels need this. At 1 m, 400 ha take about 250 MB bare and up to about 460 MB while everything grows.
 - **Slow values need room for small steps.** Deep compaction recovers by less than 0.0001 a day. In one byte it would never move, and in two bytes the smallest steps are still lost. Such values need a finer scale, or recovery applied once a month.
-- **Measured with the prototype,** on a 4-core cloud container: about 310 ns per pixel per day on one thread, and 100–130 ns on four. That is 0.4–0.5 s per game day for 400 ha, without field work, vehicles or drawing. It stores plain floats (320 bytes per pixel) and nothing in it is optimised.
-- **That is too slow for the highest speed.** At 1 day per second it would take about half of four processor cores' time. At 12 hours per second, the speed goal in 05, it would take about a quarter.
+- **Measured with the prototype,** on a 4-core cloud container: about 340–410 ns per pixel per day on one thread, and 140–160 ns on four. That is about 0.6 s per game day for 400 ha, without field work, vehicles or drawing. It stores plain floats (328 bytes per pixel) and nothing in it is optimised.
+- **That is too slow for the highest speed.** At 1 day per second it would take about 60% of four processor cores' time. At 12 hours per second, the speed goal in 05, it would take about 30%.
 - **So speed has to be designed in:** values stored apart by use, no work for plants that aren't there, tables instead of powers and exponentials, and fields spread over the day. None of this has been measured.
 - One step a day still means that no pixel needs catching up later. Frost and rain are handled on the day they happen.
 

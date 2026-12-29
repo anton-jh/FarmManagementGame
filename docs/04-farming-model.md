@@ -8,8 +8,9 @@ How weather, soil, crops and field work turn into yield. This is the overview. D
 
 - **Region:** north-west Europe, starting with southern Sweden.
 - **Core first:** the core variables are specified in full, later ones only in outline.
-- **Root crops, leys that regrow for several years, and undersowing** belong in the game.
+- **Root crops, leys that regrow for several years, and undersowing** belong in the game. So do **potatoes**, and **maize** both chopped for feed and threshed for grain.
 - **Attention beats routine.** A player who looks at the fields and reacts does clearly better than one who does the same thing year after year.
+- **Weeds are a middle way.** They spread fast enough to matter, but give at least one season of clear warning before a field is in trouble (10, §6).
 - **The rules are mostly visible** to the player, in words and rough ranges. Never as formulas, and never as a best plan.
 - **No perfect yield.** Crops, weeds and undersown plants share light, water and nitrogen, and the harvest is what the crop managed to build (10, §2).
 - **Harvest report:** the season's story, with what trouble cost and *What if* answers that don't add up to a total (11, §4). Field figures are always shown. Maps need yield mapping on the combine.
@@ -40,7 +41,7 @@ Each field gets one daily step, at a fixed time. It works through every pixel un
 2. Frost, settling and slow recovery of the soil (09, §2.2)
 3. Nitrogen release, tie-up and losses (09, §2.3)
 4. Weeds that emerge and seeds that die (10, §6)
-5. Leaf disease (10, §7.1)
+5. Leaf disease and sick ground (10, §7.1, §10.2 and §10.3)
 6. All plants together: light, water, nitrogen and growth (10, §2–5)
 7. Crops that fall over (10, §7.2), and the season record (10, §2.4)
 
@@ -62,7 +63,7 @@ Each field gets one daily step, at a fixed time. It works through every pixel un
 | 8 | Nitrogen release, different in each field | 09 | Feed each field by what it needs |
 | 9 | pH | 09 | Lime where it is acid |
 | 10 | Weeds: autumn grasses and spring broadleaves | 10 | Plough, wait, spring crops, leys, spray, hoe |
-| 11 | Leaf disease | 10 | Fungicide when spots and rain come together, drill later |
+| 11 | Leaf disease: leaf spots in wheat, blight in potatoes | 10 | Fungicide when spots and rain come together, or before the rain for blight. Drill later |
 | 12 | Plants, leaves and reserves | 10 | Seed rate, seedbed, date |
 | 13 | Falling over | 10 | Less nitrogen, thinner stand |
 | 14 | Growth stage (worked out, not stored) | 10 | Drilling date, cutting date |
@@ -70,10 +71,11 @@ Each field gets one daily step, at a fixed time. It works through every pixel un
 | 16 | Undersown crop | 10 | Thinner main crop, straw off quickly |
 | 17 | Clover in a ley | 10 | Seed mix, less nitrogen |
 | 18 | The season record | 10, 11 | Learn from it |
-| 19 | Ripeness, grain moisture and crop lying on the ground | 10 | When to cut and when to collect |
+| 19 | Ripeness, grain moisture and crop lying on the ground | 10 | When to cut and when to collect. Chop or thresh maize |
 | 20 | Weather and forecast | 08 | Plan around it |
 | 21 | Hours fit for work (worked out) | 08, 09 | Machine size, field order |
 | 22 | Cost, booked to the ground | 11 | Skip passes that don't pay |
+| 23 | Sick ground, one value per crop family. Proposed because of the potatoes (06, question 4) | 10 | Years between beet, between potatoes, and between cereals |
 
 Falling over is in the core because it is the price of a lush crop (10, §2.3).
 
@@ -85,9 +87,11 @@ Falling over is in the core because it is the price of a lush crop (10, §2.3).
 | Spring barley | Breaks the grass weeds, and carries undersown crops |
 | Grass–clover ley | When to cut, how much nitrogen, when to plough it up? |
 | Undersown ley or catch crop | Give up some grain now for next year's crop? |
+| Maize | A warm enough summer for grain, or chop it for feed? |
 | Sugar beet | Lift now, or let it grow and risk wet ground? |
+| Potatoes | Is it worth the cost, the sprays before every rain and the years between? |
 
-Potatoes, oilseed rape, beans and other cereals come later (10, §12).
+Oilseed rape, beans and other cereals come later (10, §12).
 
 ## Later variables
 
@@ -95,8 +99,7 @@ In outline only. Each must pass the same tests as the core before it is added.
 
 | Variable | What it adds | Main levers |
 |---|---|---|
-| Soil-borne disease, one value per crop family | The reason to rotate: take-all in wheat, nematodes in beet and potatoes | Years between host crops |
-| Leaf disease in other crops than wheat | More spray decisions that depend on the year | Variety, date, fungicide timing |
+| Leaf disease in other crops than wheat and potatoes | More spray decisions that depend on the year | Variety, date, fungicide timing |
 | Variety traits | Choice of seed. Every strength must cost something | Choice at drilling |
 | Quality: protein, sugar, damage | A second goal besides tonnes | Late nitrogen, harvest date |
 | Surface crust | The penalty for a dusty seedbed before hard rain | Fewer passes, ribbed roller |
@@ -106,7 +109,8 @@ In outline only. Each must pass the same tests as the core before it is added.
 | Phosphorus with potassium | A rare, simple job that varies within a field | Fertiliser |
 | Herbicide resistance | Stops spraying from being the only answer | Mixing methods |
 | Creeping weeds (couch, docks) | A stronger reason to end an old ley | Tillage, timing |
-| Irrigation | A direct answer to drought, mostly for potatoes | Water and equipment |
+| Irrigation | A direct answer to drought, mostly for potatoes (06, question 4) | Water and equipment |
+| Potato storage, sizes and stone separation | A second harvest decision, and a machine choice | Store, sort, separate |
 | Variable-rate application, tyre pressure, working speed | Finer control | Equipment |
 
 ## Left out on purpose
@@ -130,13 +134,13 @@ These must emerge from the model. Never script or special-case one to make it pa
 | | Scenario | Prototype |
 |---|---|---|
 | 1 | Clay ploughed in autumn gets better tilth from a hard winter than from a mild one. Ploughed in spring, it stays cloddy and gives a thinner stand | Yes |
-| 2 | Wheat after wheat without ploughing: grass weeds build up over the years until they take a large share of the yield. Ploughing, spring crops or a ley prevent it | Partly. Ploughing prevents it so well that the weeds nearly die out. A spring crop every other year, with spraying, only delays it |
+| 2 | Wheat after wheat without ploughing: grass weeds build up over the years until they take a large share of the yield. Ploughing, spring crops or a ley prevent it | Yes. Without ploughing or spraying, wheat loses over half its yield. Ploughing, or spraying with barley every other year, holds the weeds at a low level |
 | 3 | Deep compaction: roots stay shallow, and the crop runs dry while there is water below. The season's story says so | Yes, but the story doesn't tell the two kinds of dry apart yet |
 | 4 | Subsoiling in dry soil, then loaded trailers on it when wet: the gain is lost | Yes |
 | 5 | Waiting for a flush of weeds and killing it means fewer weeds and a later drilling date | Partly. Waiting works, but working the ground early to start the flush doesn't help |
 | 6 | Headlands and tramlines yield less than the rest of the field | Not tested |
 | 7 | A catch crop undersown in barley cuts nitrogen leaching, most in kilograms on sand | Yes, but too well |
-| 8 | A dense barley crop leaves a thinner undersown ley than a thin one. Straw left lying makes it thinner still | Partly. The stand differs at harvest, but the next year's yield hardly does. Straw isn't tested |
+| 8 | A dense barley crop leaves a thinner undersown ley than a thin one. Straw left lying makes it thinner still | Partly. The stand differs at harvest, but the next year's yield doesn't. Straw isn't tested |
 | 9 | Without nitrogen, a clover ley yields far more than pure grass. With plenty of nitrogen, the difference is small and the clover fades | Yes, from the second year |
 | 10 | A last cut in September lowers next spring's first cut, compared with mid-August | Partly. The effect is much too small |
 | 11 | Wheat after a ley needs less nitrogen than wheat after wheat, and has fewer grass weeds | Yes |
@@ -146,6 +150,12 @@ These must emerge from the model. Never script or special-case one to make it pa
 | 15 | Lime pays on an acid field and is wasted on a good one | Yes |
 | 16 | Fungicide pays in wet springs and is wasted in dry ones | Yes |
 | 17 | A lush, well-fed cereal falls over in heavy rain. A hungry one stands | Yes |
+| 18 | In a cool summer, grain maize stays wet and yields less, while maize chopped whole loses little | Yes |
+| 19 | Unsprayed potatoes lose much of their crop in a wet summer and little in a dry one | Yes |
+| 20 | Potatoes every year yield clearly less than potatoes every fourth year. So does beet | Yes |
+| 21 | Weeds left alone cost row crops far more than cereals | Yes |
+| 22 | Potatoes lifted from cloddy, wet or cold ground lose more | Yes, by rule. Only the date is tried |
+| 23 | Wheat drilled into wet clay stands thinner in spring than wheat drilled when the ground is fit | Yes |
 
 Properties that must always hold:
 
@@ -157,7 +167,11 @@ Properties that must always hold:
 - **No single recipe:** clearly different ways of farming end up close to each other.
 - **No choice is always right:** for each choice, both sides win in a fair share of simulated years (suggested: at least 20%).
 
-In the prototype, attention beat the best habit by 18% on a farm with all three soils. It isn't tested for each soil type alone. Four choices don't reward attention yet, and the last property isn't met for all choices (06, question 4).
+In the prototype (12, §4):
+
+- Attention beat the best habit by 12% on a farm with all three soils, or 28% with the same crops, and with more crop. It isn't tested for each soil type alone.
+- Both sides won at least 20% of the time in 13 of the 14 choices tried. Before barley, ploughing was right in 84%.
+- Late drilling where weedy, and chopping or threshing maize, hardly reward attention (06, question 4).
 
 ## What this needs from other systems
 

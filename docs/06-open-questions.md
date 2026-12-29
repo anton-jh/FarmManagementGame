@@ -30,13 +30,13 @@ Decided (2026-12-04): all spatial state is per pixel (02-world-and-map). What re
 - **Pixel size in metres.** 1 m is being tried in the prototype. This sets both memory use and how fine effects like tramlines can be.
 - **Storage layout.** One world-wide layer, chunks/tiles, or data only under field masks? One struct per pixel, or one array per variable?
 
-Rough scale, from the estimate in 09, §5 (57 bytes per field pixel always, 109 at most while a crop stands):
+Rough scale, from the estimate in 09, §5 (63 bytes per field pixel always, 115 at most while a crop stands):
 
 | Pixel size | Pixels per km² | Always | At most |
 |---|---|---|---|
-| 2 m | 250,000 | ~14 MB | ~27 MB |
-| 1 m | 1,000,000 | ~57 MB | ~110 MB |
-| 0.5 m | 4,000,000 | ~230 MB | ~440 MB |
+| 2 m | 250,000 | ~16 MB | ~29 MB |
+| 1 m | 1,000,000 | ~63 MB | ~115 MB |
+| 0.5 m | 4,000,000 | ~250 MB | ~460 MB |
 
 ## 3. When and how soil state is brought up to date
 
@@ -50,13 +50,15 @@ What remains open: at what time of day the step runs, and whether all fields tak
 
 Decided (2026-12-29): there is no perfect yield (10, §2), the harvest report is the season's story (11, §4), attention must beat routine, and pH, leaf disease and differing nitrogen release are in the core (04). The rest is specified for review in 04 and 08–12. What remains open:
 
-- **Four choices don't reward attention yet** (12, §4): when to plough, late drilling where weedy, changing crop, and replacing a thin stand. They need tuning in the prototype, not another model.
-- **How strong should weeds be?** Strong weeds make those choices matter, but then a field is lost before the signs show. Mild ones hardly matter on a ploughed farm.
+- **Sick ground in the core?** Without it, potatoes every year paid best on clay and loam in the prototype from the fifth year on. With it, they paid least (12, §4). Suggested: yes, one value per crop family (10, §10.3). The spec is written that way.
+- **Irrigation, now or later?** Without it, potatoes give 23–50 t/ha depending on the summer (12, §3). Suggested: later, but before potatoes are balanced.
+- **Two choices hardly reward attention** (12, §4): late drilling where weedy, and chopping or threshing maize. Suggested: leave late drilling, as it is one of several answers to weeds. Settle maize when there are real prices.
+- **How hard should standing water be?** Harsh enough that wet work and thin stands matter, but badly compacted clay drilled into wet ground now fails in about one season of seven.
 - **Starting values of the fields:** how compaction, weed seeds, pH and nitrogen release are spread over the map. Suggested: from the game's seed, with a value for each field and smooth variation within it, so that the same map plays differently every time.
-- **Do fields stay different** in very long games? Lime and subsoiling even them out. In the prototype, the lead over the best habit fell from 18% in 12 years to 12% in 36.
+- **Do fields stay different** in very long games? Lime and subsoiling even them out. In the prototype, the lead over the best habit fell from 12% in 12 years to 10% in 36, or from 28% to 20% with the best habit's crops.
 - **Leys:** young ones yield too little, and the date of the last cut hardly matters (12, §3).
 - **Undersowing:** the barley's seed rate hardly matters to the next year's ley.
-- **Prices for forage** decide most of what is worth doing with a ley, and when to plough it up.
+- **Prices** decide most of what is worth doing with a ley or with maize, when to plough a ley up, and whether potatoes are worth their cost. Those in the prototype are invented.
 - **Computing time** must come down for the highest game speeds (09, §5).
 
 ## 5. ECS adoption

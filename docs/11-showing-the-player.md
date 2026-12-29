@@ -17,14 +17,16 @@ The model is only as good as what the player can learn from it. Every variable m
 | Nitrogen | Pale crop | – | Soil test: a value, a date and a margin of error. Greenness map |
 | Nitrogen release | A small square left without fertiliser: how green it stays | – | Soil test: low, medium or high |
 | Acid soil | Poor, patchy growth of beet, barley and clover | Quick test: acid, fine or limy | Soil test: a pH map |
-| Leaf disease | Spots on the leaves | Few, some or many | – |
+| Leaf disease | Spots on the leaves. Dark, dying patches in potatoes | Few, some or many | – |
+| Sick ground | Poor patches that come back in the same place | Years since the same kind of crop, from the field's history | Soil test: low, medium or high |
 | Weeds | Growing weeds | – | Last year's weed map |
 | Fallen crop | Lying flat | – | – |
 | Stand | Gaps in the rows | Plants per m² at the spot | Drone count: a map |
 | Undersown crop | Green below the stubble | Plants per m² at the spot | – |
 | Clover | Flowers and leaves | Share at the spot, roughly | – |
 | Roots | – | Depth at the spot | – |
-| Ripeness | Colour | Hand sample: grain moisture | Moisture meter on the combine |
+| Ripeness | Colour | Hand sample: grain moisture. For maize also how dry the whole crop is | Moisture meter on the combine |
+| Tubers | – | Size and weight at the spot | – |
 | Cut grass | Lying in rows, green to grey | Dry enough or not | Feed value test |
 
 - **Looking is free** and always available.
@@ -48,30 +50,33 @@ The model is only as good as what the player can learn from it. Every variable m
   - The width comes from the weather still to come, using random futures that fit the forecast.
   - It counts only work already done, so it can't be used to search for a plan.
 - **For a ley:** what stands now, its feed value today, and how both will change over the next days.
-- **For beet:** what stands now, and how much it is growing per week. It shows the forecast for the ground next to it, and leaves the choice to the player.
+- **For maize:** how far it has ripened compared with a normal year, and what the forecast does to that. In autumn it shows both ways to harvest: dry matter now if chopped, and grain and its moisture if threshed.
+- **For potatoes:** the next rain in the forecast next to the days of spray protection left.
+- **For beet and potatoes:** what stands now, and how much it is growing per week. It shows the forecast for the ground next to it, and leaves the choice to the player.
 
 ## 4. After harvest
 
 There is no perfect yield to compare with (10, §2). The harvest report tells the season's story and compares it with real alternatives.
 
-**Example:** a season from the prototype. Winter wheat on loam, drilled 2 October, on a weedy field compacted below ploughing depth. Harvested: **4.2 t/ha.**
+**Example:** a season from the prototype. Winter wheat on loam, drilled 2 October, on a weedy field compacted below ploughing depth. Harvested: **4.5 t/ha.**
 
 | Weeks from mid-March | What held it back |
 |---|---|
-| 1–2 | Cold |
-| 3–11 | Nothing. It grew freely until the end of May |
-| 12–13 | Short of nitrogen |
-| 14–18 | Too dry, until the crop began to ripen in mid-July |
+| 1 | Cold |
+| 2–3 | Nothing. It grew freely |
+| 4–6 | Short of nitrogen, until the main dose in late April |
+| 7–10 | Nothing |
+| 11–18 | Too dry, from the end of May until the crop began to ripen in mid-July |
 
 | What trouble cost | t/ha |
 |---|---|
-| Without the deep compaction | +3.3 |
-| Without weeds | +0.8 |
+| Without the deep compaction | +2.8 |
+| Without weeds | +1.1 |
 
 | What if | t/ha |
 |---|---|
-| Two weeks earlier / later | −0.4 / +0.1 |
-| 40 kg more nitrogen | +0.1 |
+| Two weeks earlier / later | −0.1 / +0.1 |
+| 40 kg more / less nitrogen | +0.1 / −0.5 |
 
 - **The story** comes from the season record: weeks and causes, with the events that mattered and the pass or weather behind them (*thin stand: harrowed 28 September while too wet*).
 - **What trouble cost** is always shown. The game reruns the season on sample pixels without one trouble at a time: weeds, disease, compaction, acid soil or standing water. Only the ones that mattered are listed.
