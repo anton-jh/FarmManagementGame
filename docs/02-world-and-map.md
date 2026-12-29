@@ -60,11 +60,12 @@ The outline is what the map stores (decided, 2026-12-24):
 
 ## Fields during play (decided, 2026-12-27)
 
-- **One crop per field.** A different crop can't be drilled while one is standing.
+- **One main crop per field, plus at most one undersown crop** (decided, 2026-12-29). The point is that different parts of a field never hold different crops. A different main crop can't be drilled while one is standing.
+  - When the main crop has been harvested, the undersown crop becomes the main crop (10, §8).
 - **The player can split and join fields** while playing. This is how part of a field gets a crop or treatment of its own.
 - Soil and crops belong to the pixels, so splitting and joining changes only the outlines. A joined field keeps its uneven history.
 - A field can't be split or joined while a job is queued or under way there.
-- Fields can be joined only if they have the same crop, or none has a crop.
+- Fields can be joined only if they have the same crops, main and undersown, or none has a crop.
 - Every resulting field, and every part of it, must be reachable (see Access).
 - The outlines are therefore part of a saved game. The map holds the ones a new game starts with.
 
@@ -82,6 +83,10 @@ Per-pixel storage keeps the first three. The fourth is what has to be cut: pixel
 - Ground outside the fields isn't simulated.
 
 This matters most at high time acceleration (see 03-simulation-time).
+
+## Soil types (decided, 2026-12-29)
+
+Every field pixel has a soil type (09, §1.1). It is generated from a seed and the ground heights, unless the map's author has painted it in the map editor. Neither is built yet. Details are in 06, question 11.
 
 ## Map files (decided, 2026-12-24)
 

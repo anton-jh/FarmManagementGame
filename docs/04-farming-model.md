@@ -141,12 +141,12 @@ Properties that must always hold:
 - **No recipe wins:** on every soil type, a plan that reacts to weather and soil beats the best fixed plan by a clear margin (suggested: 5% of the yield). The best fixed plan differs between soil types.
 - **No choice is always right:** for each choice, both sides win in a fair share of simulated years (suggested: at least 20%).
 
-**The last two fail in the prototype** for the one choice tried, the drilling day of wheat. Waiting for fit ground beat the best fixed day by only 1.3% on clay, and by nothing on loam and sand. What could change that is in 06, question 4.
+**No recipe wins fails in every prototype version so far.** The last property fails too with the rules in 10, but with the alternative in 06, question 4, drilling wheat early and late each win in a fair share of years on clay and loam (12, §4–5).
 
 ## What this needs from other systems
 
-- **Maps (02):** a soil type for each pixel. Maps have none yet (06, question 11).
-- **Fields (02):** a field may hold one undersown crop below its main crop. That changes a decided rule (02, Fields during play), so 02 stays as it is until the change is agreed (06, question 10).
+- **Maps (02):** a soil type for each pixel. Not built yet.
+- **Fields (02):** one undersown crop below the main crop. Not built yet.
 - **Vehicles and jobs (07):** new kinds of work: spreading, spraying, hoeing, mowing, raking, baling and lifting. New goods to carry: straw, silage, hay and beet.
 - **Economy:** prices for forage, since there is no livestock to eat it.
 

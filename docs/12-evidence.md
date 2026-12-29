@@ -126,7 +126,37 @@ A throwaway program ran the rules in 08–10 for one pixel at a time, on clay, l
 
 An earlier, simpler prototype included disease, varieties and money. In it, the best plan changed from year to year far more on heavy soil than on light (`archive/08-variables-proposal`).
 
-## 5. Sources
+## 5. A second prototype, without a ceiling
+
+It uses the alternative in 06, question 4: plants share light, water and nitrogen, and yield is whatever comes out. Soil and weather are the same as before. Leaf disease and lodging are included. Again, its numbers were adjusted towards the figures in §2.
+
+**What works:**
+
+| | Prototype | Published |
+|---|---|---|
+| Wheat at 170 kg N, clay / loam / sand, t/ha | 9.4 / 9.0 / 5.3 | 8.0 |
+| Spring barley | 9.2 / 8.8 / 5.8 | 6.1 |
+| Sugar beet | 73 / 71 / 50 | 72 |
+| Wheat on clay at 0 / 50 / 100 / 150 / 200 N | 4.9 / 7.6 / 9.1 / 9.4 / 9.4 | – |
+| Wheat on clay drilled 18 September / 4 October / 20 October | 9.3 / 9.4 / 9.1 | 8.6–8.8 / 8.9–9.1 / 8.6–8.8 for 15 September / 1 October / 15 October |
+| Loss of wheat from 12 autumn grass plants/m² | 6% | about 5% |
+
+- **No drilling day is always right.** Over 240 seasons on clay, each of eight days from 2 September to 28 October was best in 8–18%. On sand, the latest day was best in half of them.
+- **Weeds settle at a level that depends on the farming.** Wheat every year without ploughing fell to about 2.3 t/ha unsprayed and 6.3 t/ha sprayed, on clay. With ploughing and spraying it stayed at about 8.9 t/ha.
+- **Clover fades with nitrogen** without a rule for it, and well-fertilised old leys decline.
+- Water and nitrogen balanced over 100 years on all soils, and repeated runs gave identical bits.
+
+**What doesn't:**
+
+- **A fixed plan still does as well.** On a small farm with wheat and barley, the best of 72 fixed plans and the best of 144 reacting plans were chosen on one set of games and compared on another. The reacting plan was between 1.7% worse and 0.3% better. Harsher damage from wet work, more fields and dearer ploughing didn't change that.
+- **Deep compaction hardly matters.**
+- **Undersown ley:** the barley's seed rate makes almost no difference to the ley (test 8).
+- **Last cut in autumn** has almost no effect on the next year (test 10).
+- **Unfertilised grass** yields too little: 5.9 instead of 8.0 t/ha in the first year. Barley yields too much.
+- **Slower:** 277 ns per pixel per day on one thread and 77 ns on four, against 74 and 29. It isn't optimised.
+- Not tried: subsoiling, straw on an undersown ley, beet lifting dates and everything in §4 under *Not tried*.
+
+## 6. Sources
 
 Read directly, Swedish:
 

@@ -50,14 +50,26 @@ What remains open: at what time of day the step runs, and whether all fields tak
 
 Specified for review in 04 and 08–12. What remains open:
 
-- **Fixed plans do too well.** In the prototype, reacting to the weather gained 1.3% on clay and nothing on lighter soils (12, §4). Ideas, none of them tried:
-  - harsher results of working wet ground
-  - winters and diseases that punish early drilling in some years but not in others
-  - a best nitrogen rate that varies with the year and the soil
-  - too few machine hours for every field to get the best day. This already follows from 07, but one pixel at a time can't show it
-- **When is a ley worth ploughing up?** Old leys decline too slowly in the prototype. The idea in 10, §9.4 is that wild grasses fill the gaps and lower the feed value.
-- **Weeds are all or nothing** in the prototype. They need seeds blowing in from outside, a lower ceiling, and sprays that work less than perfectly.
-- **Prices for forage,** which decide most of what is worth doing with a ley.
+### How yield comes about
+
+10, §2 starts from the growth of a perfect crop and takes away losses. That gives every field a 100%, and every choice one right answer. The alternative has no ceiling:
+
+- **Everything green on a pixel follows the same rules:** crop, weeds, undersown ley, grass and clover. Each catches light with its leaves, takes water and nitrogen with its roots, and spends what it gains on leaves, roots, reserves or grain.
+- **They share what the pixel offers.** Weeds and undersown crops cost yield because they take light, water and nitrogen. There is no loss percentage, no ideal drilling day and no special rule for undersowing.
+- **Good things have a price.** A big leaf area catches more light, but drinks the subsoil dry earlier, invites disease and goes down in heavy rain.
+- **The player gets the season's story** instead of a list of losses from a perfect yield:
+  - what held growth back, week by week: cold, dry, short of nitrogen, waterlogged or nothing
+  - comparisons with the field's other years, other fields and other parts of the field
+  - *What if* answers for one change at a time. They don't add up to a total, because causes affect each other.
+
+A prototype of it is in 12, §5. It costs about three to four times as much computing time. Suggested: switch to it, and rewrite 10, §2–9 and 11, §3–4 to match.
+
+### Known problems in both versions
+
+- **Fixed plans do too well** (12, §4–5). A reacting player gained at most about 1%. What separates good years from bad is mostly weather that comes after the decision. The next idea is to make what the player can see *before* deciding matter more: fields that differ more in soil and history, and nitrogen left by the previous crop.
+- **Deep compaction matters too little.**
+- **When is a ley worth ploughing up?** In the version without a ceiling, old leys decline as weeds get in. In the other, they barely decline.
+- **Prices for forage** decide most of what is worth doing with a ley.
 
 ## 5. ECS adoption
 
@@ -92,16 +104,13 @@ Decided (2026-12-27): how the player plans jobs, and how vehicles queue, share, 
 
 Specified for review in 08-weather. Snow, wind and hourly weather haven't been tried.
 
-## 10. Undersown crops and one crop per field
+## 10. Undersown crops
 
-02 says that a field holds one crop, and that another can't be drilled while one is standing (decided, 2026-12-27). Undersowing needs a second crop below the first. Proposed new rule: *one main crop per field, plus at most one undersown crop. When the main crop has been harvested, the undersown one becomes the main crop* (10, §8).
-
-If agreed, joining fields needs both crops to match.
+Decided (2026-12-29): a field holds one main crop, plus at most one undersown crop (02, Fields during play).
 
 ## 11. Soil types on the map
 
-The model needs a soil type for each pixel (09, §1.1), and maps have none (02, Map files). Options:
+Decided (2026-12-29): soil types are generated from a seed and the ground heights, unless the map's author has painted them (02, Soil types). What remains open:
 
-- **Painted in the map editor.** The author decides. More work for each map.
-- **Generated from a seed and the ground heights** when a game starts: heavier in hollows, lighter on ridges. No work, and every game differs.
-- **Both:** generated unless the author has painted it (suggested).
+- The rules that generate them. The idea is heavier soil in hollows and lighter on ridges.
+- When it happens: once when the map is made, or for every new game, so that the same map plays differently.

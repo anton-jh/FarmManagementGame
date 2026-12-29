@@ -37,6 +37,8 @@ What the crop *is* belongs to the field. How it is doing belongs to the pixel.
 
 ## 2. Growth and brakes
 
+Whether to replace this section with growth that has no ceiling is open (06, question 4).
+
 ### 2.1 A perfect day
 
 ```
@@ -146,8 +148,6 @@ Two groups, because each crop season favours one of them:
 ## 8. Undersowing (insådd)
 
 A ley or catch crop is sown into the main crop, usually spring barley on the same day. It lives in the shade below, and takes over when the main crop is harvested.
-
-**Needs a changed rule.** 02 says one crop per field. This spec needs *one main crop, plus at most one undersown crop* (06, question 10).
 
 - **Sowing:** the undersown stand starts at the share that emerges, from the same seedbed as the main crop.
 - **Under the main crop** each day:
