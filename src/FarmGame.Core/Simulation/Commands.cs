@@ -32,9 +32,10 @@ public sealed record AddImplement(ImplementTypeId Type) : Command;
 /// <summary>A command about a job on a field.</summary>
 public abstract record JobCommand(FieldId Field, JobId Job) : Command;
 
-/// <summary>Adds a new job to a field, after all the others there, and work on it to a vehicle's queue.</summary>
-/// <param name="Start">Matters only if the field has other jobs.</param>
-public sealed record AddJob(VehicleId Vehicle, FieldId Field, JobStart Start = JobStart.AfterEarlier) : StepCommand(Vehicle);
+/// <summary>Adds a new job to a field and work on it to a vehicle's queue.</summary>
+/// <param name="Start">Matters only if there are jobs before it.</param>
+/// <param name="Behind">The job it goes right behind, or null for after all the others there. The jobs that were behind that one come after the new one.</param>
+public sealed record AddJob(VehicleId Vehicle, FieldId Field, JobStart Start = JobStart.AfterEarlier, JobId? Behind = null) : StepCommand(Vehicle);
 
 /// <summary>Adds work on a job there is already to a vehicle's queue.</summary>
 public sealed record JoinJob(VehicleId Vehicle, FieldId Field, JobId Job) : StepCommand(Vehicle);

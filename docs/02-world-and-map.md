@@ -247,6 +247,14 @@ An overlay is information the player turns on: ground cover or height. More foll
 
   - Menus, the tag beside the cursor and the target while dragging show this, and follow the keys.
   - Menus offer what the vehicle can do at that place in its queue, with the implements it has by then. The choices change with the keys while a menu is open. If there is nothing to do with the keys held, it says so.
+- **Menus of orders** (decided, 2026-12-30) open around the pointer, and the middle shows when the order takes effect.
+  - **Around the middle** is everything that isn't about a job. The same option is always in the same direction, so that it can be learned. Close to the middle, the direction of the pointer is enough to choose. What takes something away has the alert colour.
+  - **Beside it, a grid** has what can be done about the jobs of a field: a column for each job, in the field's order, and a row each for joining it, following it, starting after it, supporting it and waiting for it (07, Joining or a new job). A field without jobs has one button for a new job.
+  - Rows the vehicle can do nothing in are left out. A single button that can't be chosen is dimmed, and says why under the pointer.
+  - The picture on each button shows its result: the job there is in grey, and what the order adds in the order's colour.
+  - **Above the columns, the jobs are a timeline:** one that waits starts where the one before ends, and one that follows overlaps it. It shows their order, not how long they take. With the pointer on a button, it shows the new job in its place, or the vehicle at the job it is about.
+  - The text at the bottom says what the option under the pointer does and when.
+  - A click in the middle or outside closes the menu. So do a right click and Esc.
   - The planning view has a blue top edge. Its button is blue while it is open.
 - **Several orders with Ctrl** follow each other until it is let go: the first starts at once, and each goes right behind the one before. Each vehicle has its own row of them.
 - **Asking first:** an order that would replace field work, a support job or more than one step asks, and lists what will be lost. A single errand is replaced without asking.
@@ -271,7 +279,7 @@ An overlay is information the player turns on: ground cover or height. More foll
   - Something dropped on a vehicle's name goes to the end of its queue. So does what a vehicle is to do where it is dragged by its name.
   - A step is dragged along its row to reorder it, or to another row to give it to that vehicle.
   - Dropping a step well after everything else in the row adds a wait until then, on a quarter of an hour.
-  - A field dragged from the map into a row offers what the vehicle can do there. Driving to or leaving an implement at a spot means where the field was picked up. An implement dragged into a row is attached there.
+  - A field dragged from the map into a row opens a menu with what the vehicle can do there. Driving to or leaving an implement at a spot means where the field was picked up. An implement dragged into a row is attached there.
   - Holding Ctrl while choosing to work on, support or wait for a job there keeps that job in hand. While Ctrl is held, every click on another vehicle's row gives that vehicle the same: at the end of its queue on its name, otherwise at that time. A new job is joined. Vehicles that can't do it, or have it in their queue already, aren't marked. Letting go of Ctrl or pressing Esc ends it.
   - Every step can be moved, also the one under way, which is broken off if another comes before it.
 

@@ -108,12 +108,12 @@ public sealed partial class OrderDrag : Control
         _tag.Visible = InHand is not null;
         if (InHand is not { } inHand) return;
         var at = GetViewport().GetMousePosition();
-        var (target, items) = Find(inHand, at);
+        var (target, choices) = Find(inHand, at);
         Target = target;
-        ShowTiming(items.Count > 0 ? items[0].Timing : null);
+        ShowTiming(choices.Timing);
         _name.Text = NameOf(inHand);
         _what.Visible = target is not null;
-        if (target is not null) _what.Text = items.Count == 1 && target is not (FieldPixels or PlanSpot) ? $"{items[0].Text}: {NameOf(target)}" : NameOf(target);
+        if (target is not null) _what.Text = choices.Possible is [var only] && target is not (FieldPixels or PlanSpot) ? $"{only.Text}: {NameOf(target)}" : NameOf(target);
         _tag.ResetSize();
         _tag.Position = (at + TagOffset).Clamp(Vector2.Zero, Size - _tag.Size);
     }
@@ -122,16 +122,16 @@ public sealed partial class OrderDrag : Control
     public void Drop(object inHand, Vector2 at)
     {
         var spot = _spotAt(at);
-        var (target, items) = Find(inHand, at);
-        if (items.Count == 1) Choose(items[0]);
-        else if (items.Count > 1) HudMenu.Open(this, at, () => _orders.At(inHand, target!, spot).Select(i => i with { Chosen = () => Choose(i) }));
+        var (target, choices) = Find(inHand, at);
+        if (choices.Possible is [var only]) Choose(only);
+        else if (target is not null) OrderMenu.Open(this, at, () => _orders.At(inHand, target, spot), Choose);
     }
 
-    private void Choose(HudMenuItem item)
+    private void Choose(OrderOption option)
     {
-        item.Chosen();
+        option.Chosen();
         // The clicks that follow are drops, not clicks on what is there.
-        if (Input.IsKeyPressed(Key.Ctrl) && item.Job?.Invoke() is { } job) (InHand, WasDragged) = (job, true);
+        if (Input.IsKeyPressed(Key.Ctrl) && option.Job?.Invoke() is { } job) (InHand, WasDragged) = (job, true);
     }
 
     private void ShowTiming(OrderTiming? timing)
@@ -150,12 +150,12 @@ public sealed partial class OrderDrag : Control
     }
 
     /// <summary>The first thing at a position where something can be done with it. What is in front of it doesn't matter.</summary>
-    private (object? Target, IReadOnlyList<HudMenuItem> Items) Find(object inHand, Vector2 at)
+    private (object? Target, OrderChoices Choices) Find(object inHand, Vector2 at)
     {
         var spot = _spotAt(at);
         foreach (var target in _targetsAt(at))
-            if (_orders.At(inHand, target, spot) is { Count: > 0 } items) return (target, items);
-        return (null, []);
+            if (_orders.At(inHand, target, spot) is { Possible.Count: > 0 } choices) return (target, choices);
+        return (null, OrderChoices.None);
     }
 
     private string NameOf(object subject) => subject switch

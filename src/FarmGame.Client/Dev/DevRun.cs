@@ -11,6 +11,7 @@ public sealed partial class DevRun(DevOptions options, GameClock clock, GroundTi
     /// <summary>Frames left out at the start, while shaders compile.</summary>
     private const int SettleFrames = 90;
 
+    private readonly DevInput _input = new(options.Input ?? "");
     private readonly List<double> _frameMs = [];
     private readonly List<double> _simulationMs = [];
     private int _frame;
@@ -26,6 +27,11 @@ public sealed partial class DevRun(DevOptions options, GameClock clock, GroundTi
     /// <summary>Call at the end of each frame.</summary>
     public void FrameDone(double delta)
     {
+        if (!_input.IsDone)
+        {
+            _input.Update();
+            return;
+        }
         if (++_frame <= SettleFrames) return;
         if (options.BenchmarkSeconds > 0)
         {

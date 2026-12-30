@@ -13,15 +13,16 @@ namespace FarmGame.Client.Dev;
 /// <param name="At">The map pixel to look at, as <c>x,y</c>, instead of a vehicle.</param>
 /// <param name="Lens">Keeps the round window onto the ground open at this screen position, as <c>x,y</c>.</param>
 /// <param name="Hover">Marks what is at this screen position, as <c>x,y</c>, as if the pointer were there.</param>
+/// <param name="Input">What to click and press before the picture is taken, as for <see cref="DevInput"/>.</param>
 /// <param name="OpenField">Opens the window of the field with this number.</param>
 /// <param name="OpenVehicle">Opens the window of the vehicle with this number, counted from 0 like <paramref name="Vehicle"/>.</param>
 /// <param name="OpenFarmyard">Opens the window of the farmyard with this number.</param>
 /// <param name="BenchmarkSeconds">Measures frames for this long, prints the result, then quits. 0 for a normal run.</param>
 public sealed record DevOptions(
-    string? MapPath, string? SavePath, string? CapturePath, string? ConfigPath, double BenchmarkSeconds, double Hours, int FillQueues, float? ViewHeightMetres, Vector2? At, int? Vehicle, Overlay Overlay, int? Speed, Vector2? Lens, Vector2? Hover, int? OpenField, int? OpenVehicle, int? OpenFarmyard)
+    string? MapPath, string? SavePath, string? CapturePath, string? ConfigPath, double BenchmarkSeconds, double Hours, int FillQueues, float? ViewHeightMetres, Vector2? At, int? Vehicle, Overlay Overlay, int? Speed, Vector2? Lens, Vector2? Hover, string? Input, int? OpenField, int? OpenVehicle, int? OpenFarmyard)
 {
     /// <summary>For a normal run.</summary>
-    public static DevOptions None { get; } = new(null, null, null, null, 0, 0, 0, null, null, null, Overlay.None, null, null, null, null, null, null);
+    public static DevOptions None { get; } = new(null, null, null, null, 0, 0, 0, null, null, null, Overlay.None, null, null, null, null, null, null, null);
 
     /// <summary>Whether the game quits once it has done what the options ask for.</summary>
     public bool QuitsByItself => CapturePath is not null || BenchmarkSeconds > 0;
@@ -49,6 +50,7 @@ public sealed record DevOptions(
                 "--overlay" => options with { Overlay = Enum.Parse<Overlay>(value) },
                 "--lens" => options with { Lens = Point(value) },
                 "--hover" => options with { Hover = Point(value) },
+                "--input" => options with { Input = value },
                 "--open-field" => options with { OpenField = (int)Number(value) },
                 "--open-vehicle" => options with { OpenVehicle = (int)Number(value) },
                 "--open-farmyard" => options with { OpenFarmyard = (int)Number(value) },
@@ -59,7 +61,7 @@ public sealed record DevOptions(
         return options;
     }
 
-    private static Vector2 Point(string value)
+    public static Vector2 Point(string value)
     {
         var parts = value.Split(',');
         if (parts.Length != 2) throw new FormatException($"'{value}' isn't a position such as 100,200.");

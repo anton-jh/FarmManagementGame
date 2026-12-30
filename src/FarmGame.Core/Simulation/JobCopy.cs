@@ -35,6 +35,9 @@ public sealed class JobCopy
             for (var place = 0; place < vehicle.Steps.Count; place++) Add(vehicle, place);
     }
 
+    /// <summary>The jobs of the first field that are copied, in order.</summary>
+    public IReadOnlyList<FieldJob> Jobs => _jobs;
+
     /// <summary>What belongs to a spot on the first field and has no place on the other.</summary>
     public IReadOnlyList<QueuedStep> LeftOut => _leftOut;
 

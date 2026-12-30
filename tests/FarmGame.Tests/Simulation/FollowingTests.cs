@@ -290,8 +290,50 @@ public sealed class FollowingTests
     }
 
     [Fact]
-    public void Vehicles_can_join_and_leave_and_jobs_can_go_at_any_time()
+    public void A_job_added_between_two_others_is_followed_by_the_later_one()
     {
+        // The marker works only what the drill has drilled, and the drill only what the cultivator has cultivated.
+        var farm = Farm(Cultivator(), Marker(), Drill());
+        Do(farm, new AddJob(T1, Field));
+        Do(farm, new AddJob(T2, Field, JobStart.Following));
+        Do(farm, new AddJob(T3, Field, JobStart.Following, new JobId(1)));
+        Assert.Equal([1, 3, 2], farm.Field(Field)!.Jobs.Select(j => j.Id.Value));
+        AdvanceUntil(farm, () => farm.Field(Field)!.Jobs.Count == 0, () => AssertClaimsAreSound(farm.Field(Field)!));
+        Assert.Equal(PixelCount(farm), Count(farm, GroundCover.YoungCrop));
+    }
+
+    [Fact]
+    public void A_job_added_between_two_others_can_wait_for_the_earlier_one()
+    {
+        var farm = Farm(Cultivator(), Marker(), Drill());
+        Do(farm, new AddJob(T1, Field));
+        Do(farm, new AddJob(T2, Field, JobStart.Following));
+        Do(farm, new AddJob(T3, Field, Behind: new JobId(1)));
+        var (field, cultivating) = (farm.Field(Field)!, new JobId(1));
+        AdvanceUntil(farm, () => field.Job(cultivating) is null, () => Assert.True(field.Job(cultivating) is null || field.Passes.All(p => p.Job.Id == cultivating)));
+        AdvanceUntil(farm, () => field.Jobs.Count == 0);
+        Assert.Equal(PixelCount(farm), Count(farm, GroundCover.YoungCrop));
+    }
+
+    [Fact]
+    public void No_job_can_be_added_in_front_of_one_that_has_started_or_behind_one_that_is_gone()
+    {
+        var farm = Farm(Cultivator(), Drill(), Cultivator());
+        Do(farm, new AddJob(T1, Field));
+        Do(farm, new AddJob(T2, Field, JobStart.Following));
+        AdvanceUntil(farm, () => farm.Field(Field)!.Jobs.All(j => j.IsStarted));
+        var before = farm.StateHash();
+        Assert.Equal("A job that has started comes first.", farm.Apply(new AddJob(T3, Field, JobStart.Following, new JobId(1))));
+        Assert.Equal("The job is already done.", farm.Apply(new AddJob(T3, Field, JobStart.Following, new JobId(7))));
+        Assert.Equal(before, farm.StateHash());
+        Do(farm, new AddJob(T3, Field, JobStart.Following, new JobId(2)));
+        Assert.Equal([1, 2, 3], farm.Field(Field)!.Jobs.Select(j => j.Id.Value));
+    }
+
+    [Fact]
+    public void Vehicles_can_join_and_leave_and_jobs_can_come_and_go_at_any_time()
+    {
+        var added = 0;
         for (var seed = 0; seed < 12; seed++)
         {
             var random = new Random(seed);
@@ -308,33 +350,44 @@ public sealed class FollowingTests
                 var vehicle = farm.Vehicles[random.Next(4)];
                 var job = field.Jobs[random.Next(field.Jobs.Count)];
                 if (random.Next(15) == 0) Do(farm, new RemoveJob(Field, job.Id));
+                // Refused if the job behind has started. Then the vehicle joins one instead.
+                else if (vehicle.Steps.Count == 0 && random.Next(3) == 0 && farm.Apply(new AddJob(vehicle.Id, Field, (JobStart)random.Next(2), job.Id)) is null) added++;
                 else if (vehicle.Steps.Count == 0) Do(farm, new JoinJob(vehicle.Id, Field, job.Id));
                 else if (random.Next(2) == 0) Do(farm, new RemoveStep(vehicle.Id, vehicle.Steps[0].Id));
                 // Moving a job is refused if it has started; what matters is that it breaks nothing.
                 else farm.Apply(new MoveJob(Field, job.Id, random.Next(field.Jobs.Count)));
                 AssertClaimsAreSound(field);
             }
-            foreach (var job in farm.AbandonedJobs().ToList()) Do(farm, new JoinJob(T1, Field, job.Id));
+            TakeOver(T1);
             AdvanceUntil(farm, () =>
             {
                 // Somebody may be gone who had ground when the last change was made.
-                foreach (var job in farm.AbandonedJobs().ToList()) Do(farm, new JoinJob(T4, Field, job.Id));
+                TakeOver(T4);
                 return field.Jobs.Count == 0;
             }, () => AssertClaimsAreSound(field));
+
+            // A vehicle that had a later job in front of an earlier one would wait for itself, so it takes them all in order.
+            void TakeOver(VehicleId vehicle)
+            {
+                if (!farm.AbandonedJobs().Any()) return;
+                if (farm.Vehicles.Single(v => v.Id == vehicle).Steps.Count > 0) Do(farm, new ClearQueue(vehicle));
+                foreach (var job in farm.AbandonedJobs().ToList()) Do(farm, new JoinJob(vehicle, Field, job.Id));
+            }
             Assert.All(farm.Vehicles, v => Assert.Null(v.Activity.Pass));
         }
+        Assert.True(added > 5);
     }
 
     /// <summary>Three jobs in a row with shared ones, some of the vehicles slowed down or waiting, one of them leaving and coming back.</summary>
     private static readonly (long AtMs, Command Command)[] Game =
     [
         (0, new AddJob(T1, Field)),
-        (0, new AddJob(T2, Field, JobStart.Following)),
-        (0, new JoinJob(T3, Field, new JobId(2))),
         (0, new AddJob(T4, Field, JobStart.Following)),
+        (0, new AddJob(T2, Field, JobStart.Following, new JobId(1))),
+        (0, new JoinJob(T3, Field, new JobId(3))),
         (0, new AddDriveToFarmyard(T3)),
-        (1_234_567, new RemoveStep(T2, new StepId(2))),
-        (1_500_001, new JoinJob(T2, Field, new JobId(2))),
+        (1_234_567, new RemoveStep(T2, new StepId(3))),
+        (1_500_001, new JoinJob(T2, Field, new JobId(3))),
         (2_200_003, new RemoveStep(T1, new StepId(1))),
         (2_500_000, new JoinJob(T1, Field, new JobId(1))),
     ];

@@ -180,7 +180,7 @@ internal sealed class FieldWorker(Vehicle vehicle, FarmSimulation farm)
     /// <summary>Whether the step has ground left for this vehicle. What others have claimed is theirs to finish.</summary>
     private bool HasWork(WorkField work) => JobOf(work) is { HasGroundToClaim: true };
 
-    private List<Implement> WorkingFor(WorkField work) => vehicle.Mounted.Items.Select(i => i.Implement).Where(i => i.Work is not null && !work.SwitchedOff.Contains(i.Id)).ToList();
+    private IReadOnlyList<Implement> WorkingFor(WorkField work) => work.WorkingOf(vehicle.Mounted);
 
     /// <summary>Whether it has what the work was planned with, if that matters.</summary>
     private bool HasPlannedImplements(WorkField work)

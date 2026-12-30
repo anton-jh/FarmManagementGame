@@ -43,6 +43,7 @@ It opens with the main menu, in windowed full screen: a window without borders t
 | Right click | Open the menu of the vehicle under the cursor, also on its label, its card in a farmyard or its row in the timeline. The keys for orders below count while choosing. In the planning view, orders go where you clicked. On a field, farmyard or implement on the map: the same as dragging the selected vehicle there, which is the one whose window is in front or the one selected in the planning view |
 | P, or "Plan" beside the timeline | Open or close the planning view. In it, click a step to see the vehicle after it, drag a step along its row or to another vehicle's, and drag fields and implements into a row to plan them there |
 | Drag a vehicle or implement | Give it an order at the field, farmyard, vehicle or implement it is dropped on. It can be dragged from the map, its label, its card in a farmyard, the picture in a vehicle's window or, for vehicles, its name in the timeline. By its name in the planning view, that goes to the end of its queue. Ctrl and Shift keep it in hand for the next place. Esc: put it back |
+| In a menu of orders | Click a button, or anywhere close to the middle in its direction. Under the pointer, a button about a job shows its result in the timeline above. A click in the middle or outside, a right click or Esc: close |
 | Keys for orders | None: do it now, instead of everything else. Ctrl: do it first, then the rest. Shift: do it last. If work would be lost, a dialog asks, with the same keys and Enter |
 | Hold the left button | With an overlay on, see the real ground around the cursor |
 | Drag a window's title | Move the window, which pins it. A pinned window stays open when another opens |
@@ -71,6 +72,7 @@ Options go after `--`, for example `dotnet run --project src/FarmGame.Client -- 
 | `--overlay <name>` | `None`, `GroundCover` or `Height` |
 | `--lens <x,y>` | Keeps the round window onto the ground open at this screen position (needs an overlay) |
 | `--hover <x,y>` | Marks what is at this screen position, as if the pointer were there |
+| `--input "<steps>"` | Clicks, points and presses keys before the picture is taken, to show menus. The steps are separated by spaces: `left:x,y` and `right:x,y` click, `drag:x,y` and `drop:x,y` press and let go of the left button, `point:x,y` moves the pointer, `hold:Shift` and `release:Shift` do that with a key |
 | `--open-field <number>`, `--open-farmyard <number>`, `--open-vehicle <n>` | Opens the window of a field, of a farmyard, or of a vehicle counted from 0, and pins it |
 | `--capture <file.png>` | Saves a picture, then quits |
 | `--benchmark <seconds>` | Measures frame times without vsync, prints them, then quits |

@@ -195,6 +195,9 @@ public sealed class Vehicle : IEventHandler
     /// <summary>What will be attached when it gets to the step in this place, as the queue is now.</summary>
     public MountedImplements MountedBefore(int place) => _queue.MountedAfter(place, Mounted);
 
+    /// <summary>The implements that will work in a step of the queue, as it is now, from front to back. None if it isn't field work.</summary>
+    public IReadOnlyList<Implement> WorkingIn(int place) => Steps[place] is WorkField work ? work.WorkingOf(MountedBefore(place)) : [];
+
     /// <summary>What will be attached after a step, if this is before it.</summary>
     internal MountedImplements MountedAfter(MountedImplements mounted, VehicleStep step) => _queue.MountedAfter(mounted, step);
 

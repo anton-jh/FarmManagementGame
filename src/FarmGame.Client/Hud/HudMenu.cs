@@ -4,10 +4,9 @@ namespace FarmGame.Client.Hud;
 
 /// <param name="Timing">When the order takes effect. Null for something that adds nothing to a queue.</param>
 /// <param name="IsChecked">Null for an item without a check mark.</param>
-/// <param name="Job">Finds, once it was chosen, the job it was about, for other vehicles to be given too. Null for something that isn't about a job.</param>
-public sealed record HudMenuItem(string Text, Action Chosen, OrderTiming? Timing = null, bool? IsChecked = null, Func<GrabbedJob?>? Job = null);
+public sealed record HudMenuItem(string Text, Action Chosen, OrderTiming? Timing = null, bool? IsChecked = null);
 
-/// <summary>Menus whose items are found when they open, and again when the keys for orders change. An item always does what it said when it was shown.</summary>
+/// <summary>Buttons that open a list, whose items are found then. An item always does what it said when it was shown.</summary>
 public static class HudMenu
 {
     public static MenuButton Create(string text, string tooltip, Func<IEnumerable<HudMenuItem>> items)
@@ -19,16 +18,7 @@ public static class HudMenu
         return menu;
     }
 
-    /// <summary>Opens a menu at a place on the screen, which is gone once it closes.</summary>
-    /// <param name="items">Finds what can be done with the keys held then.</param>
-    public static void Open(Node owner, Vector2 at, Func<IEnumerable<HudMenuItem>> items)
-    {
-        var popup = new OrderPopup((Vector2I)at, items);
-        owner.AddChild(popup);
-        popup.Open();
-    }
-
-    public static void Fill(PopupMenu popup, IReadOnlyList<HudMenuItem> items)
+    private static void Fill(PopupMenu popup, IReadOnlyList<HudMenuItem> items)
     {
         popup.Clear();
         for (var i = 0; i < items.Count; i++)

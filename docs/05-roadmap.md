@@ -30,6 +30,7 @@ In this order (design in 03, Clock model, and 07):
    - The 3D preview in the vehicle's window. Built (2026-12-28).
    - Dragging vehicles and implements. Built (2026-12-28).
    - The planning view, which replaces the queue's controls in the vehicle's window. Built (2026-12-28).
+   - Menus of orders around the pointer, with a grid and a timeline for the jobs of a field. Built (2026-12-30).
 
 With no fixed place in this order:
 

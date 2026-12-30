@@ -111,9 +111,13 @@ public static class HudText
     /// <summary>A job by the vehicles that are to do it.</summary>
     public static string JobName(FieldJob job, FarmSimulation simulation)
     {
-        var vehicles = simulation.Vehicles.Where(v => v.Steps.Any(s => s is WorkField work && work.Job == job.Id)).Select(v => v.Name).ToList();
+        var vehicles = VehiclesOn(job, simulation);
         return $"job {JobNumber(job)} ({(vehicles.Count == 0 ? "nobody" : string.Join(", ", vehicles))})";
     }
+
+    /// <summary>The names of the vehicles that have work on a job in their queues.</summary>
+    public static IReadOnlyList<string> VehiclesOn(FieldJob job, FarmSimulation simulation) =>
+        simulation.Vehicles.Where(v => v.Steps.Any(s => s is WorkField work && work.Job == job.Id)).Select(v => v.Name).ToList();
 
     public static string Name(JobRole role, FieldJob job, FarmSimulation simulation) => role switch
     {
@@ -142,8 +146,8 @@ public static class HudText
     public static string Name(Vehicle vehicle, int place, FarmSimulation simulation)
     {
         if (vehicle.Steps[place] is not WorkField work) return Name(vehicle.Steps[place], simulation);
-        var implements = vehicle.MountedBefore(place).Items.Select(i => i.Implement).Where(i => i.Work is not null && !work.SwitchedOff.Contains(i.Id)).Select(i => i.Name).ToList();
-        return $"{FieldName(work, simulation)}: {(implements.Count == 0 ? "no implement" : string.Join(" + ", implements))}";
+        var implements = vehicle.WorkingIn(place);
+        return $"{FieldName(work, simulation)}: {(implements.Count == 0 ? "no implement" : string.Join(" + ", implements.Select(i => i.Name)))}";
     }
 
     public static string Name(VehicleStep step, FarmSimulation simulation) => step switch

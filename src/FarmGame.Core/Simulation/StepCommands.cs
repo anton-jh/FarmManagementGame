@@ -58,10 +58,11 @@ internal sealed class StepCommands(FarmSimulation farm)
         switch (command)
         {
             case AddJob add:
-                if (farm.Field(add.Field) is null) return $"There is no field {add.Field.Value}.";
+                if (farm.Field(add.Field) is not { } field) return $"There is no field {add.Field.Value}.";
                 if (!farm.TravelGraph.HasGround(add.Field)) return "No vehicle can drive on this field.";
                 step = new WorkField(default, add.Field, default, ValueList<ImplementId>.Empty);
-                return null;
+                if (add.Behind is not { } behind) return null;
+                return field.Job(behind) is { } earlier ? field.ProblemWithAddingBehind(earlier) : JobIsDone;
             case JoinJob join:
                 if (IsDone(join.Field, join.Job)) return JobIsDone;
                 step = new WorkField(default, join.Field, join.Job, ValueList<ImplementId>.Empty);
@@ -141,7 +142,8 @@ internal sealed class StepCommands(FarmSimulation farm)
         if (command is AddJob add)
         {
             var job = farm.NextJob();
-            farm.Field(add.Field)!.AddJob(job, add.Start);
+            var field = farm.Field(add.Field)!;
+            field.AddJob(job, add.Start, add.Behind is { } behind ? field.Job(behind) : null);
             step = (WorkField)step with { Job = job };
         }
         return step with { Id = farm.NextStep() };

@@ -10,18 +10,27 @@ namespace FarmGame.Client.Hud;
 public sealed partial class CopyOrders(FarmSimulation simulation, PlayerOrders orders) : Control
 {
     /// <summary>The ways to copy the jobs, or nothing if that can't be done.</summary>
-    public IReadOnlyList<HudMenuItem> To(FarmField from, FarmField to)
+    public OrderChoices To(FarmField from, FarmField to)
     {
-        if (new JobCopy(simulation, from, to).Problem is not null) return [];
-        if (to.Jobs.Count == 0) return [Item("Copy jobs", CopyStart.AfterEarlier)];
-        return
-        [
-            Item($"Copy jobs, follows job {to.Jobs.Count}", CopyStart.Following),
-            Item(to.Jobs.Count == 1 ? "Copy jobs when that is done" : "Copy jobs when those are done", CopyStart.AfterEarlier),
-            Item("Replace all jobs", CopyStart.Replace),
-        ];
+        var copy = new JobCopy(simulation, from, to);
+        if (copy.Problem is not null) return OrderChoices.None;
+        var (title, last) = ($"Copy jobs of {from}", to.Jobs.Count);
+        if (last == 0) return OrderChoices.Just(title, Option("Copy jobs", CopyStart.AfterEarlier));
+        return new OrderChoices(title, OrderTiming.Last, [new RingOption(RingPlace.Left, MenuIcon.Clear, "Replace all jobs", Option("Remove all jobs there, then copy", CopyStart.Replace), LosesWork: true)],
+            new JobGrid(JobGrid.ColumnsOf(to, simulation),
+            [
+                RowOf(JobAction.Follow, $"Copy jobs, follows job {last}", CopyStart.Following),
+                RowOf(JobAction.After, $"Copy jobs when job {last} is done", CopyStart.AfterEarlier),
+            ], copy.Jobs.Count));
 
-        HudMenuItem Item(string text, CopyStart start) => new(text, () => Copy(from, to, start), OrderTiming.Last);
+        JobRow RowOf(JobAction action, string text, CopyStart start) =>
+            new(action, Enumerable.Range(1, last).Select(job => Option(text, start) with { Problem = job < last ? "Copied jobs come after all others." : null }).ToList());
+
+        OrderOption Option(string text, CopyStart start) => new(text, () => Copy(from, to, start), OrderTiming.Last)
+        {
+            Preview = new JobPreview.Added("Copy", start == CopyStart.Replace ? 0 : last,
+                copy.Jobs.Select((job, i) => i == 0 ? start == CopyStart.Following : job.Start == JobStart.Following).ToList(), start == CopyStart.Replace),
+        };
     }
 
     private void Copy(FarmField from, FarmField to, CopyStart start)

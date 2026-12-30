@@ -13,6 +13,15 @@ public static class OrderMark
 
     public static Color Colour(OrderTiming timing) => timing is OrderTiming.Replace or OrderTiming.First ? HudTheme.AtOnce : HudTheme.Later;
 
+    public static string Describe(OrderTiming timing) => timing switch
+    {
+        OrderTiming.Replace => "At once, instead of everything else",
+        OrderTiming.First => "At once, then the rest",
+        OrderTiming.Last => "After everything else",
+        OrderTiming.Planned => "Where it is put in the queue",
+        _ => throw new ArgumentOutOfRangeException(nameof(timing), timing, null),
+    };
+
     /// <param name="shownIn">What shows it, which must be in the interface already.</param>
     public static Texture2D Icon(OrderTiming timing, Control shownIn) => shownIn.GetThemeIcon(HudTheme.IconName(timing), HudTheme.OrderIcons);
 

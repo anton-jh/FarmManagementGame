@@ -94,7 +94,15 @@ public sealed class FarmField : IEventHandler
 
     public FieldJob? Job(JobId id) => _jobs.Find(j => j.Id == id);
 
-    internal void AddJob(JobId id, JobStart start) => _jobs.Add(new FieldJob(id, start, this, _lines));
+    /// <summary>Adds a job at the end, or right behind another one if <see cref="ProblemWithAddingBehind"/> has nothing against it.</summary>
+    internal void AddJob(JobId id, JobStart start, FieldJob? behind = null) =>
+        _jobs.Insert(behind is null ? _jobs.Count : _jobs.IndexOf(behind) + 1, new FieldJob(id, start, this, _lines));
+
+    /// <summary>Why no job can be added right behind this one, or null if one can.</summary>
+    internal string? ProblemWithAddingBehind(FieldJob job) => ProblemWithPlace(_jobs.IndexOf(job) + 1);
+
+    /// <summary>Why a job that hasn't started can't be in a place, counted from 0, or null if it can.</summary>
+    private string? ProblemWithPlace(int position) => _jobs.FindLastIndex(j => j.IsStarted) >= position ? "A job that has started comes first." : null;
 
     /// <summary>The job that has to finish ground before this one can work it, or null if it is the first.</summary>
     public FieldJob? JobBefore(FieldJob job) => _jobs.IndexOf(job) is > 0 and var place ? _jobs[place - 1] : null;
@@ -107,7 +115,7 @@ public sealed class FarmField : IEventHandler
     {
         if (job.IsStarted) return "The job has already started.";
         if (position < 0 || position >= _jobs.Count) return $"The field has no place {position}.";
-        if (_jobs.FindLastIndex(j => j.IsStarted) >= position) return "A job that has started comes first.";
+        if (ProblemWithPlace(position) is { } problem) return problem;
         _jobs.Remove(job);
         _jobs.Insert(position, job);
         WakeWaiting();

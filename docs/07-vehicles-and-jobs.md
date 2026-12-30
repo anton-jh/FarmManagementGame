@@ -109,11 +109,12 @@ A trailer is collected by attaching it and then emptying at the farmyard.
 
 - **Likely mistakes,** such as cultivating a standing crop, get a warning when the work is queued and in the timeline. The vehicle still does it.
 - **Work that can't be done,** such as harvesting a crop that isn't ripe: the vehicle waits until it can, and the player is warned. It checks all the ground it may claim before it starts, and each strip after that. If it can't work a strip, it leaves the field and waits.
-- **Joining or a new job:** when the field already has a job, the player chooses every time:
+- **Joining or a new job:** when the field already has jobs, the player chooses one of them every time (02, Giving orders):
   - join that job
-  - add a new job that starts right away on ground the earlier one has finished, and follows it
-  - add a new job that waits until the earlier one is done
-- **Order:** jobs on a field run in the order they were queued. The player can reorder those that haven't started, and remove any of them. Whether a job follows or waits stays as chosen, and counts for whichever job is before it then.
+  - add a new job that starts right away on ground that job has finished, and follows it
+  - add a new job that waits until that job is done
+- **A new job goes right behind the chosen one** (decided, 2026-12-30). Jobs that were behind that one come after the new job. They still follow or wait, now for the new job. A job that has started can't get a new one in front of it.
+- **Order:** jobs on a field run one after the other. The player can reorder those that haven't started, and remove any of them. Whether a job follows or waits stays as chosen, and counts for whichever job is before it then.
 - **A job nobody has started** disappears with the last step for it.
 - **Finished early:** if all of the ground is done or claimed before a vehicle arrives, the vehicle goes on to its next step.
 - **Nobody left:** if ground is given back and no vehicle has the job in its queue any more, the player is alerted. The ground stays in the job.
