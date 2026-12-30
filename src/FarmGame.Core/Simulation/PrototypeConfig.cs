@@ -18,11 +18,12 @@ public sealed record GrowthRule(GroundCover From, double Hours, GroundCover Beco
 /// <param name="VehicleTypes">Every type of vehicle there is.</param>
 /// <param name="Start">What the farm has at the start.</param>
 /// <param name="BlockedAlertMinutes">How long something may stand in a vehicle's way before the player is alerted.</param>
+/// <param name="LongWaitMinutes">How long a vehicle has to wait for copied work before the player is told. It doesn't change what happens.</param>
 /// <param name="Support">How combines and trailers meet.</param>
 /// <param name="BinSite">How vehicles take turns to unload.</param>
 /// <param name="StartCovers">What the fields start with, taken in turn by field number.</param>
 public sealed record PrototypeConfig(
-    DateOnly StartDate, int ForecastDays, DrivingRules Driving, GrainConfig Grain, ValueList<ImplementType> ImplementTypes, ValueList<VehicleType> VehicleTypes, FarmStart Start, ValueList<GroundCover> StartCovers, ValueList<GrowthRule> Growth, double BlockedAlertMinutes, SupportConfig Support, BinSiteConfig BinSite)
+    DateOnly StartDate, int ForecastDays, DrivingRules Driving, GrainConfig Grain, ValueList<ImplementType> ImplementTypes, ValueList<VehicleType> VehicleTypes, FarmStart Start, ValueList<GroundCover> StartCovers, ValueList<GrowthRule> Growth, double BlockedAlertMinutes, double LongWaitMinutes, SupportConfig Support, BinSiteConfig BinSite)
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
@@ -113,6 +114,7 @@ public sealed record PrototypeConfig(
         if (BinSite.VehiclesAtOnce < 1) return $"'binSite' must have 'vehiclesAtOnce' of at least 1, got {BinSite.VehiclesAtOnce.ToString(Inv)}.";
         if (!IsPositive(BinSite.MetresPerVehicle)) return $"'binSite' must have a positive 'metresPerVehicle', got {BinSite.MetresPerVehicle.ToString(Inv)}.";
         if (!(BlockedAlertMinutes >= 0) || !double.IsFinite(BlockedAlertMinutes)) return $"'blockedAlertMinutes' can't be negative, got {BlockedAlertMinutes.ToString(Inv)}.";
+        if (!(LongWaitMinutes >= 0) || !double.IsFinite(LongWaitMinutes)) return $"'longWaitMinutes' can't be negative, got {LongWaitMinutes.ToString(Inv)}.";
         if (StartCovers.Count == 0) return "'startCovers' is empty.";
         if (StartCovers.Contains(GroundCover.Unfarmed)) return "'startCovers' can't have a field start 'unfarmed'.";
         foreach (var rule in Growth)

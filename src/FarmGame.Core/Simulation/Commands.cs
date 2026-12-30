@@ -48,6 +48,23 @@ public sealed record MoveJob(FieldId Field, JobId Job, int Position) : JobComman
 /// <summary>Removes a job, and the steps for it from every queue. Vehicles working on it break it off where they are, and waits for it are over.</summary>
 public sealed record RemoveJob(FieldId Field, JobId Job) : JobCommand(Field, Job);
 
+/// <summary>What happens to the jobs a field has already when others are copied to it.</summary>
+public enum CopyStart
+{
+    /// <summary>The first copied job starts when they are done.</summary>
+    AfterEarlier,
+
+    /// <summary>The first copied job follows the last of them (07, Following).</summary>
+    Following,
+
+    /// <summary>They are removed.</summary>
+    Replace,
+}
+
+/// <summary>Adds the jobs of one field to another as new ones, and what the vehicles have to do for them to the ends of their queues (07, Copying jobs).</summary>
+/// <param name="Start">Matters only if the other field has jobs.</param>
+public sealed record CopyJobs(FieldId From, FieldId To, CopyStart Start = CopyStart.AfterEarlier) : Command;
+
 /// <summary>Adds a drive to the farmyard to a vehicle's queue.</summary>
 public sealed record AddDriveToFarmyard(VehicleId Vehicle) : StepCommand(Vehicle);
 

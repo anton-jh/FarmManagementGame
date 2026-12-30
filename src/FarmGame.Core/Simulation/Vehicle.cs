@@ -215,16 +215,17 @@ public sealed class Vehicle : IEventHandler
         return IsAtChosenSpot ? StandsAt!.Field : null;
     }
 
-    internal void Add(IReadOnlyList<VehicleStep> steps, QueuePlace place) => ChangeSteps(() => _queue.Add(steps, place, Mounted));
+    // Changing the queue does nothing else. The vehicle turns to its first step once the whole command is applied.
+    internal void Add(IReadOnlyList<VehicleStep> steps, QueuePlace place) => _queue.Add(steps, place, Mounted);
 
-    internal void Remove(Predicate<VehicleStep> which) => ChangeSteps(() => _queue.Remove(which));
+    internal void Remove(Predicate<VehicleStep> which) => _queue.Remove(which);
 
-    internal void Replace(VehicleStep step, VehicleStep by) => ChangeSteps(() => _queue.Replace(step, by));
+    internal void Replace(VehicleStep step, VehicleStep by) => _queue.Replace(step, by);
 
-    internal void Move(VehicleStep step, int position) => ChangeSteps(() => _queue.Move(step, position));
+    internal void Move(VehicleStep step, int position) => _queue.Move(step, position);
 
     /// <summary>Has it do its work with other implements. What is under way isn't disturbed.</summary>
-    internal void ContinueWork() => ChangeSteps(() => _queue.ForgetPlannedImplements(from: Activity is Standing { Reason: WaitReason.ImplementsChanged } ? 0 : 1));
+    internal void ContinueWork() => _queue.ForgetPlannedImplements(from: Activity is Standing { Reason: WaitReason.ImplementsChanged } ? 0 : 1);
 
     /// <summary>It has arrived, finished a strip, or may find that what it waits for is over.</summary>
     void IEventHandler.Handle(long nowMs)
@@ -309,31 +310,24 @@ public sealed class Vehicle : IEventHandler
         IEnumerable<long> Numbers(ImplementId id, MountPlace place) => [IndexOf(id), (long)place.Point, place.Carrier is { } carrier ? IndexOf(carrier) : -1];
     }
 
-    /// <summary>Changes the queue. If another step is first after that, or the first has changed, what is under way is broken off for it.</summary>
-    private void ChangeSteps(Action change)
+    /// <summary>Whether what it does is still its first step.</summary>
+    internal bool DoesFirstStep => Activity.Step == Steps.FirstOrDefault();
+
+    /// <summary>Breaks off what is under way. Has to be followed by <see cref="StartFirstStep"/>.</summary>
+    internal void BreakOff(long nowMs)
     {
-        change();
-        var nowMs = _farm.NowMs;
-        var mustChange = Activity.Step != Steps.FirstOrDefault();
-        if (mustChange)
-        {
-            Stop(nowMs);
-            if (Activity.Pass is { } pass) pass.Job.Field.Release(pass, nowMs);
-        }
-        _farm.RemoveUnusedJobs();
-        WakeThoseWaitingForGrain();
-        if (!mustChange) return;
-        StartFirstStep(nowMs);
+        Stop(nowMs);
+        if (Activity.Pass is { } pass) pass.Job.Field.Release(pass, nowMs);
     }
 
     internal void FinishStep(long nowMs)
     {
         _queue.RemoveFirst();
-        WakeThoseWaitingForGrain();
+        if (Tank is not null) _farm.WakeThoseWaitingForGrain();
         StartFirstStep(nowMs);
     }
 
-    private void StartFirstStep(long nowMs)
+    internal void StartFirstStep(long nowMs)
     {
         Support.Reset();
         Unloading.Reset();
@@ -524,7 +518,7 @@ public sealed class Vehicle : IEventHandler
         _farm.WakeVehiclesWaitingFor((_, step) => step is AttachImplement attach && removed.Any(i => i.Implement.Id == attach.Implement));
         foreach (var trailer in removed.Where(i => i.Load is not null)) _farm.Trailers.PlanFilling(trailer, nowMs);
         if (here is not null) _farm.Field(here.Field)!.ReplanStops(nowMs);
-        WakeThoseWaitingForGrain();
+        if (Tank is not null) _farm.WakeThoseWaitingForGrain();
     }
 
     /// <summary>The trailers it has attached.</summary>
@@ -546,15 +540,6 @@ public sealed class Vehicle : IEventHandler
     {
         var transfer = new GrainTransfer(_tank!.Grain, _farm.Implement(trailer)!.Load!, _tank.UnloadGramsPerSecond, nowMs);
         Begin(new Emptying(nowMs, work, transfer, pass, null, trailer), nowMs);
-    }
-
-    /// <summary>The queue of a combine has changed: there may be no more grain to come on a field.</summary>
-    private void WakeThoseWaitingForGrain()
-    {
-        if (Tank is null) return;
-        _farm.WakeVehiclesWaitingFor((_, step) => step is WaitForTrailer or SupportJob);
-        // The job behind may have less of a gap to leave.
-        foreach (var field in _farm.Fields) field.WakeWaiting();
     }
 
     private bool StandsOnField => _place is GroundPlace;

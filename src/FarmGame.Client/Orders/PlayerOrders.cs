@@ -11,7 +11,10 @@ namespace FarmGame.Client.Orders;
 public sealed partial class PlayerOrders : Node
 {
     private readonly FarmSimulation _simulation;
-    private readonly List<(Vehicle Vehicle, StepId Step)> _unchecked = [];
+
+    /// <summary>New steps that the next forecast is to say something about.</summary>
+    private readonly List<(Vehicle Vehicle, StepId Step, bool IsCopied)> _unchecked = [];
+
     private bool _hasNewObstacle;
     private CancellationTokenSource? _cancellation;
     private Task<Forecast>? _forecasting;
@@ -31,6 +34,9 @@ public sealed partial class PlayerOrders : Node
     /// <summary>Raised when the forecast shows that something is wrong with work or a wait just queued, or that something will stand in the way of work for good.</summary>
     public event Action<Vehicle, ForecastEntry>? Warned;
 
+    /// <summary>Raised with the longest wait in work just copied to another field, if it is long enough to matter.</summary>
+    public event Action<Vehicle, ForecastEntry>? WaitsLong;
+
     /// <summary>What the vehicles will do, or null until the first forecast is ready or if it failed.</summary>
     public Forecast? Forecast { get; private set; }
 
@@ -49,17 +55,14 @@ public sealed partial class PlayerOrders : Node
         var isAnyApplied = false;
         foreach (var command in commands)
         {
+            var lastBefore = _simulation.LastStep;
             refusal = _simulation.Apply(command);
             if (refusal is not null) break;
             isAnyApplied = true;
             var steps = StepsOf(command);
-            VehicleId? hasNewStep = command switch
-            {
-                QueueCommand add when steps.Any(s => s is AddJob or JoinJob or AddWaitForJob or AddWaitForTrailer or AddSupportJob) => add.Vehicle,
-                GiveStep give => give.To,
-                _ => null,
-            };
-            if (hasNewStep is { } to) _unchecked.Add((_simulation.Vehicles.First(v => v.Id == to), _simulation.LastStep));
+            foreach (var vehicle in _simulation.Vehicles)
+            foreach (var step in vehicle.Steps)
+                if (step.Id.Value > lastBefore.Value && (command is GiveStep || step is WorkField or WaitForJob or WaitForTrailer or SupportJob)) _unchecked.Add((vehicle, step.Id, command is CopyJobs));
             _hasNewObstacle |= steps.Any(s => s is AddDriveToSpot or AddLeaveImplement or AddDetachInPlace or TakeImplement);
         }
         if (isAnyApplied) StartForecast();
@@ -84,10 +87,11 @@ public sealed partial class PlayerOrders : Node
         if (Forecast is null) GD.PushError($"The forecast failed: {done.Exception}");
         else
         {
-            foreach (var (vehicle, step) in _unchecked) WarnOfFirst(vehicle, Forecast, e => e.Step?.Id == step && HudText.Problem(e) is not null);
+            foreach (var (vehicle, step, _) in _unchecked) WarnOfFirst(vehicle, Forecast, e => e.Step?.Id == step && HudText.Problem(e) is not null);
             // What is to stand on a field can stop anybody who works there.
             if (_hasNewObstacle)
                 foreach (var vehicle in _simulation.Vehicles) WarnOfFirst(vehicle, Forecast, e => e is { Reason: WaitReason.Blocked, EndMs: null });
+            TellOfLongestWait(Forecast);
         }
         _unchecked.Clear();
         _hasNewObstacle = false;
@@ -96,6 +100,17 @@ public sealed partial class PlayerOrders : Node
     private void WarnOfFirst(Vehicle vehicle, Forecast forecast, Func<ForecastEntry, bool> isWrong)
     {
         if (forecast.Of(vehicle.Id).FirstOrDefault(isWrong) is { } entry) Warned?.Invoke(vehicle, entry);
+    }
+
+    /// <summary>In the work just copied. Waits without an end are problems of their own.</summary>
+    private void TellOfLongestWait(Forecast forecast)
+    {
+        var waits = from copied in _unchecked
+                    where copied.IsCopied
+                    from entry in forecast.Of(copied.Vehicle.Id)
+                    where entry.Step?.Id == copied.Step && entry is { Kind: ForecastKind.Wait, EndMs: not null }
+                    select (copied.Vehicle, Entry: entry, LengthMs: entry.EndMs!.Value - entry.StartMs);
+        if (waits.ToList() is { Count: > 0 } all && all.MaxBy(w => w.LengthMs) is var longest && longest.LengthMs >= _simulation.LongWaitMs) WaitsLong?.Invoke(longest.Vehicle, longest.Entry);
     }
 
     public override void _ExitTree() => _cancellation?.Cancel();

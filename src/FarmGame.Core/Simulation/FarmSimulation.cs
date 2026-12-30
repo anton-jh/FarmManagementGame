@@ -160,6 +160,9 @@ public sealed class FarmSimulation
     /// <summary>How far ahead the forecast looks.</summary>
     public long ForecastMs => _config.ForecastDays * 86_400_000L;
 
+    /// <summary>From how long a wait for copied work the player is told.</summary>
+    public long LongWaitMs => (long)(_config.LongWaitMinutes * 60_000);
+
     internal EventQueue Events { get; }
 
     internal TravelGraph TravelGraph => _land.Graph;
@@ -215,12 +218,14 @@ public sealed class FarmSimulation
         {
             VehicleCommand to => _vehicles.FirstOrDefault(v => v.Id == to.Vehicle) is { } vehicle ? Apply(to, vehicle) : $"There is no {to.Vehicle}.",
             JobCommand about => Field(about.Field) is { } field && field.Job(about.Job) is { } job ? Apply(about, field, job) : "The job is already done.",
+            CopyJobs copy => Apply(copy),
             AddVehicle add => Apply(add),
             AddImplement add => Apply(add),
             _ => throw new ArgumentException($"Unknown command {command.GetType().Name}.", nameof(command)),
         };
         if (refusal is not null) return refusal;
         _commands.Add(new LoggedCommand(NowMs, command));
+        FollowQueues();
         // Whatever the command set off right now has happened when this returns.
         AdvanceTo(NowMs);
         return null;
@@ -345,7 +350,6 @@ public sealed class FarmSimulation
                 if (StepWith(give.Step) is not { } given) return stepIsGone;
                 if (_vehicles.FirstOrDefault(v => v.Id == give.To) is not { } receiver) return $"There is no {give.To}.";
                 if (receiver == vehicle) return $"{vehicle.Name} already has this step.";
-                // The receiver gets it first, so that a job is never without anybody in between.
                 if (_stepCommands.Apply(StepCommands.CommandFor(given, give.To) with { At = give.At }, receiver) is { } refusal) return refusal;
                 vehicle.Remove(s => s == given);
                 return null;
@@ -373,12 +377,41 @@ public sealed class FarmSimulation
             case MoveJob move:
                 return field.MoveJob(job, move.Position);
             case RemoveJob:
-                field.RemoveJob(job);
-                foreach (var vehicle in _vehicles) vehicle.Remove(s => s is WorkField work && work.Job == job.Id);
+                Remove(job);
                 return null;
             default:
                 throw new ArgumentException($"Unknown command {command.GetType().Name}.", nameof(command));
         }
+    }
+
+    private string? Apply(CopyJobs command)
+    {
+        if (Field(command.From) is not { } from) return $"There is no field {command.From.Value}.";
+        if (Field(command.To) is not { } to) return $"There is no field {command.To.Value}.";
+        var copy = new JobCopy(this, from, to);
+        if (copy.Problem is { } problem) return problem;
+        copy.Give(command.Start);
+        return null;
+    }
+
+    /// <summary>Takes a job away, with the work on it in every queue.</summary>
+    internal void Remove(FieldJob job)
+    {
+        job.Field.RemoveJob(job);
+        foreach (var vehicle in _vehicles) vehicle.Remove(s => s is WorkField work && work.Job == job.Id);
+    }
+
+    /// <summary>
+    /// Has the vehicles turn to their first steps after a command, if those have changed. The command has changed all
+    /// queues and jobs by then, so nobody acts on half of it.
+    /// </summary>
+    private void FollowQueues()
+    {
+        var turning = _vehicles.Where(v => !v.DoesFirstStep).ToList();
+        foreach (var vehicle in turning) vehicle.BreakOff(NowMs);
+        RemoveUnusedJobs();
+        WakeThoseWaitingForGrain();
+        foreach (var vehicle in turning) vehicle.StartFirstStep(NowMs);
     }
 
     internal Vehicle Vehicle(VehicleId id) => _vehicles[id.Value - 1];
@@ -417,18 +450,26 @@ public sealed class FarmSimulation
     }
 
     /// <summary>Takes away jobs that nobody has started and nobody is to do any more.</summary>
-    internal void RemoveUnusedJobs()
+    private void RemoveUnusedJobs()
     {
         foreach (var field in _fields)
             for (var i = field.Jobs.Count - 1; i >= 0; i--)
                 if (field.Jobs[i] is { IsStarted: false } job && !IsQueued(job)) field.RemoveJob(job);
     }
 
-    private bool IsQueued(FieldJob job) => _vehicles.Any(v => v.Steps.Any(s => s is WorkField work && work.Job == job.Id));
+    internal bool IsQueued(FieldJob job) => _vehicles.Any(v => v.Steps.Any(s => s is WorkField work && work.Job == job.Id));
 
     /// <summary>Whether a combine is still to do such work, or is just finishing it.</summary>
     internal bool IsHarvestQueued(Func<WorkField, bool> isSuch) => _vehicles.Any(v => v.Tank is not null
         && v.Steps.Any(s => s is WorkField work && isSuch(work) && (s == v.Steps[0] || Field(work.Field)!.Job(work.Job) is not null)));
+
+    /// <summary>A combine may have something else to do or attached: there may be no more grain to come on a field.</summary>
+    internal void WakeThoseWaitingForGrain()
+    {
+        WakeVehiclesWaitingFor((_, step) => step is WaitForTrailer or SupportJob);
+        // The job behind may have less of a gap to leave.
+        foreach (var field in _fields) field.WakeWaiting();
+    }
 
     /// <summary>Lets vehicles that wait look again, if this concerns them and their step.</summary>
     internal void WakeVehiclesWaitingFor(Func<Vehicle, VehicleStep, bool> concerns)

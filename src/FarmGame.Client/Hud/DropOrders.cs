@@ -6,9 +6,9 @@ using FarmGame.Core.Simulation;
 namespace FarmGame.Client.Hud;
 
 /// <summary>What can be done with something that is dragged to something else. On the map and in windows, the keys held say where in the queue that goes. In the planning view, it goes where it is dropped.</summary>
-public sealed class DropOrders(FarmSimulation simulation, PlayerOrders orders, SpotOrders spotOrders, FarmyardOrders farmyard)
+public sealed class DropOrders(FarmSimulation simulation, PlayerOrders orders, SpotOrders spotOrders, FarmyardOrders farmyard, CopyOrders copyOrders)
 {
-    /// <param name="inHand">A <see cref="Vehicle"/>, the <see cref="PlanSpot"/> of a vehicle to be sent later, a <see cref="FarmImplement"/>, <see cref="GrabbedField"/>, <see cref="GrabbedJob"/> or <see cref="PlannedStep"/>.</param>
+    /// <param name="inHand">A <see cref="Vehicle"/>, the <see cref="PlanSpot"/> of a vehicle to be sent later, a <see cref="FarmImplement"/>, <see cref="GrabbedField"/>, <see cref="GrabbedFieldJobs"/>, <see cref="GrabbedJob"/> or <see cref="PlannedStep"/>.</param>
     /// <param name="target">A <see cref="Vehicle"/>, <see cref="FarmImplement"/>, <see cref="FarmyardArea"/>, <see cref="FieldPixels"/> or <see cref="PlanSpot"/>.</param>
     /// <param name="spot">Where on the map, in map pixels, if it is over the map.</param>
     public IReadOnlyList<HudMenuItem> At(object inHand, object target, (double X, double Y)? spot) => (inHand, target) switch
@@ -23,6 +23,7 @@ public sealed class DropOrders(FarmSimulation simulation, PlayerOrders orders, S
             [Item("Detach in farmyard", new AddDetachImplement(holder.Vehicle.Id, implement.Implement.Id), holder)],
         (GrabbedField grabbed, PlanSpot to) => InPlan(grabbed, to),
         (GrabbedJob grabbed, PlanSpot to) => !grabbed.IsQueuedFor(to.Vehicle) && OnJob(to, grabbed.Job, grabbed.Role) is { } item ? [item] : [],
+        (GrabbedFieldJobs grabbed, FieldPixels field) => copyOrders.To(grabbed.Field, simulation.Field(field.Field.Id)!),
         (PlannedStep moved, PlanSpot to) => ToMove(moved, to),
         _ => [],
     };

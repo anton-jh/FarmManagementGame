@@ -277,6 +277,7 @@ public sealed class FarmSimulationTests
     [InlineData("\"cultivated\": 4", "\"cultivated\": 0.5", "farm.json: 'groundWeights' must have a 'cultivated' of at least 1, got 0.5.")]
     [InlineData("\"supportStandingCropWeight\": 2.5", "\"supportStandingCropWeight\": 0.5", "farm.json: 'driving' must have a 'supportStandingCropWeight' of at least 1, got 0.5.")]
     [InlineData("\"blockedAlertMinutes\": 5", "\"blockedAlertMinutes\": -1", "farm.json: 'blockedAlertMinutes' can't be negative, got -1.")]
+    [InlineData("\"longWaitMinutes\": 30", "\"longWaitMinutes\": -1", "farm.json: 'longWaitMinutes' can't be negative, got -1.")]
     [InlineData("\"fits\": [\"header\"]", "\"fits\": [\"hitch\"]", "farm.json: 'header' harvests, so it can only fit a 'header' mounting point.")]
     [InlineData("\"from\": \"youngCrop\"", "\"from\": \"ripeCrop\"", "farm.json: 'growth' can't have a rule from 'ripeCrop', which is ready to harvest.")]
     public void A_bad_config_is_refused_naming_the_file_and_value(string good, string bad, string message)

@@ -63,7 +63,7 @@ public sealed partial class InfoWindows : Control
     public InfoWindow Open(FarmImplement implement, Vector2? spot = null) => Open(implement, spot, () => new ImplementWindow(implement, _simulation, _orders));
 
     /// <inheritdoc cref="Open(Vehicle, Vector2?)"/>
-    public InfoWindow Open(FieldPixels field, Vector2? spot = null) => Open(field, spot, () => new FieldWindow(field, _simulation, _orders, _heights));
+    public InfoWindow Open(FieldPixels field, Vector2? spot = null) => Open(field, spot, () => new FieldWindow(field, _simulation, _orders, _heights, _drag));
 
     /// <inheritdoc cref="Open(Vehicle, Vector2?)"/>
     public InfoWindow Open(FarmyardArea farmyard, Vector2? spot = null) => Open(farmyard, spot, () => new FarmyardWindow(farmyard, _simulation, _orders, _models, this, _menu, _drag));

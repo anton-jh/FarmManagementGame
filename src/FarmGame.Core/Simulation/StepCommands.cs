@@ -12,7 +12,7 @@ internal sealed class StepCommands(FarmSimulation farm)
     {
         var commands = CommandsIn(command);
         if (Check(command, vehicle, out var steps) is { } problem) return problem;
-        // Before the new jobs, because changing a queue takes away those that nobody is to do.
+        // First, so that the step added last is the vehicle's own.
         foreach (var take in commands.OfType<TakeImplement>()) FreeFor(vehicle, take.Implement);
         vehicle.Add(steps.Zip(commands, Number).ToList(), command.At);
         return null;

@@ -9,7 +9,7 @@ namespace FarmGame.Client.Hud;
 /// something at. While planning, also a field or a planned step into a vehicle's row. If several things can be done
 /// there, a menu asks. With Ctrl held, an order comes in front of the others, and with Shift behind them. Either way, the
 /// machine stays in hand for the next place. While planning, a job just planned with Ctrl held stays in hand for other
-/// vehicles' rows. Esc puts it back.
+/// vehicles' rows. The jobs of a field stay in hand until the next click. Esc puts it back.
 /// </summary>
 public sealed partial class OrderDrag : Control
 {
@@ -44,7 +44,7 @@ public sealed partial class OrderDrag : Control
         AddChild(_tag);
     }
 
-    /// <summary>The <see cref="Vehicle"/>, <see cref="PlanSpot"/> of a vehicle to be sent later, <see cref="FarmImplement"/>, <see cref="GrabbedField"/>, <see cref="GrabbedJob"/> or <see cref="PlannedStep"/> in hand, if any.</summary>
+    /// <summary>The <see cref="Vehicle"/>, <see cref="PlanSpot"/> of a vehicle to be sent later, <see cref="FarmImplement"/>, <see cref="GrabbedField"/>, <see cref="GrabbedFieldJobs"/>, <see cref="GrabbedJob"/> or <see cref="PlannedStep"/> in hand, if any.</summary>
     public object? InHand { get; private set; }
 
     /// <summary>What it is over and can do something at, if anything.</summary>
@@ -60,6 +60,7 @@ public sealed partial class OrderDrag : Control
     private bool IsKept => InHand switch
     {
         GrabbedJob job => job.IsOpen && Input.IsKeyPressed(Key.Ctrl),
+        GrabbedFieldJobs => true,
         Vehicle or FarmImplement => OrderMark.ByKeys != OrderTiming.Replace,
         _ => Input.IsKeyPressed(Key.Shift),
     };
@@ -69,6 +70,9 @@ public sealed partial class OrderDrag : Control
     {
         if (InHand is null) _pressed = (subject, at);
     }
+
+    /// <summary>Takes something in hand without a drag, until the next click.</summary>
+    public void Take(GrabbedFieldJobs jobs) => (InHand, WasDragged) = (jobs, true);
 
     /// <summary>Call when the press turns out to be for something else, so it doesn't become a drag.</summary>
     public void ForgetPress() => _pressed = null;
@@ -89,7 +93,7 @@ public sealed partial class OrderDrag : Control
                 _pressed = null;
                 if (InHand is not { } inHand) break;
                 Drop(inHand, release.Position);
-                if (!IsKept) PutBack();
+                if (inHand is GrabbedFieldJobs || !IsKept) PutBack();
                 break;
             case InputEventKey { Pressed: true, PhysicalKeycode: Key.Escape } when InHand is not null:
                 PutBack();
@@ -161,6 +165,7 @@ public sealed partial class OrderDrag : Control
         FarmyardArea farmyard => farmyard.Farmyard.Name,
         FieldPixels field => field.Field.Name,
         GrabbedField grabbed => grabbed.Field.Pixels.Field.Name,
+        GrabbedFieldJobs grabbed => $"Copy jobs of {grabbed.Field}",
         GrabbedJob grabbed => HudText.Name(grabbed.Role, grabbed.Job, _simulation),
         PlannedStep planned => HudText.Name(planned.Step, _simulation),
         PlanSpot { WaitUntilMs: { } untilMs } spot => $"{spot.Vehicle.Name}, not before {HudText.When(_simulation.DateAt(untilMs), _simulation.DateAt(_simulation.NowMs))}",

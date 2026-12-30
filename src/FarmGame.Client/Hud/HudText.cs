@@ -31,6 +31,13 @@ public static class HudText
 
     public static string Time(DateTime time) => time.ToString("HH:mm", English);
 
+    /// <summary>How long something takes, in hours and minutes.</summary>
+    public static string Duration(long ms)
+    {
+        var (hours, minutes) = Math.DivRem(ms / 60_000, 60);
+        return hours == 0 ? $"{minutes} min" : minutes == 0 ? $"{hours} h" : $"{hours} h {minutes} min";
+    }
+
     /// <summary>The time alone when it is on the same day as now, otherwise with its date.</summary>
     public static string When(DateTime time, DateTime now) => time.Date == now.Date ? Time(time) : DateTime(time);
 

@@ -4,7 +4,7 @@ using Godot;
 
 namespace FarmGame.Client.Hud;
 
-/// <summary>A line at the top of the view: why the last command was refused, what is wrong with a step just queued, that a job has nobody left, or what vehicles have run into.</summary>
+/// <summary>A line at the top of the view: why the last command was refused, what is wrong with a step just queued, that a job has nobody left, that copied work has a long wait, or what vehicles have run into.</summary>
 public sealed partial class Notice : PanelContainer
 {
     private const double AlertSeconds = 4;
@@ -27,6 +27,7 @@ public sealed partial class Notice : PanelContainer
         AddChild(_text);
         orders.Given += ShowRefusal;
         orders.Warned += (vehicle, entry) => Alert($"{vehicle.Name}, {HudText.Name(entry.Step!, simulation)}: {HudText.Problem(entry)}");
+        orders.WaitsLong += (vehicle, entry) => Alert($"{vehicle.Name}, {HudText.Duration(entry.EndMs!.Value - entry.StartMs)}: {HudText.Describe(entry, simulation)}");
         orders.JobAbandoned += job => Alert($"{job.Field.Pixels.Field.Name}: nobody is left on job {HudText.JobNumber(job)}");
         ShowNow();
     }

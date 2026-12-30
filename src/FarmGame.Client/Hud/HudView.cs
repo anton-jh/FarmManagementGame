@@ -42,7 +42,8 @@ public sealed partial class HudView : CanvasLayer
         var readout = new DebugReadout(clock, tiles, camera) { Position = Vector2.One * HudTheme.Gap };
         _spotOrders = new SpotOrders(simulation, orders);
         _farmyardOrders = new FarmyardOrders(_spotOrders);
-        var dropOrders = new DropOrders(simulation, orders, _spotOrders, _farmyardOrders);
+        var copyOrders = new CopyOrders(simulation, orders) { MouseFilter = Control.MouseFilterEnum.Ignore };
+        var dropOrders = new DropOrders(simulation, orders, _spotOrders, _farmyardOrders, copyOrders);
         _drag = new OrderDrag(simulation, dropOrders, TargetsAt, SpotAt);
         var menu = new VehicleMenu(simulation, orders, _spotOrders, _farmyardOrders) { MouseFilter = Control.MouseFilterEnum.Ignore };
         Windows = new InfoWindows(simulation, orders, _spotOrders, _planning, menu, _drag, surface.Heights, vehicles.Models, [legend, readout]);
@@ -75,6 +76,7 @@ public sealed partial class HudView : CanvasLayer
         root.AddChild(readout);
         root.AddChild(menu);
         root.AddChild(_spotOrders);
+        root.AddChild(copyOrders);
         AddLayer(root, _drag);
     }
 

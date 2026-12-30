@@ -1,6 +1,6 @@
 # Vehicles and Jobs
 
-How the player gets field work done: vehicles, implements, jobs and the timeline. Queues, driving, shared jobs, following, waits, trailers, support jobs, blocking and the forecast are built. For now:
+How the player gets field work done: vehicles, implements, jobs and the timeline. Queues, driving, shared jobs, copying jobs, following, waits, trailers, support jobs, blocking and the forecast are built. For now:
 
 - Vehicles drive to the first farmyard only, and all implements are kept there.
 - Waits are for a job or a full trailer, without a time limit. A wait until a time comes only from leaving a gap in the planning view (02, Giving orders).
@@ -123,6 +123,21 @@ A trailer is collected by attaching it and then emptying at the farmyard.
 - **Work can be queued before the field is ready.** The vehicle waits for it at the entrance. Work that the forecast never sees becoming ready is marked.
 - **Changing the queue:** steps can be moved and removed. If the first step is no longer first, the vehicle breaks it off where it is and turns to the new one.
 - **Giving a step to another vehicle** (decided, 2026-12-28): it leaves one queue and enters the other's. Work stays on the same job, with nothing switched off. It is refused if the other vehicle couldn't be given such a step.
+
+### Copying jobs (decided, 2026-12-30)
+
+The player can copy all jobs of a field to another field, with the vehicles on them.
+
+- **Each job becomes a new one** over the whole of the other field, however much of it is done. They keep their order, and each still follows or waits for the one before. Jobs that nobody has in the queue aren't copied.
+- **Each vehicle gets the same steps** at the end of its queue: work with the same implements switched off, support, and waits for these jobs.
+- **Nothing else is copied:** no attaching or detaching, emptying, driving, or waits for a time or a full trailer. The player is told about steps that belong to a spot on the field.
+- **If the other field has jobs,** the player chooses:
+  - the first copied job follows the last one there
+  - it waits until those are done
+  - they are all removed first, also those under way
+- **Vehicles work with what they have by then.** Before copying, the game lists the work that would be done with other implements, and the support without a trailer.
+- **Long waits are up to the player.** Vehicles whose queues end at different times can end up waiting for each other, which holds up nothing that was queued before. The game names the longest wait in the copied work if it is long (30 minutes, set in the config).
+- Either everything is copied or nothing.
 
 ### Claiming ground
 

@@ -193,6 +193,10 @@ An overlay is information the player turns on: ground cover or height. More foll
   - Esc closes the windows that aren't pinned. Pressing it twice quickly closes the pinned ones too (decided, 2026-12-28).
   - A window opens clear of the other windows, the legend and the debug readout if there is room: beside the cursor when something on the map was clicked, otherwise as far left as possible.
   - Windows stay above the bottom panel. One with more than fits there scrolls.
+- **Field window:** what is on the field, its jobs, which can be reordered and removed, and the vehicles for them.
+  - **Copy jobs to…** takes the field's jobs in hand (decided, 2026-12-30). The next click on another field copies them there (07, Copying jobs), and Esc puts them back.
+  - If that field has jobs, a menu asks what happens to them.
+  - A dialog comes first if jobs would be lost, vehicles would have other implements, or something can't be copied. It lists these.
 - **Farmyard window:** shows the vehicles parked there and the implements kept there as two grids of cards, each with a picture (decided, 2026-12-28).
   - A vehicle's picture includes what is attached to it. Its card also says what it is doing.
   - Clicking a card opens the window of that vehicle or implement.
