@@ -84,6 +84,7 @@ Decided (2026-12-27): how the player plans jobs, and how vehicles queue, share, 
 
 - **Planning in the interface:** besides dragging vehicles and the planning view (02, Giving orders), one more idea:
   - **Field first:** select a field and choose the work. The game shows the earliest free slot in the timeline, and the player confirms or drags it.
+- **Moving jobs (put off, 2026-12-31):** should the player also be able to move all jobs of a field to another field, instead of only copying them (07, Copying jobs)? It would need its own command.
 - **Working speed:** following vehicles slow down. Does speed change what an implement does to the soil? It is left for later (04, Later variables).
 - **Wet ground (put off, 2026-12-27):** what vehicles do when the ground becomes unworkable during a job. The idea is a setting on the job with a default.
 - **Share of the field** that has to meet a condition: which share?
