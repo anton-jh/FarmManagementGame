@@ -1,17 +1,16 @@
 namespace FarmGame.Client.Hud;
 
 /// <summary>What a menu of orders offers: options around the pointer, and those about the jobs of a field in a grid.</summary>
-/// <param name="Title">Who or what the orders are for.</param>
 /// <param name="Timing">When orders given there take effect.</param>
-public sealed record OrderChoices(string Title, OrderTiming? Timing, IReadOnlyList<RingOption> Ring, JobGrid? Jobs = null)
+public sealed record OrderChoices(OrderTiming? Timing, IReadOnlyList<RingOption> Ring, JobGrid? Jobs = null)
 {
-    public static OrderChoices None { get; } = new("", null, []);
+    public static OrderChoices None { get; } = new(null, []);
 
     /// <summary>All options that can be chosen.</summary>
     public IReadOnlyList<OrderOption> Possible { get; } = Ring.Select(r => r.Option).Concat(Jobs?.Rows.SelectMany(r => r.Cells) ?? []).Where(o => o.Problem is null).ToList();
 
     /// <summary>A single thing to do, which needs no menu.</summary>
-    public static OrderChoices Just(string title, OrderOption only) => new(title, only.Timing, [new RingOption(RingPlace.Right, MenuIcon.Continue, only.Text, only)]);
+    public static OrderChoices Just(OrderOption only) => new(only.Timing, [new RingOption(RingPlace.Right, MenuIcon.Continue, only.Text, only)]);
 }
 
 /// <summary>An option around the pointer.</summary>

@@ -14,9 +14,9 @@ public sealed partial class CopyOrders(FarmSimulation simulation, PlayerOrders o
     {
         var copy = new JobCopy(simulation, from, to);
         if (copy.Problem is not null) return OrderChoices.None;
-        var (title, last) = ($"Copy jobs of {from}", to.Jobs.Count);
-        if (last == 0) return OrderChoices.Just(title, Option("Copy jobs", CopyStart.AfterEarlier));
-        return new OrderChoices(title, OrderTiming.Last, [new RingOption(RingPlace.Left, MenuIcon.Clear, "Replace all jobs", Option("Remove all jobs there, then copy", CopyStart.Replace), LosesWork: true)],
+        var last = to.Jobs.Count;
+        if (last == 0) return OrderChoices.Just(Option("Copy jobs", CopyStart.AfterEarlier));
+        return new OrderChoices(OrderTiming.Last, [new RingOption(RingPlace.Left, MenuIcon.Clear, "Replace all jobs", Option("Remove all jobs there, then copy", CopyStart.Replace), LosesWork: true)],
             new JobGrid(JobGrid.ColumnsOf(to, simulation),
             [
                 RowOf(JobAction.Follow, $"Copy jobs, follows job {last}", CopyStart.Following),
@@ -28,7 +28,7 @@ public sealed partial class CopyOrders(FarmSimulation simulation, PlayerOrders o
 
         OrderOption Option(string text, CopyStart start) => new(text, () => Copy(from, to, start), OrderTiming.Last)
         {
-            Preview = new JobPreview.Added("Copy", start == CopyStart.Replace ? 0 : last,
+            Preview = new JobPreview.Added(start == CopyStart.Replace ? 0 : last,
                 copy.Jobs.Select((job, i) => i == 0 ? start == CopyStart.Following : job.Start == JobStart.Following).ToList(), start == CopyStart.Replace),
         };
     }

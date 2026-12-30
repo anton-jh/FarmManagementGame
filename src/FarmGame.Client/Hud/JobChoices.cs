@@ -1,3 +1,4 @@
+using FarmGame.Core.FieldWork;
 using FarmGame.Core.Simulation;
 
 namespace FarmGame.Client.Hud;
@@ -5,12 +6,17 @@ namespace FarmGame.Client.Hud;
 /// <summary>What a vehicle can do about the jobs of a field: work on one, start a new one, support one or wait for it.</summary>
 public sealed class JobChoices(FarmSimulation simulation, SpotOrders orders)
 {
-    /// <summary>All of it, or null if there is nothing. What the vehicle can't do for any job is left out.</summary>
+    /// <summary>A new job on a field that has none, or null if the vehicle can't do that or the field has jobs.</summary>
+    public RingOption? First(FarmField field, OrderSpot at) =>
+        field.Jobs.Count == 0 && WorkingOf(at).FirstOrDefault() is { } implement && NewJob(field, at, null, JobStart.AfterEarlier) is { Problem: null } option
+            ? new RingOption(RingPlace.Right, MenuIcons.For(implement.Kind), option.Text, option)
+            : null;
+
+    /// <summary>All that can be done about the jobs there are, or null if there is nothing. What the vehicle can't do for any job is left out.</summary>
     public JobGrid? On(FarmField field, OrderSpot at)
     {
         var rows = new List<JobRow>();
-        if (CanWork(at) && field.Jobs.Count == 0) rows.Add(new JobRow(JobAction.New, [NewJob(field, at, null, JobStart.AfterEarlier)]));
-        if (CanWork(at) && field.Jobs.Count > 0)
+        if (WorkingOf(at).Any())
         {
             rows.Add(RowOf(JobAction.Join, job => About(job, JobRole.Work, at)));
             rows.Add(RowOf(JobAction.Follow, job => NewJob(field, at, job, JobStart.Following)));
@@ -26,9 +32,9 @@ public sealed class JobChoices(FarmSimulation simulation, SpotOrders orders)
 
     /// <summary>The same for another vehicle, or null if it can't do that or has it in its queue already.</summary>
     public OrderOption? Again(GrabbedJob grabbed, OrderSpot at) =>
-        grabbed.IsOpen && !grabbed.IsQueuedFor(at.Vehicle) && (grabbed.Role != JobRole.Work || CanWork(at)) && About(grabbed.Job, grabbed.Role, at) is { Problem: null } option ? option : null;
+        grabbed.IsOpen && !grabbed.IsQueuedFor(at.Vehicle) && (grabbed.Role != JobRole.Work || WorkingOf(at).Any()) && About(grabbed.Job, grabbed.Role, at) is { Problem: null } option ? option : null;
 
-    private static bool CanWork(OrderSpot at) => at.Mounted.Items.Any(i => i.Implement.Work is not null);
+    private static IEnumerable<Implement> WorkingOf(OrderSpot at) => at.Mounted.Items.Select(i => i.Implement).Where(i => i.Work is not null);
 
     private OrderOption About(FieldJob job, JobRole role, OrderSpot at)
     {
@@ -40,7 +46,7 @@ public sealed class JobChoices(FarmSimulation simulation, SpotOrders orders)
             JobRole.WaitFor => new AddWaitForJob(vehicle, field, job.Id),
             _ => throw new ArgumentOutOfRangeException(nameof(role), role, null),
         };
-        return Option(HudText.Name(role, job, simulation), command, at, new JobPreview.About(at.Vehicle.Name, HudText.JobNumber(job) - 1, role), () => new GrabbedJob(job, role));
+        return Option(HudText.Name(role, job, simulation), command, at, new JobPreview.About(HudText.JobNumber(job) - 1, role), () => new GrabbedJob(job, role));
     }
 
     /// <param name="before">The job it goes right behind, or null if the field has none.</param>
@@ -48,7 +54,7 @@ public sealed class JobChoices(FarmSimulation simulation, SpotOrders orders)
     {
         var place = before is null ? 0 : HudText.JobNumber(before);
         var text = before is null ? "New job" : start == JobStart.Following ? $"New job, follows job {place}" : $"New job when job {place} is done";
-        return Option(text, new AddJob(at.Vehicle.Id, field.Pixels.Field.Id, start, before?.Id), at, new JobPreview.Added(at.Vehicle.Name, place, [start == JobStart.Following]), () =>
+        return Option(text, new AddJob(at.Vehicle.Id, field.Pixels.Field.Id, start, before?.Id), at, new JobPreview.Added(place, [start == JobStart.Following]), () =>
         {
             var work = at.Vehicle.Steps.OfType<WorkField>().Single(w => w.Id == simulation.LastStep);
             return new GrabbedJob(field.Job(work.Job)!, JobRole.Work);

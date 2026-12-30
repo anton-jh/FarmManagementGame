@@ -10,9 +10,11 @@ public enum MenuIcon { Spot, Farmyard, Empty, Attach, Detach, Swap, Leave, Wait,
 /// <summary>The pictures in menus of orders. They are white, so that whatever shows one gives it its colour.</summary>
 public static class MenuIcons
 {
-    public const int SizePx = 20;
+    public const int SmallSizePx = 14;
 
-    private static readonly StringName Type = "MenuIcon";
+    private const int SizePx = 20;
+
+    private static readonly StringName Type = "MenuIcon", SmallType = "SmallMenuIcon";
 
     /// <summary>SVG in a square of 16 by 16, drawn with lines unless a shape says otherwise.</summary>
     private static readonly (MenuIcon Icon, string Shape)[] Shapes =
@@ -37,11 +39,15 @@ public static class MenuIcons
     public static void AddTo(Theme theme)
     {
         foreach (var (icon, shape) in Shapes)
-            theme.SetIcon(icon.ToString(), Type, Draw($"<g fill='none' stroke='white' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'>{shape}</g>", SizePx));
+            foreach (var (type, sizePx) in new[] { (Type, SizePx), (SmallType, SmallSizePx) })
+                theme.SetIcon(icon.ToString(), type, Draw($"<g fill='none' stroke='white' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'>{shape}</g>", sizePx));
     }
 
     /// <param name="shownIn">What shows it, which must be in the interface already.</param>
     public static Texture2D Of(MenuIcon icon, Control shownIn) => shownIn.GetThemeIcon(icon.ToString(), Type);
+
+    /// <param name="shownIn">What shows it, which must be in the interface already.</param>
+    public static Texture2D SmallOf(MenuIcon icon, Control shownIn) => shownIn.GetThemeIcon(icon.ToString(), SmallType);
 
     /// <summary>The picture for field work with such an implement.</summary>
     public static MenuIcon For(ImplementKind kind) => kind switch

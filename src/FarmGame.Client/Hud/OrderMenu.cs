@@ -3,10 +3,11 @@ using Godot;
 namespace FarmGame.Client.Hud;
 
 /// <summary>
-/// A menu of orders around the pointer. Options about the jobs of a field are in a grid to the right, and all others
+/// A menu of orders around the pointer. Options about the jobs a field has are in a grid to the right, and all others
 /// are around the middle, each always in the same direction. Close to the middle, the direction of the pointer is
 /// enough to choose one. The middle shows when orders take effect. When Ctrl or Shift is pressed or let go, the menu
-/// shows what can be done then. A click in the middle or outside closes it, and so does Esc.
+/// shows what can be done then. Below, a note says what a button doesn't say itself while the pointer is on it. A click
+/// in the middle or outside closes the menu, and so does Esc.
 /// </summary>
 public sealed partial class OrderMenu : Popup
 {
@@ -18,8 +19,8 @@ public sealed partial class OrderMenu : Popup
 
     private const float RowPx = 44;
 
-    /// <summary>From the middle to the options level with it, to those above and below, and to the grid.</summary>
-    private const float SidePx = 34, OtherSidePx = 28, GridPx = 40;
+    /// <summary>From the middle to the options level with it and to the grid, and to the options above and below.</summary>
+    private const float SidePx = 34, OtherSidePx = 28;
 
     private readonly Vector2 _at;
     private readonly Func<OrderChoices> _find;
@@ -27,6 +28,9 @@ public sealed partial class OrderMenu : Popup
 
     /// <summary>Covers the whole screen, so that every click comes here.</summary>
     private readonly Control _all = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
+
+    private readonly PanelContainer _note = new() { ThemeTypeVariation = HudTheme.Tag, MouseFilter = Control.MouseFilterEnum.Ignore };
+    private readonly Label _noteText = new();
 
     /// <summary>All options.</summary>
     private readonly List<OptionBox> _boxes = [];
@@ -39,7 +43,10 @@ public sealed partial class OrderMenu : Popup
 
     private OrderChoices _choices = OrderChoices.None;
     private JobGridView? _grid;
-    private MenuCaption _caption = null!;
+
+    /// <summary>Finds the top left corner of the note, seen from the middle, for its size.</summary>
+    private Func<Vector2, Vector2> _notePlace = _ => Vector2.Zero;
+
     private OrderTiming _keys;
     private Vector2 _middle;
     private Vector2 _pointer;
@@ -55,6 +62,8 @@ public sealed partial class OrderMenu : Popup
         (Transparent, TransparentBg) = (true, true);
         _all.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(_all);
+        _note.AddChild(_noteText);
+        AddChild(_note);
         PopupHide += QueueFree;
     }
 
@@ -148,8 +157,19 @@ public sealed partial class OrderMenu : Popup
         _pointed = box;
         if (box is not null) box.IsPointed = true;
         if (_grid is not null) _grid.Preview = box?.Option is { Problem: null, Preview: { } preview } ? preview : null;
-        if (box is null) _caption.Show(_choices);
-        else _caption.Show(box.Option);
+        ShowNote();
+    }
+
+    private void ShowNote()
+    {
+        var text = _pointed?.Note ?? (_choices.Possible.Count == 0 ? "Nothing to do then" : null);
+        _note.Visible = text is not null;
+        if (text is null) return;
+        _noteText.Text = text;
+        _noteText.ThemeTypeVariation = _pointed?.Option.Problem is null ? "" : HudTheme.Problem;
+        _note.ResetSize();
+        var margin = new Vector2(HudTheme.Gap, HudTheme.Gap);
+        _note.Position = (_middle + _notePlace(_note.Size)).Clamp(margin, margin.Max(Size - _note.Size - margin)).Round();
     }
 
     /// <summary>Shows what can be done with the keys held now.</summary>
@@ -161,12 +181,10 @@ public sealed partial class OrderMenu : Popup
         _boxes.Clear();
         (_keys, _choices, _pointed, _pressed) = (OrderMark.ByKeys, _find(), null, default);
         var timing = _choices.Timing ?? _keys;
-        _caption = new MenuCaption();
-        _caption.Show(_choices);
 
         var middle = new PanelContainer { ThemeTypeVariation = HudTheme.TagOf(timing), MouseFilter = Control.MouseFilterEnum.Ignore };
         middle.AddChild(new TextureRect { Texture = OrderMark.Icon(timing, _all), MouseFilter = Control.MouseFilterEnum.Ignore });
-        Add(middle, size => -size / 2);
+        var bounds = Add(middle, size => -size / 2);
 
         foreach (var option in _choices.Ring)
         {
@@ -175,13 +193,13 @@ public sealed partial class OrderMenu : Popup
             var y = row * RowPx;
             var x = row == 0 ? SidePx : OtherSidePx;
             // Beside a grid, there is room only to the left of it.
-            Add(box, size => new Vector2(side switch
+            bounds = bounds.Merge(Add(box, size => new Vector2(side switch
             {
                 RingSide.Right => x,
                 RingSide.Middle when _choices.Jobs is null => -size.X / 2,
                 RingSide.Middle => OtherSidePx - size.X,
                 _ => -x - size.X,
-            }, y - size.Y / 2));
+            }, y - size.Y / 2)));
             _ring.Add((box, new Vector2(side switch { RingSide.Left => -x, RingSide.Right => x, _ => 0 }, y).Normalized()));
             _boxes.Add(box);
         }
@@ -189,33 +207,37 @@ public sealed partial class OrderMenu : Popup
         _grid = null;
         if (_choices.Jobs is { } jobs)
         {
-            var leftPx = -_parts.Min(p => p.Place.Position.X);
-            var grid = _grid = new JobGridView(jobs, timing, Size.X - leftPx - GridPx - 2 * HudTheme.Gap, _caption);
-            Add(grid, _ => new Vector2(GridPx, -grid.FirstRowPx));
+            var grid = _grid = new JobGridView(jobs, OrderMark.Colour(timing));
+            var place = Add(grid, _ => new Vector2(SidePx, -grid.FirstRowPx));
             _boxes.AddRange(grid.Boxes);
+            bounds = bounds.Merge(place.GrowSide(Side.Right, grid.AddedRoomPx));
+            _notePlace = _ => new Vector2(SidePx, place.End.Y + HudTheme.Gap / 2);
         }
         else
         {
-            var panel = new PanelContainer { ThemeTypeVariation = HudTheme.TagOf(timing), MouseFilter = Control.MouseFilterEnum.Ignore };
-            panel.AddChild(_caption);
-            var below = _parts.Max(p => p.Place.End.Y) + HudTheme.Gap;
-            Add(panel, size => new Vector2(-size.X / 2, below));
+            var below = bounds.End.Y + HudTheme.Gap;
+            _notePlace = size => new Vector2(-size.X / 2, below);
         }
-        Place();
+        var noteHeight = new Vector2(0, _note.GetCombinedMinimumSize().Y);
+        Place(bounds.Merge(new Rect2(_notePlace(noteHeight), noteHeight)).Grow(HudTheme.Gap));
+        ShowNote();
     }
 
     /// <param name="place">Finds the top left corner, seen from the middle, for its size.</param>
-    private void Add(Control part, Func<Vector2, Vector2> place)
+    /// <returns>Its place, seen from the middle.</returns>
+    private Rect2 Add(Control part, Func<Vector2, Vector2> place)
     {
         _all.AddChild(part);
         var size = part.GetCombinedMinimumSize();
-        _parts.Add((part, new Rect2(place(size), size)));
+        var placed = new Rect2(place(size), size);
+        _parts.Add((part, placed));
+        return placed;
     }
 
     /// <summary>Puts the middle where the pointer was, or as close to it as everything fits on the screen.</summary>
-    private void Place()
+    /// <param name="bounds">Of everything, seen from the middle.</param>
+    private void Place(Rect2 bounds)
     {
-        var bounds = _parts.Select(p => p.Place).Aggregate((a, b) => a.Merge(b)).Grow(HudTheme.Gap);
         var first = -bounds.Position;
         _middle = _at.Clamp(first, first.Max(Size - bounds.End)).Round();
         foreach (var (part, place) in _parts) (part.Position, part.Size) = (_middle + place.Position.Round(), place.Size);

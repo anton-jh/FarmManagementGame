@@ -248,12 +248,13 @@ An overlay is information the player turns on: ground cover or height. More foll
   - Menus, the tag beside the cursor and the target while dragging show this, and follow the keys.
   - Menus offer what the vehicle can do at that place in its queue, with the implements it has by then. The choices change with the keys while a menu is open. If there is nothing to do with the keys held, it says so.
 - **Menus of orders** (decided, 2026-12-30) open around the pointer, and the middle shows when the order takes effect.
-  - **Around the middle** is everything that isn't about a job. The same option is always in the same direction, so that it can be learned. Close to the middle, the direction of the pointer is enough to choose. What takes something away has the alert colour.
-  - **Beside it, a grid** has what can be done about the jobs of a field: a column for each job, in the field's order, and a row each for joining it, following it, starting after it, supporting it and waiting for it (07, Joining or a new job). A field without jobs has one button for a new job.
-  - Rows the vehicle can do nothing in are left out. A single button that can't be chosen is dimmed, and says why under the pointer.
+  - **Around the middle** is everything that isn't about a job the field has. The same option is always in the same direction, so that it can be learned. Close to the middle, the direction of the pointer is enough to choose. What takes something away has the alert colour.
+  - **Beside it, a grid** has what can be done about the jobs of a field: a column for each job, in the field's order, and a row each for joining it, following it, starting after it, supporting it and waiting for it (07, Joining or a new job). A field without jobs has no grid, but an option around the middle for a new job.
+  - Rows the vehicle can do nothing in are left out. The picture on a single button that can't be chosen is dimmed.
   - The picture on each button shows its result: the job there is in grey, and what the order adds in the order's colour.
-  - **Above the columns, the jobs are a timeline:** one that waits starts where the one before ends, and one that follows overlaps it. It shows their order, not how long they take. With the pointer on a button, it shows the new job in its place, or the vehicle at the job it is about.
-  - The text at the bottom says what the option under the pointer does and when.
+  - The buttons are small and close together, straight on the map. Rows and columns have no names: the pictures say what the buttons do, and the timeline which job they are about.
+  - **Above the columns, the jobs are a timeline:** one that waits starts where the one before ends, and one that follows overlaps it. It shows their order, not how long they take. With the pointer on a button, it shows the new job in its place, or marks the job it is about: all of it to join, its lower edge to support, its end to wait for.
+  - Only while the pointer is on an option, a line below says what its button doesn't say itself, or why it can't be chosen.
   - A click in the middle or outside closes the menu. So do a right click and Esc.
   - The planning view has a blue top edge. Its button is blue while it is open.
 - **Several orders with Ctrl** follow each other until it is let go: the first starts at once, and each goes right behind the one before. Each vehicle has its own row of them.

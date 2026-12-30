@@ -27,9 +27,6 @@ public sealed partial class JobGlyph : Control
     {
         switch (_action)
         {
-            case JobAction.New:
-                Bar(6, 38, Between, _colour);
-                break;
             case JobAction.Join:
                 Bar(2, 42, Upper, HudTheme.Drive);
                 Bar(2, 42, Lower, _colour);

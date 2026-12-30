@@ -8,12 +8,12 @@ namespace FarmGame.Client.Hud;
 public sealed partial class VehicleMenu(FarmSimulation simulation, PlayerOrders orders, SpotOrders spotOrders, FarmyardOrders farmyard) : Control
 {
     /// <param name="at">Where on the screen.</param>
-    public void Open(Vehicle vehicle, Vector2 at) => OrderMenu.Open(this, at, () => new OrderChoices(vehicle.Name, OrderMark.ByKeys, ToDoNow(vehicle).ToList()), option => option.Chosen());
+    public void Open(Vehicle vehicle, Vector2 at) => OrderMenu.Open(this, at, () => new OrderChoices(OrderMark.ByKeys, ToDoNow(vehicle).ToList()), option => option.Chosen());
 
     /// <param name="step">What was clicked in its row, or null for none. New steps go right behind it, or else to the end of the queue.</param>
     /// <param name="at">Where on the screen.</param>
     public void OpenPlan(Vehicle vehicle, StepId? step, Vector2 at) =>
-        OrderMenu.Open(this, at, () => new OrderChoices(vehicle.Name, OrderTiming.Planned, ToPlan(vehicle, step).ToList()), option => option.Chosen());
+        OrderMenu.Open(this, at, () => new OrderChoices(OrderTiming.Planned, ToPlan(vehicle, step).ToList()), option => option.Chosen());
 
     private IEnumerable<RingOption> ToDoNow(Vehicle vehicle)
     {

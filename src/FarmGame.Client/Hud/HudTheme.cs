@@ -20,8 +20,8 @@ public static class HudTheme
     /// <summary>Panel styles, set as a control's theme type variation.</summary>
     public static readonly StringName BottomBar = "BottomBar", PlanningBar = "PlanningBar", Tag = "Tag", HoverTag = "HoverTag", FrontTag = "FrontTag", Readout = "Readout", Menu = "Menu";
 
-    /// <summary>Panel styles for something the player can choose, without and with the pointer on it.</summary>
-    public static readonly StringName Option = "Option", PointedOption = "PointedOption";
+    /// <summary>Panel styles for something the player can choose, without and with the pointer on it. The small ones are for many close together.</summary>
+    public static readonly StringName Option = "Option", PointedOption = "PointedOption", SmallOption = "SmallOption", PointedSmallOption = "PointedSmallOption";
 
     /// <summary>The theme type that has the icons of order timings.</summary>
     public static readonly StringName OrderIcons = "Order";
@@ -68,21 +68,18 @@ public static class HudTheme
     private static readonly string[] ButtonTypes = ["Button", "MenuButton"];
 
     /// <summary>A play sign, in front of a bar for first and behind it for last, and a clock for planned. In a square of 16 by 16, with {0} for the colour.</summary>
-    private static readonly (OrderTiming Timing, StringName Name, StringName Tag, StringName Panel, StringName Menu, string Shape)[] Orders =
+    private static readonly (OrderTiming Timing, StringName Name, StringName Tag, StringName Menu, string Shape)[] Orders =
     [
-        (OrderTiming.Replace, "Replace", "ReplaceTag", "ReplacePanel", "ReplaceMenu", "<path d='M4 2 L14 8 L4 14 Z' fill='{0}'/>"),
-        (OrderTiming.First, "First", "FirstTag", "FirstPanel", "FirstMenu", "<path d='M1 2 L10 8 L1 14 Z M12 2 H15 V14 H12 Z' fill='{0}'/>"),
-        (OrderTiming.Last, "Last", "LastTag", "LastPanel", "LastMenu", "<path d='M1 2 H4 V14 H1 Z M6 2 L15 8 L6 14 Z' fill='{0}'/>"),
-        (OrderTiming.Planned, "Planned", "PlannedTag", "PlannedPanel", "PlannedMenu", "<circle cx='8' cy='8' r='6.2' fill='none' stroke='{0}' stroke-width='1.8'/><path d='M8 4.2 V8.4 H11' fill='none' stroke='{0}' stroke-width='1.8'/>"),
+        (OrderTiming.Replace, "Replace", "ReplaceTag", "ReplaceMenu", "<path d='M4 2 L14 8 L4 14 Z' fill='{0}'/>"),
+        (OrderTiming.First, "First", "FirstTag", "FirstMenu", "<path d='M1 2 L10 8 L1 14 Z M12 2 H15 V14 H12 Z' fill='{0}'/>"),
+        (OrderTiming.Last, "Last", "LastTag", "LastMenu", "<path d='M1 2 H4 V14 H1 Z M6 2 L15 8 L6 14 Z' fill='{0}'/>"),
+        (OrderTiming.Planned, "Planned", "PlannedTag", "PlannedMenu", "<circle cx='8' cy='8' r='6.2' fill='none' stroke='{0}' stroke-width='1.8'/><path d='M8 4.2 V8.4 H11' fill='none' stroke='{0}' stroke-width='1.8'/>"),
     ];
 
     public static StringName IconName(OrderTiming timing) => Orders[(int)timing].Name;
 
-    /// <summary>The style of a small panel about an order.</summary>
+    /// <summary>The style of a panel about an order.</summary>
     public static StringName TagOf(OrderTiming timing) => Orders[(int)timing].Tag;
-
-    /// <summary>The style of a panel with many orders.</summary>
-    public static StringName PanelOf(OrderTiming timing) => Orders[(int)timing].Panel;
 
     /// <summary>The style of a list of orders.</summary>
     public static StringName MenuOf(OrderTiming timing) => Orders[(int)timing].Menu;
@@ -111,10 +108,13 @@ public static class HudTheme
         hoverTag.BorderColor = Light;
         AddPanel(theme, HoverTag, hoverTag);
         AddPanel(theme, FrontTag, Box(Light, 6, border: false));
-        AddPanel(theme, Option, Box(Raised, 6, border: true));
-        var pointedOption = Box(Hover, 6, border: true);
-        pointedOption.BorderColor = Light;
-        AddPanel(theme, PointedOption, pointedOption);
+        foreach (var (option, pointed, margin) in new[] { (Option, PointedOption, 6), (SmallOption, PointedSmallOption, 3) })
+        {
+            AddPanel(theme, option, Box(Raised, margin, border: true));
+            var pointedBox = Box(Hover, margin, border: true);
+            pointedBox.BorderColor = Light;
+            AddPanel(theme, pointed, pointedBox);
+        }
         AddPanel(theme, Menu, Box(Surface, 3 * Gap, border: true));
         AddPanel(theme, Readout, Box(new Color(Surface, 0.7f), 8, border: false));
 
@@ -164,11 +164,10 @@ public static class HudTheme
         theme.SetColor("font_color", "PopupMenu", Text);
         theme.SetColor("font_hover_color", "PopupMenu", Text);
 
-        foreach (var (timing, name, tag, panel, menu, shape) in Orders)
+        foreach (var (timing, name, tag, menu, shape) in Orders)
         {
             theme.SetIcon(name, OrderIcons, MenuIcons.Draw(string.Format(CultureInfo.InvariantCulture, shape, $"#{OrderMark.Colour(timing).ToHtml(false)}"), OrderIconPx));
             AddPanel(theme, tag, OrderBox(timing, 6));
-            AddPanel(theme, panel, OrderBox(timing, 2 * Gap));
             theme.SetTypeVariation(menu, "PopupMenu");
             theme.SetStylebox("panel", menu, OrderBox(timing, 8));
         }

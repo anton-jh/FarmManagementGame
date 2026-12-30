@@ -9,15 +9,17 @@ namespace FarmGame.Client.Hud;
 /// </summary>
 public sealed partial class JobTimeline : Control
 {
-    private const float LanePx = 24;
-    private const float LaneGapPx = 4;
-    private const float LanesPx = 2 * LanePx + LaneGapPx;
+    private const float LanePx = 16;
+    private const float LaneGapPx = 2;
 
-    /// <summary>Below the lanes, for a vehicle that does something about a job there is.</summary>
-    private const float VehiclePx = 24;
+    /// <summary>Between what is in a job.</summary>
+    private const float InnerGapPx = HudTheme.Gap / 2;
 
-    private const float MarkPx = 3;
+    /// <summary>Keeps jobs legible on any ground.</summary>
+    private const float DarkEdgePx = 1;
+
     private const float EdgePx = 2;
+    private const float MarkPx = 3;
 
     /// <summary>How much of a column a job that follows starts earlier.</summary>
     private const float OverlapShare = 0.45f;
@@ -26,7 +28,8 @@ public sealed partial class JobTimeline : Control
     private const float MovePerSecond = 18;
 
     private readonly IReadOnlyList<JobColumn> _jobs;
-    private readonly float _columnPx;
+    private readonly float _jobPx;
+    private readonly float _gapPx;
     private readonly Color _colour;
     private readonly DashedBox _newBox;
     private readonly Rect2[] _places;
@@ -38,17 +41,17 @@ public sealed partial class JobTimeline : Control
     private JobPreview? _preview;
     private IReadOnlyList<Rect2> _added = [];
 
-    /// <param name="columnPx">How wide a job is, with the gap behind it.</param>
-    /// <param name="mostAdded">How many new jobs there has to be room for.</param>
-    /// <param name="colour">Of what the preview shows.</param>
-    public JobTimeline(IReadOnlyList<JobColumn> jobs, float columnPx, int mostAdded, Color colour)
+    /// <param name="jobPx">How wide a job is.</param>
+    /// <param name="gapPx">Between two jobs.</param>
+    /// <param name="colour">Of what the preview shows. New jobs can go past the right edge.</param>
+    public JobTimeline(IReadOnlyList<JobColumn> jobs, float jobPx, float gapPx, Color colour)
     {
-        (_jobs, _columnPx, _colour) = (jobs, columnPx, colour);
+        (_jobs, _jobPx, _gapPx, _colour) = (jobs, jobPx, gapPx, colour);
         _newBox = new DashedBox { Fill = HudTheme.Surface, Edge = colour, EdgePx = EdgePx };
         _places = new Rect2[jobs.Count];
         Arrange();
         _shown = [.. _places];
-        CustomMinimumSize = new Vector2(columnPx * (jobs.Count + mostAdded), LanesPx + VehiclePx);
+        CustomMinimumSize = new Vector2(jobs.Count * (jobPx + gapPx) - gapPx, 2 * LanePx + LaneGapPx);
         MouseFilter = MouseFilterEnum.Ignore;
     }
 
@@ -80,8 +83,9 @@ public sealed partial class JobTimeline : Control
         {
             follows &= places.Count > 0;
             lane = follows ? 1 - lane : 0;
-            var from = (places.Count - (follows ? OverlapShare : 0)) * _columnPx;
-            var place = new Rect2(from, lane * (LanePx + LaneGapPx), (places.Count + 1) * _columnPx - HudTheme.Gap - from, LanePx);
+            var columnPx = _jobPx + _gapPx;
+            var from = (places.Count - (follows ? OverlapShare : 0)) * columnPx;
+            var place = new Rect2(from, lane * (LanePx + LaneGapPx), places.Count * columnPx + _jobPx - from, LanePx);
             places.Add(place);
             return place;
         }
@@ -109,12 +113,8 @@ public sealed partial class JobTimeline : Control
             for (var i = 0; i < _jobs.Count; i++) DrawJob(i, _shown[i]);
         switch (_preview)
         {
-            case JobPreview.Added added:
-                foreach (var place in _added)
-                {
-                    DrawStyleBox(_newBox, place);
-                    Write(added.Who, place.Position.X + HudTheme.Gap, place.Position.Y, LanePx, _colour, place.Size.X - 2 * HudTheme.Gap);
-                }
+            case JobPreview.Added:
+                foreach (var place in _added) DrawStyleBox(_newBox, place);
                 break;
             case JobPreview.About about:
                 DrawAbout(about, _shown[about.Column]);
@@ -125,46 +125,44 @@ public sealed partial class JobTimeline : Control
     private void DrawJob(int i, Rect2 place)
     {
         var job = _jobs[i];
-        DrawRect(place, job.IsStarted ? HudTheme.JobLeft : HudTheme.JobPlanned);
-        if (job.IsStarted) DrawRect(place with { Size = new Vector2(place.Size.X * (float)job.WorkedShare, place.Size.Y) }, HudTheme.JobDone);
-        if (job.Vehicles.Count == 0) DrawRect(place, HudTheme.Alert, filled: false, EdgePx);
+        DrawRect(place, HudTheme.DarkText);
+        var inner = place.Grow(-DarkEdgePx);
+        DrawRect(inner, job.IsStarted ? HudTheme.JobLeft : HudTheme.JobPlanned);
+        if (job.IsStarted) DrawRect(inner with { Size = new Vector2(inner.Size.X * (float)job.WorkedShare, inner.Size.Y) }, HudTheme.JobDone);
+        if (!job.HasVehicles) DrawRect(inner, HudTheme.Alert, filled: false, EdgePx);
         var text = job.IsStarted ? HudTheme.DarkText : HudTheme.Text;
-        var x = place.Position.X + HudTheme.Gap;
-        x += Write((i + 1).ToString(), x, place.Position.Y, LanePx, text) + HudTheme.Gap;
+        var x = place.Position.X + InnerGapPx;
+        x += WriteNumber(i + 1, x, place, text) + InnerGapPx;
         foreach (var kind in job.Kinds)
         {
-            if (x + MenuIcons.SizePx > place.End.X) break;
-            DrawTexture(MenuIcons.Of(MenuIcons.For(kind), this), new Vector2(x, place.Position.Y + (LanePx - MenuIcons.SizePx) / 2), text);
-            x += MenuIcons.SizePx;
+            if (x + MenuIcons.SmallSizePx > inner.End.X) break;
+            DrawTexture(MenuIcons.SmallOf(MenuIcons.For(kind), this), new Vector2(x, place.Position.Y + (LanePx - MenuIcons.SmallSizePx) / 2), text);
+            x += MenuIcons.SmallSizePx;
         }
     }
 
-    /// <summary>Marks the job, or its end for a wait, and names the vehicle below it.</summary>
+    /// <summary>Marks all of the job to work on it, its lower edge to support it, and its end to wait for it.</summary>
     private void DrawAbout(JobPreview.About about, Rect2 place)
     {
-        var x = place.Position.X;
         switch (about.Role)
         {
             case JobRole.Work:
-                DrawRect(place, _colour, filled: false, MarkPx);
+                DrawRect(place, _colour, filled: false, EdgePx);
                 break;
             case JobRole.Support:
-                DrawRect(new Rect2(x, place.End.Y + EdgePx, place.Size.X, MarkPx), _colour);
+                DrawRect(new Rect2(place.Position.X, place.End.Y - MarkPx, place.Size.X, MarkPx), _colour);
                 break;
             case JobRole.WaitFor:
-                DrawRect(new Rect2(place.End.X, place.Position.Y, MarkPx, LanesPx + VehiclePx - place.Position.Y), _colour);
-                x = place.End.X + MarkPx + HudTheme.Gap;
+                DrawRect(new Rect2(place.End.X - MarkPx, place.Position.Y, MarkPx, place.Size.Y), _colour);
                 break;
         }
-        Write(about.Role == JobRole.Work ? $"+ {about.Who}" : about.Who, x, LanesPx, VehiclePx, _colour);
     }
 
     /// <returns>How wide it is.</returns>
-    /// <param name="mostPx">What doesn't fit is cut off. -1 for as wide as it needs.</param>
-    private float Write(string text, float x, float top, float height, Color colour, float mostPx = -1)
+    private float WriteNumber(int number, float x, Rect2 job, Color colour)
     {
-        var (font, size) = (GetThemeFont("font", HudTheme.Muted), GetThemeFontSize("font_size", HudTheme.Muted));
-        DrawString(font, new Vector2(x, top + (height + font.GetAscent(size) - font.GetDescent(size)) / 2), text, HorizontalAlignment.Left, mostPx, size, colour);
+        var (font, size, text) = (GetThemeFont("font", HudTheme.Muted), GetThemeFontSize("font_size", HudTheme.Muted), number.ToString());
+        DrawString(font, new Vector2(x, job.Position.Y + (job.Size.Y + font.GetAscent(size) - font.GetDescent(size)) / 2), text, fontSize: size, modulate: colour);
         return font.GetStringSize(text, fontSize: size).X;
     }
 }

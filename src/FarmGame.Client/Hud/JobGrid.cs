@@ -4,17 +4,17 @@ using FarmGame.Core.Simulation;
 namespace FarmGame.Client.Hud;
 
 /// <summary>What can be done about the jobs of a field.</summary>
-public enum JobAction { New, Join, Follow, After, Support, WaitFor }
+public enum JobAction { Join, Follow, After, Support, WaitFor }
 
-/// <summary>One kind of thing to do, with an option for each job, or a single one if the field has none.</summary>
+/// <summary>One kind of thing to do, with an option for each job.</summary>
 public sealed record JobRow(JobAction Action, IReadOnlyList<OrderOption> Cells);
 
 /// <summary>A job as it was when the menu found it.</summary>
 /// <param name="Follows">Whether it follows the job before it instead of waiting for it.</param>
 /// <param name="WorkedShare">From 0 to 1.</param>
-/// <param name="Vehicles">The names of those that have it in their queues.</param>
+/// <param name="HasVehicles">Whether anybody has it in the queue.</param>
 /// <param name="Kinds">What they do it with.</param>
-public sealed record JobColumn(bool Follows, bool IsStarted, double WorkedShare, IReadOnlyList<string> Vehicles, IReadOnlyList<ImplementKind> Kinds);
+public sealed record JobColumn(bool Follows, bool IsStarted, double WorkedShare, bool HasVehicles, IReadOnlyList<ImplementKind> Kinds);
 
 /// <summary>Options about the jobs of a field: a column for each job, in the field's order, and a row for each thing to do.</summary>
 /// <param name="MostAdded">How many new jobs an option adds at most.</param>
@@ -27,6 +27,6 @@ public sealed record JobGrid(IReadOnlyList<JobColumn> Columns, IReadOnlyList<Job
                     where vehicle.Steps[place] is WorkField step && step.Job == job.Id
                     from implement in vehicle.WorkingIn(place)
                     select implement.Kind).Distinct().ToList();
-        return new JobColumn(i > 0 && job.Start == JobStart.Following, job.IsStarted, job.WorkedShareAt(simulation.NowMs), HudText.VehiclesOn(job, simulation), work);
+        return new JobColumn(i > 0 && job.Start == JobStart.Following, job.IsStarted, job.WorkedShareAt(simulation.NowMs), HudText.VehiclesOn(job, simulation).Count > 0, work);
     }).ToList();
 }

@@ -22,7 +22,7 @@ public sealed class DropOrders(FarmSimulation simulation, PlayerOrders orders, S
         (FarmImplement implement, FarmyardArea) when HolderAt(implement) is { } holder =>
             Just(holder, "Detach in farmyard", new AddDetachImplement(holder.Vehicle.Id, implement.Implement.Id)),
         (GrabbedField grabbed, PlanSpot to) => InPlan(grabbed, to),
-        (GrabbedJob grabbed, PlanSpot to) => jobs.Again(grabbed, to) is { } again ? OrderChoices.Just(to.Vehicle.Name, again) : OrderChoices.None,
+        (GrabbedJob grabbed, PlanSpot to) => jobs.Again(grabbed, to) is { } again ? OrderChoices.Just(again) : OrderChoices.None,
         (GrabbedFieldJobs grabbed, FieldPixels field) => copyOrders.To(grabbed.Field, simulation.Field(field.Field.Id)!),
         (PlannedStep moved, PlanSpot to) => ToMove(moved, to),
         _ => OrderChoices.None,
@@ -36,7 +36,7 @@ public sealed class DropOrders(FarmSimulation simulation, PlayerOrders orders, S
     private OrderChoices Send(OrderSpot at, object target, (double X, double Y)? spot) => target switch
     {
         FieldPixels field => OnField(at, simulation.Field(field.Field.Id)!, spot),
-        FarmyardArea => new OrderChoices(at.Vehicle.Name, at.Timing, farmyard.Visit(at).ToList()),
+        FarmyardArea => new OrderChoices(at.Timing, farmyard.Visit(at).ToList()),
         FarmImplement implement => ToAttach(at, implement),
         _ => OrderChoices.None,
     };
@@ -45,8 +45,9 @@ public sealed class DropOrders(FarmSimulation simulation, PlayerOrders orders, S
     private OrderChoices OnField(OrderSpot at, FarmField field, (double X, double Y)? spot, params IEnumerable<RingOption> others)
     {
         var ring = others.ToList();
-        if (SpotOn(field, spot) is var (x, y)) ring.Add(new RingOption(RingPlace.Left, MenuIcon.Spot, "Drive here", Option("Drive to this spot", new AddDriveToSpot(at.Vehicle.Id, field.Pixels.Field.Id, x, y), at)));
-        return new OrderChoices($"{at.Vehicle.Name} on {field}", at.Timing, ring, jobs.On(field, at));
+        if (SpotOn(field, spot) is var (x, y)) ring.Add(new RingOption(RingPlace.Left, MenuIcon.Spot, "Drive here", Option("Drive here", new AddDriveToSpot(at.Vehicle.Id, field.Pixels.Field.Id, x, y), at)));
+        if (jobs.First(field, at) is { } first) ring.Add(first);
+        return new OrderChoices(at.Timing, ring, jobs.On(field, at));
     }
 
     /// <summary>Every place an implement fits, and what would make way for it. If something else would stay attached, that can come off first.</summary>
@@ -68,7 +69,7 @@ public sealed class DropOrders(FarmSimulation simulation, PlayerOrders orders, S
             return new RingOption(RingPlace.InTurn(RingSide.Left, i), MenuIcon.Swap, text,
                 new OrderOption(text, () => spotOrders.Give(at, spot => CombinedOrders.DetachAll(vehicle, spot.Place, Attach(place, spot))), at.Timing));
         }));
-        return new OrderChoices($"{implement.Name} to {vehicle.Name}", at.Timing, ring);
+        return new OrderChoices(at.Timing, ring);
 
         // What comes later waits until nobody has it.
         StepCommand Attach(MountPlace place, OrderSpot spot) =>
@@ -92,7 +93,7 @@ public sealed class DropOrders(FarmSimulation simulation, PlayerOrders orders, S
         var isOwn = to.Vehicle == from;
         var position = to.IndexWithout(id);
         if (isOwn && to.WaitUntilMs is null && position == now) return OrderChoices.None;
-        return OrderChoices.Just(to.Vehicle.Name, new OrderOption("Move", () =>
+        return OrderChoices.Just(new OrderOption("Move", () =>
         {
             var commands = new List<Command> { isOwn ? new MoveStep(from.Id, id, position) : new GiveStep(from.Id, id, to.Vehicle.Id, to.Place) };
             // The step is the last one by then.
@@ -103,7 +104,7 @@ public sealed class DropOrders(FarmSimulation simulation, PlayerOrders orders, S
 
     private static (double X, double Y)? SpotOn(FarmField field, (double X, double Y)? spot) => spot is var (x, y) && field.Has(x, y) ? (x, y) : null;
 
-    private OrderChoices Just(OrderSpot at, string text, StepCommand command) => OrderChoices.Just(at.Vehicle.Name, Option(text, command, at));
+    private OrderChoices Just(OrderSpot at, string text, StepCommand command) => OrderChoices.Just(Option(text, command, at));
 
     private OrderOption Option(string text, StepCommand command, OrderSpot at) => new(text, () => spotOrders.Give(at, spot => command with { At = spot.Place }), at.Timing);
 }
