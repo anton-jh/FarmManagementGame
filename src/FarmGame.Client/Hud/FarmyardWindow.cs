@@ -6,8 +6,8 @@ using Godot;
 
 namespace FarmGame.Client.Hud;
 
-/// <summary>The vehicles parked in a farmyard and the implements kept there. Clicking one opens its window, and right-clicking a vehicle its menu. The first farmyard, where all new ones come, can add more.</summary>
-public sealed partial class FarmyardWindow(FarmyardArea farmyard, FarmSimulation simulation, PlayerOrders orders, MachineModels models, InfoWindows windows, VehicleMenu menu, OrderDrag drag) : InfoWindow(farmyard.Farmyard.Name, WidthPx)
+/// <summary>The vehicles parked in a farmyard and the implements kept there. Clicking one selects it, double-clicking it opens its window, and right-clicking a vehicle its menu. The first farmyard, where all new ones come, can add more.</summary>
+public sealed partial class FarmyardWindow(FarmyardArea farmyard, FarmSimulation simulation, PlayerOrders orders, MachineModels models, InfoWindows windows, Selection selection, VehicleMenu menu, OrderDrag drag) : InfoWindow(farmyard.Farmyard.Name, WidthPx)
 {
     private const float WidthPx = 548;
     private const int Columns = 3;
@@ -18,8 +18,6 @@ public sealed partial class FarmyardWindow(FarmyardArea farmyard, FarmSimulation
     private GridContainer _implementGrid = null!;
     private Label _noVehicles = null!;
     private Label _noImplements = null!;
-
-    public override IReadOnlyList<FieldPixels> ShownFields => [];
 
     protected override void Build()
     {
@@ -72,13 +70,13 @@ public sealed partial class FarmyardWindow(FarmyardArea farmyard, FarmSimulation
         var (hasNewVehicle, hasNewImplement) = (simulation.Vehicles.Count > _vehicles.Count, simulation.Implements.Count > _implements.Count);
         foreach (var vehicle in simulation.Vehicles.Skip(_vehicles.Count))
         {
-            var card = AddCard(_vehicleGrid, vehicle, vehicle.Name, spot => windows.Open(vehicle, spot));
+            var card = AddCard(_vehicleGrid, vehicle, vehicle.Name, () => selection.Select(vehicle), spot => windows.Open(vehicle, spot));
             card.RightClicked += at => menu.Open(vehicle, at);
             _vehicles.Add(vehicle, card);
         }
         foreach (var implement in simulation.Implements.Skip(_implements.Count))
         {
-            var card = AddCard(_implementGrid, implement, implement.Implement.Name, spot => windows.Open(implement, spot));
+            var card = AddCard(_implementGrid, implement, implement.Implement.Name, () => selection.Select(implement), spot => windows.Open(implement, spot));
             card.About = HudText.Name(implement.Implement.Kind);
             card.Picture.Show(implement.Implement);
             _implements.Add(implement, card);
@@ -125,12 +123,14 @@ public sealed partial class FarmyardWindow(FarmyardArea farmyard, FarmSimulation
         return grid;
     }
 
-    private MachineCard AddCard(GridContainer grid, object machine, string name, Action<Vector2> open)
+    private MachineCard AddCard(GridContainer grid, object machine, string name, Action select, Action<Vector2> open)
     {
         var card = new MachineCard(models, name);
         card.Pressed += () =>
         {
-            if (!drag.WasDragged) open(windows.GetLocalMousePosition());
+            if (drag.WasDragged) return;
+            select();
+            if (card.IsDoubleClick) open(windows.GetLocalMousePosition());
         };
         card.Grabbed += at => drag.Press(machine, at);
         grid.AddChild(card);

@@ -23,7 +23,7 @@ public sealed partial class HudView : CanvasLayer
     private readonly OrderDrag _drag;
     private readonly SpotOrders _spotOrders;
     private readonly FarmyardOrders _farmyardOrders;
-    private readonly Planning _planning = new();
+    private readonly Planning _planning;
 
     /// <param name="openMenu">Opens the menu for saving and leaving the farm.</param>
     public HudView(
@@ -33,6 +33,7 @@ public sealed partial class HudView : CanvasLayer
         _overlay = overlay;
         _camera = camera;
         _openMenu = openMenu;
+        _planning = new Planning(Selection);
 
         var root = new Control { Theme = HudTheme.Create(), MouseFilter = Control.MouseFilterEnum.Ignore };
         root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
@@ -46,9 +47,9 @@ public sealed partial class HudView : CanvasLayer
         var dropOrders = new DropOrders(simulation, orders, _spotOrders, _farmyardOrders, new JobChoices(simulation, _spotOrders), copyOrders);
         _drag = new OrderDrag(simulation, dropOrders, TargetsAt, SpotAt);
         var menu = new VehicleMenu(simulation, orders, _spotOrders, _farmyardOrders) { MouseFilter = Control.MouseFilterEnum.Ignore };
-        Windows = new InfoWindows(simulation, orders, _spotOrders, _planning, menu, _drag, surface.Heights, vehicles.Models, [legend, readout]);
-        Labels = new MapLabels(simulation, vehicles, Windows, orders, surface, fields, fieldMiddles);
-        Pointer = new MapPointer(simulation, fields, overlay, surface, camera, vehicles, Labels, Windows, _planning, menu, _drag) { PinnedLens = pinnedLens, PinnedHover = pinnedHover };
+        Windows = new InfoWindows(simulation, orders, _spotOrders, Selection, _planning, menu, _drag, surface.Heights, vehicles.Models, [legend, readout]);
+        Labels = new MapLabels(simulation, vehicles, Windows, Selection, orders, surface, fields, fieldMiddles);
+        Pointer = new MapPointer(simulation, fields, overlay, surface, camera, vehicles, Labels, Windows, Selection, _planning, menu, _drag) { PinnedLens = pinnedLens, PinnedHover = pinnedHover };
         AddLayer(root, Pointer);
         AddLayer(root, Labels);
 
@@ -63,7 +64,7 @@ public sealed partial class HudView : CanvasLayer
         foreach (var side in new[] { "right", "bottom" }) legendMargin.AddThemeConstantOverride($"margin_{side}", HudTheme.Gap);
         legendMargin.AddChild(legend);
         AddLayer(aboveBottom, legendMargin);
-        _plan = new PlanView(simulation, Windows, _planning, new Timeline(simulation, orders, Windows, menu, _drag, _planning), new PlanPanel(simulation, orders, _planning, vehicles.Models, fields));
+        _plan = new PlanView(simulation, _planning, new Timeline(simulation, orders, Windows, Selection, menu, _drag, _planning), new PlanPanel(simulation, orders, _planning, vehicles.Models, fields));
         _bottom = new BottomPanel(simulation, clock, overlay, _plan, _planning, openMenu);
         stack.AddChild(_bottom);
 
@@ -80,6 +81,8 @@ public sealed partial class HudView : CanvasLayer
         AddLayer(root, _drag);
     }
 
+    public Selection Selection { get; } = new();
+
     public InfoWindows Windows { get; }
 
     public MapPointer Pointer { get; }
@@ -94,12 +97,16 @@ public sealed partial class HudView : CanvasLayer
         if (@event is not InputEventKey { Pressed: true, Echo: false } key) return;
         if (key.PhysicalKeycode == Key.Space) _clock.TogglePause();
         else if (key.PhysicalKeycode is >= Key.Key1 and <= Key.Key7) _clock.Speed = GameClock.Speeds[(int)(key.PhysicalKeycode - Key.Key0)];
-        else if (key.PhysicalKeycode == Key.Home && Windows.FrontVehicle is { } vehicle) _farmyardOrders.GoTo(_spotOrders.Direct(vehicle));
+        else if (key.PhysicalKeycode == Key.Home && Selection.Vehicle is { } vehicle) _farmyardOrders.GoTo(_spotOrders.Direct(vehicle));
         else if (key.PhysicalKeycode == Key.P) _planning.IsOpen = !_planning.IsOpen;
         else if (key.PhysicalKeycode == Key.Tab) _overlay.Shown = (Overlay)(((int)_overlay.Shown + 1) % Enum.GetValues<Overlay>().Length);
         else if (key.PhysicalKeycode != Key.Escape) return;
-        else if (Windows.Front is null) _openMenu();
-        else Windows.Escape();
+        else if (Windows.Front is null && Selection.Machine is null) _openMenu();
+        else
+        {
+            Windows.Escape();
+            Selection.Clear();
+        }
         GetViewport().SetInputAsHandled();
     }
 

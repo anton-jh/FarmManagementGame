@@ -13,14 +13,11 @@ public sealed partial class VehicleWindow(Vehicle vehicle, FarmSimulation simula
 {
     private const int MostNext = 4;
 
-    private readonly List<FieldPixels> _fields = [];
     private InfoRows _now = null!;
     private Label _grainHeading = null!;
     private InfoRows _grain = null!;
     private Label _nextHeading = null!;
     private InfoRows _next = null!;
-
-    public override IReadOnlyList<FieldPixels> ShownFields => _fields;
 
     public override void _ExitTree() => orders.Given -= RefreshAfterCommand;
 
@@ -61,17 +58,6 @@ public sealed partial class VehicleWindow(Vehicle vehicle, FarmSimulation simula
         _grainHeading.Visible = vehicle.CanCarryGrain;
 
         ShowNext();
-        _fields.Clear();
-        foreach (var step in vehicle.Steps)
-        {
-            FieldId? id = step switch
-            {
-                WorkField work => work.Field,
-                SupportJob support => support.Field,
-                _ => null,
-            };
-            if (id is { } shown && simulation.Field(shown)!.Pixels is var field && !_fields.Contains(field)) _fields.Add(field);
-        }
     }
 
     /// <summary>The steps after the one under way.</summary>

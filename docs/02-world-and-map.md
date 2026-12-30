@@ -188,7 +188,11 @@ An overlay is information the player turns on: ground cover or height. More foll
 - **Timeline:** a row per vehicle with its job under way and the planned ones. Now stays in place and time slides past it. It shows up to eight vehicles at once and scrolls to the others.
   - The row under the pointer is highlighted, with the vehicle's name (decided, 2026-12-29).
 - **Order of machines** (decided, 2026-12-29): vehicles and implements are listed by type, in the config's order, then by number. This holds for the timeline, the farmyard window and the planning view.
-- **Windows:** clicking a field, a farmyard, a vehicle or an implement opens a window about it. The front one decides which field outline and path ahead are marked on the map.
+- **Selecting** (decided, 2026-12-31): clicking a vehicle or an implement selects it, on the map, its label, its card in a farmyard or its row in the timeline. It opens no window.
+  - Orders on the map go to the selected vehicle (Giving orders). The timeline and the planning view show the same one.
+  - Clicking a field or a farmyard keeps the machine selected. Clicking empty ground, or Esc, deselects it.
+  - The map marks the selected vehicle's path ahead, the fields it has work on, and the field whose window is in front.
+- **Windows:** clicking a field or a farmyard, or double-clicking a vehicle or an implement, opens a window about it.
   - A window closes when another opens, unless it is pinned. Moving a window pins it, and so does its Pin button (decided, 2026-12-28).
   - Esc closes the windows that aren't pinned. Pressing it twice quickly closes the pinned ones too (decided, 2026-12-28).
   - A window opens clear of the other windows, the legend and the debug readout if there is room: beside the cursor when something on the map was clicked, otherwise as far left as possible.
@@ -199,13 +203,13 @@ An overlay is information the player turns on: ground cover or height. More foll
   - A dialog comes first if jobs would be lost, vehicles would have other implements, or something can't be copied. It lists these.
 - **Farmyard window:** shows the vehicles parked there and the implements kept there as two grids of cards, each with a picture (decided, 2026-12-28).
   - A vehicle's picture includes what is attached to it. Its card also says what it is doing.
-  - Clicking a card opens the window of that vehicle or implement.
+  - Clicking a card selects that vehicle or implement, and a double click opens its window.
   - In the first farmyard, buttons unfold the types of vehicles and implements. Clicking a type adds one to the farm (07, Implements).
 - **Vehicle window:** a 3D picture of the vehicle with what is attached now (decided, 2026-12-28).
   - Pointing at an implement, or clicking it, marks it with everything that comes off with it, and names it and its mounting point.
   - The X on the marked implement detaches it where the vehicle stands, instead of what the vehicle has to do or, with Ctrl, before it. The picture shows what is attached now, so the X is hidden while Shift is held.
   - Below that are what it does now, its grain, and a short list of what comes next. A button opens the planning view for it.
-- **Hovering:** what a click would select is outlined on the map, and its label is highlighted (decided, 2026-12-28).
+- **Hovering:** what a click would be on is outlined on the map, and its label is highlighted (decided, 2026-12-28).
   - An attached implement counts as part of its vehicle, and a label as what it is about.
   - What is in a farmyard has no outline, also while something is dragged to its card.
   - The outline is equally wide on screen at any zoom, and never too small to see.
@@ -266,7 +270,7 @@ An overlay is information the player turns on: ground cover or height. More foll
   - **A vehicle to a field:** work there, support a harvest, wait for a job, or drive to the spot. **To a farmyard:** drive there or empty there.
   - **An implement to a vehicle, or a vehicle to an implement,** attaches it. If another vehicle has it, that one detaches it on the spot first, unless the order is for later (07, Implements).
   - **An attached implement to a field** is left at that spot, and to a farmyard it is detached there. With Shift, that needs the vehicle to still have it at the end of its queue.
-  - **Right-clicking** a field, a farmyard or an implement on the map does the same as dragging the selected vehicle there, with the same keys (decided, 2026-12-29). The selected vehicle is the one whose window is in front. In the planning view, it is the one selected there, and the order goes to the end of its queue.
+  - **Right-clicking** a field, a farmyard or an implement on the map does the same as dragging the selected vehicle there, with the same keys (decided, 2026-12-29). In the planning view, the order goes to the end of its queue.
   - What it is over is marked if something can be done there. If there is only one thing to do, it is done at once. Otherwise a menu asks.
   - Ctrl and Shift keep the machine in hand for the next place. Esc puts it back.
   - If something else would stay attached, the vehicle can also detach everything in the farmyard before it attaches the implement.

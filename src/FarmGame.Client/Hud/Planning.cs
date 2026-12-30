@@ -2,11 +2,23 @@ using FarmGame.Core.Simulation;
 
 namespace FarmGame.Client.Hud;
 
-/// <summary>Whether the planning view is open, and what is selected in it.</summary>
+/// <summary>Whether the planning view is open, and which step of the selected vehicle is selected in it.</summary>
 public sealed class Planning
 {
+    private readonly Selection _selection;
     private bool _isOpen;
 
+    public Planning(Selection selection)
+    {
+        _selection = selection;
+        selection.Changed += () =>
+        {
+            Step = null;
+            Changed?.Invoke();
+        };
+    }
+
+    /// <summary>Raised when it opens or closes, and when another vehicle or step is selected.</summary>
     public event Action? Changed;
 
     public bool IsOpen
@@ -20,14 +32,16 @@ public sealed class Planning
         }
     }
 
-    public Vehicle? Vehicle { get; private set; }
+    public Vehicle? Vehicle => _selection.Vehicle;
 
     /// <summary>The step that is selected, or null for the end of the queue. It may be done by now.</summary>
     public StepId? Step { get; private set; }
 
     public void Select(Vehicle vehicle, StepId? step = null)
     {
-        (Vehicle, Step) = (vehicle, step);
+        _selection.Select(vehicle);
+        if (Step == step) return;
+        Step = step;
         Changed?.Invoke();
     }
 }

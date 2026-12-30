@@ -41,9 +41,6 @@ public abstract partial class InfoWindow : PanelContainer
         set => _pin.ButtonPressed = value;
     }
 
-    /// <summary>The fields to mark on the map while this window is in front.</summary>
-    public abstract IReadOnlyList<FieldPixels> ShownFields { get; }
-
     /// <summary>The <see cref="Vehicle"/> or <see cref="FarmImplement"/> shown at a screen position, apart from the one the window is about.</summary>
     public virtual object? MachineAt(Vector2 screen) => null;
 

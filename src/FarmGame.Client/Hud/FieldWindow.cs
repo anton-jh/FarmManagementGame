@@ -18,8 +18,6 @@ public sealed partial class FieldWindow(FieldPixels subject, FarmSimulation simu
     private Button _copy = null!;
     private InfoRows _vehicles = null!;
 
-    public override IReadOnlyList<FieldPixels> ShownFields { get; } = [subject];
-
     public override void _ExitTree() => orders.Given -= RefreshAfterCommand;
 
     protected override void Build()

@@ -7,7 +7,7 @@ using Godot;
 namespace FarmGame.Client.Hud;
 
 /// <summary>
-/// The open windows, back to front. The front one decides what is marked on the map. Those that aren't pinned make way
+/// The open windows, back to front. The front one is marked on the map if it is about a field. Those that aren't pinned make way
 /// for the next one.
 /// </summary>
 public sealed partial class InfoWindows : Control
@@ -18,6 +18,7 @@ public sealed partial class InfoWindows : Control
     private readonly FarmSimulation _simulation;
     private readonly PlayerOrders _orders;
     private readonly SpotOrders _spotOrders;
+    private readonly Selection _selection;
     private readonly Planning _planning;
     private readonly VehicleMenu _menu;
     private readonly OrderDrag _drag;
@@ -33,11 +34,12 @@ public sealed partial class InfoWindows : Control
     private ulong _escapedAtMs;
 
     /// <param name="keepClearOf">What else is shown over the map where windows can be.</param>
-    public InfoWindows(FarmSimulation simulation, PlayerOrders orders, SpotOrders spotOrders, Planning planning, VehicleMenu menu, OrderDrag drag, HeightField heights, MachineModels models, IReadOnlyList<Control> keepClearOf)
+    public InfoWindows(FarmSimulation simulation, PlayerOrders orders, SpotOrders spotOrders, Selection selection, Planning planning, VehicleMenu menu, OrderDrag drag, HeightField heights, MachineModels models, IReadOnlyList<Control> keepClearOf)
     {
         _simulation = simulation;
         _orders = orders;
         _spotOrders = spotOrders;
+        _selection = selection;
         _planning = planning;
         _menu = menu;
         _drag = drag;
@@ -50,11 +52,8 @@ public sealed partial class InfoWindows : Control
 
     public InfoWindow? Front => _open.Count > 0 ? _open[^1].Window : null;
 
-    /// <summary>The <see cref="Vehicle"/>, <see cref="FarmImplement"/>, <see cref="FarmyardArea"/> or <see cref="FieldPixels"/> the front window is about.</summary>
-    public object? FrontSubject => _open.Count > 0 ? _open[^1].Subject : null;
-
-    /// <summary>The vehicle the front window is about, if it is about one. Its path is shown on the map.</summary>
-    public Vehicle? FrontVehicle => FrontSubject as Vehicle;
+    /// <summary>The <see cref="FarmyardArea"/> or <see cref="FieldPixels"/> the front window is about, or null if it is about a machine.</summary>
+    public object? FrontPlace => _open is [.., (FarmyardArea or FieldPixels, _) front] ? front.Subject : null;
 
     /// <param name="spot">Where the player clicked on the map for it, if they did.</param>
     public InfoWindow Open(Vehicle vehicle, Vector2? spot = null) => Open(vehicle, spot, () => new VehicleWindow(vehicle, _simulation, _orders, _spotOrders, _planning, _models, _drag));
@@ -66,7 +65,7 @@ public sealed partial class InfoWindows : Control
     public InfoWindow Open(FieldPixels field, Vector2? spot = null) => Open(field, spot, () => new FieldWindow(field, _simulation, _orders, _heights, _drag));
 
     /// <inheritdoc cref="Open(Vehicle, Vector2?)"/>
-    public InfoWindow Open(FarmyardArea farmyard, Vector2? spot = null) => Open(farmyard, spot, () => new FarmyardWindow(farmyard, _simulation, _orders, _models, this, _menu, _drag));
+    public InfoWindow Open(FarmyardArea farmyard, Vector2? spot = null) => Open(farmyard, spot, () => new FarmyardWindow(farmyard, _simulation, _orders, _models, this, _selection, _menu, _drag));
 
     /// <summary>What the window at a screen position shows there and is about, or null if there is no window.</summary>
     public IEnumerable<object>? TargetsAt(Vector2 screen)

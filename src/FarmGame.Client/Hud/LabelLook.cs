@@ -1,6 +1,6 @@
 namespace FarmGame.Client.Hud;
 
-/// <summary>How a label on the map stands out: what it is about is under the pointer, has the front window, or is what something is dragged to.</summary>
+/// <summary>How a label on the map stands out: what it is about is under the pointer, is selected or has the front window, or is what something is dragged to.</summary>
 public enum LabelLook { Normal, Hovered, Front, DropReplace, DropFirst, DropLast, DropPlanned }
 
 /// <summary>A label on the map, which is a control.</summary>

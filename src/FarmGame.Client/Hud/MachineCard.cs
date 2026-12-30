@@ -40,6 +40,9 @@ public sealed partial class MachineCard : Button
     /// <summary>Raised when the left button goes down on it, with where on the screen.</summary>
     public event Action<Vector2>? Grabbed;
 
+    /// <summary>Whether the last click was the second of a double click.</summary>
+    public bool IsDoubleClick { get; private set; }
+
     public MachinePreview Picture { get; }
 
     public string About
@@ -52,6 +55,7 @@ public sealed partial class MachineCard : Button
         switch (@event)
         {
             case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } press:
+                IsDoubleClick = press.DoubleClick;
                 Grabbed?.Invoke(press.GlobalPosition);
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: false } click:

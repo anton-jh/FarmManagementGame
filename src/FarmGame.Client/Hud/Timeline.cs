@@ -37,6 +37,7 @@ public sealed partial class Timeline : Control
     private readonly PlayerOrders _orders;
     private readonly InfoWindows _windows;
     private readonly VehicleMenu _menu;
+    private readonly Selection _selection;
     private readonly Planning _planning;
     private readonly OrderDrag _drag;
     private readonly double _maxSpanMs;
@@ -58,17 +59,21 @@ public sealed partial class Timeline : Control
 
     /// <summary>Whether the times were pressed with the left button, which pulls them along.</summary>
     private bool _isPullingTimes;
+
+    /// <summary>Whether the left button was pressed for the second time of a double click.</summary>
+    private bool _isDoubleClick;
     private PlanSpot? _drawnSpot;
     private long _drawnMs = -1;
-    private Vehicle? _drawnFront;
+    private Vehicle? _drawnSelected;
     private Vehicle? _drawnHovered;
     private Forecast? _drawnForecast;
 
-    public Timeline(FarmSimulation simulation, PlayerOrders orders, InfoWindows windows, VehicleMenu menu, OrderDrag drag, Planning planning)
+    public Timeline(FarmSimulation simulation, PlayerOrders orders, InfoWindows windows, Selection selection, VehicleMenu menu, OrderDrag drag, Planning planning)
     {
         _simulation = simulation;
         _orders = orders;
         _windows = windows;
+        _selection = selection;
         _menu = menu;
         _drag = drag;
         _planning = planning;
@@ -88,8 +93,6 @@ public sealed partial class Timeline : Control
     private float RowPx => _planning.IsOpen ? RowHeight + ImplementsHeight + RowGap : RowHeight;
 
     private float TopOf(int row) => RowHeight + RowPx * row - _downPx;
-
-    private Vehicle? Highlighted => _planning.IsOpen ? _planning.Vehicle : _windows.FrontVehicle;
 
     /// <summary>The vehicle whose row the pointer is over. An open menu is a window with the focus.</summary>
     private Vehicle? Hovered => Window.GetFocusedWindow() == GetWindow() && GetViewport().GuiGetHoveredControl() == this ? VehicleAt(GetLocalMousePosition()) : null;
@@ -113,14 +116,14 @@ public sealed partial class Timeline : Control
         if (_vehicles.Count != _simulation.Vehicles.Count) MakeRows();
         // Less than half a pixel can't be seen.
         var hasMoved = _simulation.NowMs != _drawnMs && (_drawnMs < 0 || (_simulation.NowMs - _drawnMs) * PxPerMs >= 0.5);
-        if (!hasMoved && _drawnFront == Highlighted && _drawnHovered == Hovered && _drawnForecast == _orders.Forecast && _drawnSpot == _drag.Target as PlanSpot) return;
+        if (!hasMoved && _drawnSelected == _selection.Vehicle && _drawnHovered == Hovered && _drawnForecast == _orders.Forecast && _drawnSpot == _drag.Target as PlanSpot) return;
         QueueRedraw();
     }
 
     public override void _Draw()
     {
         _drawnMs = _simulation.NowMs;
-        _drawnFront = Highlighted;
+        _drawnSelected = _selection.Vehicle;
         _drawnHovered = Hovered;
         _drawnSpot = _drag.Target as PlanSpot;
         if (_drawnForecast != _orders.Forecast)
@@ -161,7 +164,7 @@ public sealed partial class Timeline : Control
         for (var i = 0; i < _vehicles.Count; i++)
         {
             var vehicle = _vehicles[i];
-            Write(font, vehicle.Name, 2 * HudTheme.Gap, TopOf(i), vehicle == _drawnFront ? HudTheme.Text : HudTheme.MutedText);
+            Write(font, vehicle.Name, 2 * HudTheme.Gap, TopOf(i), vehicle == _drawnSelected ? HudTheme.Text : HudTheme.MutedText);
             if (_planning.IsOpen) Write(font, "Implements", 4 * HudTheme.Gap, TopOf(i) + RowHeight, HudTheme.StrongLine);
         }
 
@@ -282,12 +285,13 @@ public sealed partial class Timeline : Control
                 Look(_aheadMs - motion.Relative.X / PxPerMs, _downPx);
                 break;
             case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click when VehicleAt(click.Position) is { } vehicle:
+                _isDoubleClick = click.DoubleClick;
                 if (click.Position.X < NamesWidth) _drag.Press(_planning.IsOpen ? new PlanSpot(vehicle, null) : vehicle, click.GlobalPosition);
                 else if (_planning.IsOpen && EntryAt(vehicle, click.Position)?.Step is { } step && vehicle.Steps.Any(s => s.Id == step.Id)) _drag.Press(new PlannedStep(vehicle, step), click.GlobalPosition);
                 break;
             case InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Left } click when !_drag.WasDragged && VehicleAt(click.Position) is { } vehicle:
-                if (_planning.IsOpen) _planning.Select(vehicle, StepAt(vehicle, click.Position));
-                else _windows.Open(vehicle);
+                _planning.Select(vehicle, _planning.IsOpen ? StepAt(vehicle, click.Position) : null);
+                if (!_planning.IsOpen && _isDoubleClick) _windows.Open(vehicle);
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Right } right:
                 if (!right.Pressed && _rightPress is { IsDrag: false } && VehicleAt(right.Position) is { } clicked) OpenMenu(clicked, right);

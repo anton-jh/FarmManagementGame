@@ -12,6 +12,7 @@ using FarmGame.Client.Style;
 using FarmGame.Client.Terrain;
 using FarmGame.Client.Time;
 using FarmGame.Client.Vehicles;
+using FarmGame.Core.Maps;
 using FarmGame.Core.Saves;
 using FarmGame.Core.Simulation;
 using Godot;
@@ -59,7 +60,7 @@ public sealed partial class FarmView : Node3D
         _tiles = new GroundTiles(simulation.Ground, map.Fields, loaded.FieldEdges);
         _crops = new CropView(surface, simulation.Ground, _tiles, map.Fields);
         _vehicles = new VehicleView(simulation, surface);
-        _marks = new MapMarks(surface, map.Fields);
+        _marks = new MapMarks(simulation, surface, map.Fields);
         _hoverMark = new HoverMark(surface, _vehicles);
         _camera = new MapCamera(surface);
         var orders = new PlayerOrders(simulation);
@@ -78,8 +79,11 @@ public sealed partial class FarmView : Node3D
         _camera.JumpTo(lookAt, (options.ViewHeightMetres ?? StartViewHeightMetres) * _camera.Distance / _camera.ViewHeightMetres);
 
         if (options.OpenField is { } number && map.Fields.Fields.FirstOrDefault(f => f.Field.Id.Value == number) is { } field) _hud.Windows.Open(field).IsPinned = true;
-        if (options.OpenVehicle is { } index && index < simulation.Vehicles.Count) _hud.Windows.Open(simulation.Vehicles[index]).IsPinned = true;
-
+        if (options.OpenVehicle is { } index && index < simulation.Vehicles.Count)
+        {
+            _hud.Selection.Select(simulation.Vehicles[index]);
+            _hud.Windows.Open(simulation.Vehicles[index]).IsPinned = true;
+        }
         if (options.OpenFarmyard is { } yardNumber && simulation.Farmyards.FirstOrDefault(y => y.Farmyard.Id.Value == yardNumber) is { } farmyard) _hud.Windows.Open(farmyard).IsPinned = true;
 
         if (options.QuitsByItself) AddChild(_devRun = new DevRun(options, _clock, _tiles));
@@ -95,7 +99,7 @@ public sealed partial class FarmView : Node3D
         _crops.Show(_camera.Distance, _overlay.Shown == Overlay.None || lens.Z > 0);
         _vehicles.Update();
         _hud.Pointer.UpdateHovered();
-        _marks.Show(_hud.Windows.Front?.ShownFields ?? [], _hud.Windows.FrontVehicle, _simulation.NowMs, _camera.ViewHeightMetres, _overlay.Shown != Overlay.None);
+        _marks.Show(_hud.Windows.FrontPlace as FieldPixels, _hud.Selection.Vehicle, _simulation.NowMs, _camera.ViewHeightMetres, _overlay.Shown != Overlay.None);
         _hoverMark.Show(_hud.Pointer.Hovered, _hud.Pointer.DropTiming, _camera.ViewHeightMetres / _hud.Pointer.Size.Y);
         _hud.ShowLabels();
         RenderingServer.GlobalShaderParameterSet(OverlayParameter, (int)_overlay.Shown);

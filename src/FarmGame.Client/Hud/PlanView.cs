@@ -11,7 +11,7 @@ public sealed partial class PlanView : HBoxContainer
     private readonly Planning _planning;
     private readonly PlanPanel _panel;
 
-    public PlanView(FarmSimulation simulation, InfoWindows windows, Planning planning, Timeline timeline, PlanPanel panel)
+    public PlanView(FarmSimulation simulation, Planning planning, Timeline timeline, PlanPanel panel)
     {
         (_planning, _panel, Timeline) = (planning, panel, timeline);
         AddThemeConstantOverride("separation", 0);
@@ -19,8 +19,9 @@ public sealed partial class PlanView : HBoxContainer
         AddChild(panel);
         planning.Changed += () =>
         {
-            if (planning.IsOpen && planning.Vehicle is null && (windows.FrontVehicle ?? MachineOrder.Vehicles(simulation).FirstOrDefault()) is { } vehicle) planning.Select(vehicle);
-            else Arrange();
+            var opens = planning.IsOpen && !panel.Visible;
+            Arrange();
+            if (opens && planning.Vehicle is null && MachineOrder.Vehicles(simulation).FirstOrDefault() is { } vehicle) planning.Select(vehicle);
         };
     }
 

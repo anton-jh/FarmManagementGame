@@ -70,6 +70,7 @@ public sealed partial class MapLabels : Control
     private readonly FarmSimulation _simulation;
     private readonly VehicleView _view;
     private readonly InfoWindows _windows;
+    private readonly Selection _selection;
     private readonly PlayerOrders _orders;
     private readonly FieldEntry[] _fields;
 
@@ -85,11 +86,12 @@ public sealed partial class MapLabels : Control
     private readonly List<Entry> _placed = [];
     private double _untilFieldRefresh;
 
-    public MapLabels(FarmSimulation simulation, VehicleView view, InfoWindows windows, PlayerOrders orders, MapSurface surface, FieldLayer fields, IReadOnlyList<PixelPoint> fieldMiddles)
+    public MapLabels(FarmSimulation simulation, VehicleView view, InfoWindows windows, Selection selection, PlayerOrders orders, MapSurface surface, FieldLayer fields, IReadOnlyList<PixelPoint> fieldMiddles)
     {
         _simulation = simulation;
         _view = view;
         _windows = windows;
+        _selection = selection;
         _orders = orders;
         _surface = surface;
         _fieldLayer = fields;
@@ -261,7 +263,7 @@ public sealed partial class MapLabels : Control
     private void ShowLook(Entry entry, object? hovered)
     {
         var isHovered = entry.Subject == hovered;
-        ((IMapLabel)entry.Label).Look = isHovered && _hoveredLook != LabelLook.Hovered ? _hoveredLook : entry.Subject == _windows.FrontSubject ? LabelLook.Front : isHovered ? LabelLook.Hovered : LabelLook.Normal;
+        ((IMapLabel)entry.Label).Look = isHovered && _hoveredLook != LabelLook.Hovered ? _hoveredLook : entry.Subject == _selection.Machine || entry.Subject == _windows.FrontPlace ? LabelLook.Front : isHovered ? LabelLook.Hovered : LabelLook.Normal;
     }
 
     /// <summary>The size its text needs is only known some time after the text changes.</summary>

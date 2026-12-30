@@ -10,8 +10,6 @@ public sealed partial class ImplementWindow(FarmImplement subject, FarmSimulatio
     private InfoRows _place = null!;
     private InfoRows _queued = null!;
 
-    public override IReadOnlyList<FieldPixels> ShownFields => [];
-
     protected override void Build()
     {
         var facts = AddSection();

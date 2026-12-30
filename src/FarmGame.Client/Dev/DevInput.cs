@@ -4,7 +4,7 @@ namespace FarmGame.Client.Dev;
 
 /// <summary>
 /// Clicks, moves the pointer and presses keys as a player would, so that pictures can show menus. Each step is a word:
-/// <c>left:500,400</c> and <c>right:500,400</c> for clicks, <c>drag:500,400</c> and <c>drop:500,400</c> for the left
+/// <c>left:500,400</c> and <c>right:500,400</c> for clicks, <c>double:500,400</c> for a double click, <c>drag:500,400</c> and <c>drop:500,400</c> for the left
 /// button, <c>point:500,400</c> for the pointer, <c>hold:Shift</c> and <c>release:Shift</c> for a key.
 /// </summary>
 public sealed class DevInput(string steps)
@@ -26,6 +26,11 @@ public sealed class DevInput(string steps)
         {
             case "left":
                 Press(MouseButton.Left, DevOptions.Point(value), true, false);
+                break;
+            case "double":
+                Press(MouseButton.Left, DevOptions.Point(value), true, false);
+                Input.ParseInputEvent(ButtonEvent(MouseButton.Left, DevOptions.Point(value), true, isDouble: true));
+                Input.ParseInputEvent(ButtonEvent(MouseButton.Left, DevOptions.Point(value), false));
                 break;
             case "right":
                 Press(MouseButton.Right, DevOptions.Point(value), true, false);
@@ -53,8 +58,11 @@ public sealed class DevInput(string steps)
     private static void Press(MouseButton button, Vector2 at, params ReadOnlySpan<bool> states)
     {
         Point(at);
-        foreach (var isPressed in states) Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = button, Pressed = isPressed, Position = at, GlobalPosition = at });
+        foreach (var isPressed in states) Input.ParseInputEvent(ButtonEvent(button, at, isPressed));
     }
+
+    private static InputEventMouseButton ButtonEvent(MouseButton button, Vector2 at, bool isPressed, bool isDouble = false) =>
+        new() { ButtonIndex = button, Pressed = isPressed, DoubleClick = isDouble, Position = at, GlobalPosition = at };
 
     private static void Point(Vector2 at) => Input.ParseInputEvent(new InputEventMouseMotion { Position = at, GlobalPosition = at });
 }

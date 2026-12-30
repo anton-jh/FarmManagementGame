@@ -22,6 +22,10 @@ public sealed partial class PlanPanel : PanelContainer
     private readonly Planning _planning;
     private readonly FieldLayer _fields;
     private readonly MachinePreview _picture;
+    /// <summary>All there is about the selected vehicle.</summary>
+    private readonly VBoxContainer _content = new();
+
+    private readonly Label _none = new() { Text = "No vehicle selected", ThemeTypeVariation = HudTheme.Muted };
     private readonly Label _title = new() { ThemeTypeVariation = HudTheme.Title };
     private readonly Label _when = new() { ThemeTypeVariation = HudTheme.Muted, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
     private readonly InfoRows _state = new();
@@ -36,9 +40,11 @@ public sealed partial class PlanPanel : PanelContainer
     {
         (_simulation, _orders, _planning, _fields) = (simulation, orders, planning, fields);
         CustomMinimumSize = new Vector2(WidthPx, 0);
-        var content = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        var either = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        either.AddChild(_none);
+        either.AddChild(_content);
         var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = ScrollContainer.ScrollMode.Reserve };
-        scroll.AddChild(content);
+        scroll.AddChild(either);
         AddChild(scroll);
 
         _picture = new MachinePreview(models, PictureSizePx);
@@ -55,7 +61,7 @@ public sealed partial class PlanPanel : PanelContainer
                      _title, _when, _picture, _state, new Label { Text = "Queue", ThemeTypeVariation = HudTheme.Heading }, _queue.Control, _empty, _addHeading, buttons,
                      new Label { Text = "Drag fields and implements into a row", ThemeTypeVariation = HudTheme.Muted },
                  ])
-            content.AddChild(part);
+            _content.AddChild(part);
 
         planning.Changed += Refresh;
         orders.Given += _ => Refresh();
@@ -81,7 +87,9 @@ public sealed partial class PlanPanel : PanelContainer
     private void Refresh()
     {
         _untilRefresh = RefreshSeconds;
-        if (!_planning.IsOpen || _planning.Vehicle is not { } vehicle) return;
+        if (!_planning.IsOpen) return;
+        (_none.Visible, _content.Visible) = (_planning.Vehicle is null, _planning.Vehicle is not null);
+        if (_planning.Vehicle is not { } vehicle) return;
         _title.Text = vehicle.Name;
         ShowState(vehicle);
 

@@ -10,8 +10,8 @@ using Godot;
 namespace FarmGame.Client.Hud;
 
 /// <summary>
-/// The mouse buttons on the map. A click opens the window of the vehicle, implement, farmyard or field under it. What
-/// a click would select is marked. Holding the button while an overlay is on opens a round window onto the real ground.
+/// The mouse buttons on the map. A click selects the vehicle or implement under it, or opens the window of the farmyard
+/// or field, and a double click opens the window of a machine. What a click is on is marked. Holding the button while an overlay is on opens a round window onto the real ground.
 /// Vehicles and implements can be dragged, and fields too while planning. A right click on a vehicle opens its menu,
 /// and anywhere else it sends the selected vehicle there; dragging with that button moves the map.
 /// </summary>
@@ -29,11 +29,15 @@ public sealed partial class MapPointer : Control
     private readonly VehicleView _vehicles;
     private readonly MapLabels _labels;
     private readonly InfoWindows _windows;
+    private readonly Selection _selection;
     private readonly Planning _planning;
     private readonly VehicleMenu _menu;
     private readonly OrderDrag _drag;
     private double? _heldSeconds;
     private bool _isMachinePressed;
+
+    /// <summary>Whether the left button was pressed for the second time of a double click.</summary>
+    private bool _isDoubleClick;
 
     /// <summary>Where the right button was pressed, until that becomes a drag.</summary>
     private Vector2? _rightPressedAt;
@@ -42,7 +46,7 @@ public sealed partial class MapPointer : Control
 
     public MapPointer(
         FarmSimulation simulation, FieldLayer fields, OverlayChoice overlay, MapSurface surface, MapCamera camera, VehicleView vehicles, MapLabels labels, InfoWindows windows,
-        Planning planning, VehicleMenu menu, OrderDrag drag)
+        Selection selection, Planning planning, VehicleMenu menu, OrderDrag drag)
     {
         _simulation = simulation;
         _fields = fields;
@@ -52,6 +56,7 @@ public sealed partial class MapPointer : Control
         _vehicles = vehicles;
         _labels = labels;
         _windows = windows;
+        _selection = selection;
         _planning = planning;
         _menu = menu;
         _drag = drag;
@@ -64,7 +69,7 @@ public sealed partial class MapPointer : Control
     /// <summary>Marks what is here instead of what is under the pointer, for development pictures.</summary>
     public Vector2? PinnedHover { get; init; }
 
-    /// <summary>What a click would select now, or what the machine in hand is over: a <see cref="Vehicle"/>, <see cref="FarmImplement"/>, <see cref="FarmyardArea"/> or <see cref="FieldPixels"/>, or null for nothing.</summary>
+    /// <summary>What a click would be on now, or what the machine in hand is over: a <see cref="Vehicle"/>, <see cref="FarmImplement"/>, <see cref="FarmyardArea"/> or <see cref="FieldPixels"/>, or null for nothing.</summary>
     public object? Hovered { get; private set; }
 
     /// <summary>When an order given by dropping what is in hand takes effect, if it is over something.</summary>
@@ -107,6 +112,7 @@ public sealed partial class MapPointer : Control
         if (button.Pressed)
         {
             _heldSeconds = 0;
+            _isDoubleClick = button.DoubleClick;
             var target = TargetAt(button.Position);
             _isMachinePressed = target is Vehicle or FarmImplement;
             if (_isMachinePressed) _drag.Press(target!, button.Position);
@@ -142,10 +148,12 @@ public sealed partial class MapPointer : Control
         switch (TargetAt(at))
         {
             case Vehicle vehicle:
-                _windows.Open(vehicle, at);
+                _selection.Select(vehicle);
+                if (_isDoubleClick) _windows.Open(vehicle, at);
                 break;
             case FarmImplement implement:
-                _windows.Open(implement, at);
+                _selection.Select(implement);
+                if (_isDoubleClick) _windows.Open(implement, at);
                 break;
             case FarmyardArea farmyard:
                 _windows.Open(farmyard, at);
@@ -153,19 +161,22 @@ public sealed partial class MapPointer : Control
             case FieldPixels field:
                 _windows.Open(field, at);
                 break;
+            default:
+                _selection.Clear();
+                break;
         }
     }
 
     private void RightClick(Vector2 at)
     {
         if (TargetAt(at) is Vehicle vehicle) _menu.Open(vehicle, at);
-        else if (Selected is { } selected) _drag.Drop(selected, at);
+        else if (ToSend is { } toSend) _drag.Drop(toSend, at);
     }
 
     /// <summary>The vehicle that a right click sends, as it would be in hand: while planning, for the end of its queue.</summary>
-    private object? Selected => !_planning.IsOpen ? _windows.FrontVehicle : _planning.Vehicle is { } planned ? new PlanSpot(planned, null) : null;
+    private object? ToSend => _planning.IsOpen && _selection.Vehicle is { } planned ? new PlanSpot(planned, null) : _selection.Vehicle;
 
-    /// <summary>What a click selects at a screen position.</summary>
+    /// <summary>What a click is on at a screen position.</summary>
     private object? TargetAt(Vector2 at) => TargetsAt(at).FirstOrDefault();
 
     /// <summary>Everything on the map at a screen position, from the front to the back.</summary>
