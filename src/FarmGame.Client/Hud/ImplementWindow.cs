@@ -29,7 +29,7 @@ public sealed partial class ImplementWindow(FarmImplement subject, FarmSimulatio
     protected override void ShowNow()
     {
         _place.Begin();
-        _place.Add("Where", simulation.HolderOf(subject.Implement.Id) is { } holder ? holder.Name : subject.LeftAt is { } spot ? simulation.Field(spot.Field)!.Pixels.Field.Name : simulation.FarmyardOf(subject)!.Farmyard.Name);
+        _place.Add("Where", HudText.PlaceOf(subject, simulation));
         if (subject.Load is { } load) HudText.AddGrain(_place, "Grain", load, simulation);
         _place.End();
 

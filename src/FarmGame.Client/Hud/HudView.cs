@@ -25,6 +25,9 @@ public sealed partial class HudView : CanvasLayer
     private readonly FarmyardOrders _farmyardOrders;
     private readonly Planning _planning;
 
+    /// <summary>What covers the map apart from the windows and the bottom panel. Nothing can be dropped through it.</summary>
+    private readonly Control[] _covers;
+
     /// <param name="openMenu">Opens the menu for saving and leaving the farm.</param>
     public HudView(
         FarmSimulation simulation, PlayerOrders orders, GameClock clock, OverlayChoice overlay, HeightScale heightScale, GroundTiles tiles, MapCamera camera, VehicleView vehicles, MapSurface surface, FieldLayer fields, IReadOnlyList<PixelPoint> fieldMiddles, Action openMenu, Vector2? pinnedLens, Vector2? pinnedHover)
@@ -39,7 +42,7 @@ public sealed partial class HudView : CanvasLayer
         root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(root);
 
-        var legend = new OverlayWindow(overlay, heightScale) { SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd, SizeFlagsVertical = Control.SizeFlags.ShrinkEnd };
+        var legend = new OverlayWindow(overlay, heightScale);
         var readout = new DebugReadout(clock, tiles, camera) { Position = Vector2.One * HudTheme.Gap };
         _spotOrders = new SpotOrders(simulation, orders);
         _farmyardOrders = new FarmyardOrders(_spotOrders);
@@ -59,11 +62,11 @@ public sealed partial class HudView : CanvasLayer
         AddLayer(root, stack);
         var aboveBottom = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
         stack.AddChild(aboveBottom);
+        var card = new SelectionCard(simulation, orders, Selection, _planning, Windows);
+        _covers = [legend, card];
+        AddInCorner(aboveBottom, card, Control.SizeFlags.ShrinkEnd);
         AddLayer(aboveBottom, Windows);
-        var legendMargin = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        foreach (var side in new[] { "right", "bottom" }) legendMargin.AddThemeConstantOverride($"margin_{side}", HudTheme.Gap);
-        legendMargin.AddChild(legend);
-        AddLayer(aboveBottom, legendMargin);
+        AddInCorner(aboveBottom, legend, Control.SizeFlags.ShrinkBegin);
         _plan = new PlanView(simulation, _planning, new Timeline(simulation, orders, Windows, Selection, menu, _drag, _planning), new PlanPanel(simulation, orders, _planning, vehicles.Models, fields));
         _bottom = new BottomPanel(simulation, clock, overlay, _plan, _planning, openMenu);
         stack.AddChild(_bottom);
@@ -116,7 +119,17 @@ public sealed partial class HudView : CanvasLayer
 
     private (double X, double Y)? SpotAt(Vector2 screen) => Windows.TargetsAt(screen) is null && IsOnMap(screen) ? Pointer.MapPixelAt(screen) : null;
 
-    private bool IsOnMap(Vector2 screen) => screen.Y < _bottom.GlobalPosition.Y;
+    private bool IsOnMap(Vector2 screen) => screen.Y < _bottom.GlobalPosition.Y && !Array.Exists(_covers, c => c.IsVisibleInTree() && c.GetGlobalRect().HasPoint(screen));
+
+    /// <param name="side">At the start for the bottom left corner, and at the end for the bottom right one.</param>
+    private static void AddInCorner(Control to, Control part, Control.SizeFlags side)
+    {
+        (part.SizeFlagsHorizontal, part.SizeFlagsVertical) = (side, Control.SizeFlags.ShrinkEnd);
+        var margin = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        foreach (var edge in new[] { "left", "right", "bottom" }) margin.AddThemeConstantOverride($"margin_{edge}", HudTheme.Gap);
+        margin.AddChild(part);
+        AddLayer(to, margin);
+    }
 
     private static void AddLayer(Control to, Control layer)
     {

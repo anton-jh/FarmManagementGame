@@ -6,7 +6,7 @@ namespace FarmGame.Client.Hud;
 
 /// <summary>
 /// A window about one thing on the farm: a title, buttons to pin and close it, and rows of information, which scroll if
-/// there is no room for all. Dragged by its title, which pins it.
+/// there is no room for all. It stays at its distance from the right edge until it is dragged by its title, which pins it.
 /// </summary>
 public abstract partial class InfoWindow : PanelContainer
 {
@@ -21,10 +21,13 @@ public abstract partial class InfoWindow : PanelContainer
     /// <summary>Where the window was when its title was pressed, and how far the mouse has moved since.</summary>
     private (Vector2 From, Vector2 By)? _drag;
 
+    private bool _isDocked = true;
+
     protected InfoWindow(string title, float widthPx = 320)
     {
         _title = title;
         CustomMinimumSize = new Vector2(widthPx, 0);
+        GrowHorizontal = GrowDirection.Begin;
         // The mouse wheel doesn't zoom the map behind it.
         MouseForcePassScrollEvents = false;
     }
@@ -39,6 +42,17 @@ public abstract partial class InfoWindow : PanelContainer
     {
         get => _pin.ButtonPressed;
         set => _pin.ButtonPressed = value;
+    }
+
+    /// <summary>What doesn't fit in it scrolls.</summary>
+    public float MostHeightPx
+    {
+        get;
+        set
+        {
+            field = value;
+            if (IsNodeReady()) Fit();
+        }
     }
 
     /// <summary>The <see cref="Vehicle"/> or <see cref="FarmImplement"/> shown at a screen position, apart from the one the window is about.</summary>
@@ -81,10 +95,17 @@ public abstract partial class InfoWindow : PanelContainer
     public void Fit()
     {
         var frameHeight = GetCombinedMinimumSize().Y - _scroll.CustomMinimumSize.Y;
-        var room = Math.Max(0, GetParentAreaSize().Y - frameHeight);
+        var room = Math.Max(0, MostHeightPx - frameHeight);
         _scroll.CustomMinimumSize = new Vector2(0, Math.Min(_content.GetCombinedMinimumSize().Y, room));
+        var right = Position.X + Size.X;
         ResetSize();
-        Position = Inside(Position);
+        Position = Inside(_isDocked ? new Vector2(right - Size.X, Position.Y) : Position);
+    }
+
+    /// <summary>Call when the area for windows has become wider or narrower.</summary>
+    public void FollowEdge(float byPx)
+    {
+        if (_isDocked) Position += new Vector2(byPx, 0);
     }
 
     protected InfoRows AddSection(string? heading = null)
@@ -120,6 +141,7 @@ public abstract partial class InfoWindow : PanelContainer
             _drag = (from, by);
             if (Position == from && by.Length() < HudTheme.DragStartPx) return;
             IsPinned = true;
+            (_isDocked, GrowHorizontal) = (false, GrowDirection.End);
             Position = Inside(from + by);
         }
     }

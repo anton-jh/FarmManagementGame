@@ -39,8 +39,8 @@ It opens with the main menu, in windowed full screen: a window without borders t
 | Right-drag, or drag the row of times, in the planning view | Look further ahead |
 | Right-drag up or down in the timeline or the planning view | See the vehicles there is no room for |
 | "Add vehicle" and "Add implement" in the farmyard's window | Choose what to add to the farm |
-| Left click | Select the vehicle or implement under the cursor, which is outlined, or open the window of the farmyard or field. Cards in a farmyard and rows in the timeline select too. On empty ground: deselect |
-| Double click | Open the window of the vehicle or implement |
+| Left click | Select the vehicle or implement under the cursor, which is outlined and then shown on a card in the bottom right corner, or open the window of the farmyard or field. Cards in a farmyard and rows in the timeline select too. On empty ground: deselect |
+| Double click, or "Details" on the card | Open the window of the vehicle or implement |
 | Right click | Open the menu of the vehicle under the cursor, also on its label, its card in a farmyard or its row in the timeline. The keys for orders below count while choosing. In the planning view, orders go where you clicked. On a field, farmyard or implement on the map: the same as dragging the selected vehicle there |
 | P, or "Plan" beside the timeline | Open or close the planning view. In it, click a step to see the vehicle after it, drag a step along its row or to another vehicle's, and drag fields and implements into a row to plan them there |
 | Drag a vehicle or implement | Give it an order at the field, farmyard, vehicle or implement it is dropped on. It can be dragged from the map, its label, its card in a farmyard, the picture in a vehicle's window or, for vehicles, its name in the timeline. By its name in the planning view, that goes to the end of its queue. Ctrl and Shift keep it in hand for the next place. Esc: put it back |

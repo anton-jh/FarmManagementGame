@@ -189,14 +189,18 @@ An overlay is information the player turns on: ground cover or height. More foll
   - The row under the pointer is highlighted, with the vehicle's name (decided, 2026-12-29).
 - **Order of machines** (decided, 2026-12-29): vehicles and implements are listed by type, in the config's order, then by number. This holds for the timeline, the farmyard window and the planning view.
 - **Selecting** (decided, 2026-12-31): clicking a vehicle or an implement selects it, on the map, its label, its card in a farmyard or its row in the timeline. It opens no window.
+  - A card in the bottom right corner shows the selected machine: for a vehicle what it does, until when, and what comes next, and for an implement its kind and where it is. A button opens its window.
+  - The card has a place of its own. It never closes, moves or covers a window that opened by itself. The planning view hides it, as it shows the vehicle anyway.
   - Orders on the map go to the selected vehicle (Giving orders). The timeline and the planning view show the same one.
   - Clicking a field or a farmyard keeps the machine selected. Clicking empty ground, or Esc, deselects it.
   - The map marks the selected vehicle's path ahead, the fields it has work on, and the field whose window is in front.
 - **Windows:** clicking a field or a farmyard, or double-clicking a vehicle or an implement, opens a window about it.
   - A window closes when another opens, unless it is pinned. Moving a window pins it, and so does its Pin button (decided, 2026-12-28).
   - Esc closes the windows that aren't pinned. Pressing it twice quickly closes the pinned ones too (decided, 2026-12-28).
-  - A window opens clear of the other windows, the legend and the debug readout if there is room: beside the cursor when something on the map was clicked, otherwise as far left as possible.
-  - Windows stay above the bottom panel. One with more than fits there scrolls.
+  - A window opens at the top right (decided, 2026-12-31). If a pinned one is there, it opens to the left of that.
+  - Selecting another machine changes nothing in the windows that are open.
+  - The legend of an overlay is in the bottom left corner.
+  - Windows stay above the card and the bottom panel, unless the player moves them there. One with more than fits there scrolls.
 - **Field window:** what is on the field, its jobs, which can be reordered and removed, and the vehicles for them.
   - **Copy jobs to…** takes the field's jobs in hand (decided, 2026-12-30). The next click on another field copies them there (07, Copying jobs), and Esc puts them back.
   - If that field has jobs, a menu asks what happens to them.

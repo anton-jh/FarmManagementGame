@@ -70,13 +70,13 @@ public sealed partial class FarmyardWindow(FarmyardArea farmyard, FarmSimulation
         var (hasNewVehicle, hasNewImplement) = (simulation.Vehicles.Count > _vehicles.Count, simulation.Implements.Count > _implements.Count);
         foreach (var vehicle in simulation.Vehicles.Skip(_vehicles.Count))
         {
-            var card = AddCard(_vehicleGrid, vehicle, vehicle.Name, () => selection.Select(vehicle), spot => windows.Open(vehicle, spot));
+            var card = AddCard(_vehicleGrid, vehicle, vehicle.Name, () => selection.Select(vehicle), () => windows.Open(vehicle));
             card.RightClicked += at => menu.Open(vehicle, at);
             _vehicles.Add(vehicle, card);
         }
         foreach (var implement in simulation.Implements.Skip(_implements.Count))
         {
-            var card = AddCard(_implementGrid, implement, implement.Implement.Name, () => selection.Select(implement), spot => windows.Open(implement, spot));
+            var card = AddCard(_implementGrid, implement, implement.Implement.Name, () => selection.Select(implement), () => windows.Open(implement));
             card.About = HudText.Name(implement.Implement.Kind);
             card.Picture.Show(implement.Implement);
             _implements.Add(implement, card);
@@ -123,14 +123,14 @@ public sealed partial class FarmyardWindow(FarmyardArea farmyard, FarmSimulation
         return grid;
     }
 
-    private MachineCard AddCard(GridContainer grid, object machine, string name, Action select, Action<Vector2> open)
+    private MachineCard AddCard(GridContainer grid, object machine, string name, Action select, Action open)
     {
         var card = new MachineCard(models, name);
         card.Pressed += () =>
         {
             if (drag.WasDragged) return;
             select();
-            if (card.IsDoubleClick) open(windows.GetLocalMousePosition());
+            if (card.IsDoubleClick) open();
         };
         card.Grabbed += at => drag.Press(machine, at);
         grid.AddChild(card);

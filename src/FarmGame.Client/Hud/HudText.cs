@@ -252,6 +252,15 @@ public static class HudText
         };
     }
 
+    /// <summary>What <see cref="EndMs"/> is called.</summary>
+    public static string EndName(Vehicle vehicle) => vehicle.Activity is Driving ? "Arrives" : "Done";
+
+    /// <summary>The vehicle that has an implement, or the field or farmyard it is on.</summary>
+    public static string PlaceOf(FarmImplement implement, FarmSimulation simulation) =>
+        simulation.HolderOf(implement.Implement.Id) is { } holder ? holder.Name
+        : implement.LeftAt is { } spot ? simulation.Field(spot.Field)!.Pixels.Field.Name
+        : simulation.FarmyardOf(implement)!.Farmyard.Name;
+
     /// <summary>When a vehicle has arrived, or is done with the work it does now as things stand. Null if that isn't known.</summary>
     public static long? EndMs(Vehicle vehicle, PlayerOrders orders)
     {

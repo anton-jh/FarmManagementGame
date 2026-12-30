@@ -149,17 +149,17 @@ public sealed partial class MapPointer : Control
         {
             case Vehicle vehicle:
                 _selection.Select(vehicle);
-                if (_isDoubleClick) _windows.Open(vehicle, at);
+                if (_isDoubleClick) _windows.Open(vehicle);
                 break;
             case FarmImplement implement:
                 _selection.Select(implement);
-                if (_isDoubleClick) _windows.Open(implement, at);
+                if (_isDoubleClick) _windows.Open(implement);
                 break;
             case FarmyardArea farmyard:
-                _windows.Open(farmyard, at);
+                _windows.Open(farmyard);
                 break;
             case FieldPixels field:
-                _windows.Open(field, at);
+                _windows.Open(field);
                 break;
             default:
                 _selection.Clear();
