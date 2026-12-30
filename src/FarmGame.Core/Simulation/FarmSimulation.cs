@@ -16,6 +16,9 @@ namespace FarmGame.Core.Simulation;
 /// </summary>
 public sealed class FarmSimulation
 {
+    /// <summary>About a thousand years. The calendar has to have room for the farm's time.</summary>
+    internal const long MaxMs = 1000L * 366 * 86_400_000;
+
     private readonly FarmField[] _fields;
     private readonly Dictionary<FieldId, FarmField> _fieldsById;
     private readonly FarmLand _land;
@@ -26,9 +29,6 @@ public sealed class FarmSimulation
     private readonly RoutePlanner _routes;
     private readonly PrototypeConfig _config;
     private readonly StepCommands _stepCommands;
-    /// <summary>About a thousand years. The calendar has to have room for the farm's time.</summary>
-    private const long MaxMs = 1000L * 366 * 86_400_000;
-
     private int _stepsAdded;
     private int _jobsAdded;
 
@@ -62,7 +62,7 @@ public sealed class FarmSimulation
         : this(land, config, snapshot.State.NowMs, snapshot.State.BinSite.StoredGrams, snapshot.Ground, routes)
     {
         var state = snapshot.State;
-        if (NowMs is < 0 or > MaxMs || state.StepsAdded < 0 || state.JobsAdded < 0) throw new InvalidDataException("The farm's time or its numbers aren't possible.");
+        if (NowMs is < 0 or > MaxMs || state.StepsAdded < 0 || state.JobsAdded < 0 || state.BinSite.StoredGrams > BinSite.MostGrams) throw new InvalidDataException("The farm's time or its numbers aren't possible.");
         if (Ground.WidthPx != World.WidthPx || Ground.HeightPx != World.HeightPx || state.Fields.Count != land.Fields.Count) throw new InvalidDataException("The farm belongs to another map.");
         (_stepsAdded, _jobsAdded) = (state.StepsAdded, state.JobsAdded);
 
@@ -124,6 +124,8 @@ public sealed class FarmSimulation
 
     /// <summary>What a crop gives.</summary>
     public GrainConfig Grain => _config.Grain;
+
+    internal PrototypeConfig Config => _config;
 
     /// <summary>In the map file's order. Vehicles drive to the first one, which also has the bin site and the implements.</summary>
     public IReadOnlyList<FarmyardArea> Farmyards => _land.Farmyards;
@@ -300,7 +302,7 @@ public sealed class FarmSimulation
             WaitForJob wait => (wait.Field, []),
             WaitForTrailer wait => (wait.Field, []),
             SupportJob support => (support.Field, []),
-            DriveToFarmyard or WaitUntil or EmptyAtFarmyard => (null, []),
+            DriveToFarmyard or WaitUntil { UntilMs: >= 0 and <= MaxMs } or EmptyAtFarmyard => (null, []),
             _ => throw new InvalidDataException("A vehicle has a step that isn't possible."),
         };
     }

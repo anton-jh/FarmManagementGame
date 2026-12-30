@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using FarmGame.Core.Maps.Geometry;
 
 namespace FarmGame.Core.Ground;
@@ -23,6 +24,16 @@ public sealed class GroundLayer
         TileRows = (heightPx + TileSizePx - 1) / TileSizePx;
         _cells = new GroundCover[widthPx * heightPx];
         _tileRevisions = new int[TileColumns * TileRows];
+    }
+
+    /// <param name="cells">Every pixel's cover, row by row.</param>
+    /// <exception cref="InvalidDataException">The data doesn't have one cover for each pixel.</exception>
+    internal GroundLayer(int widthPx, int heightPx, ReadOnlySpan<byte> cells)
+        : this(widthPx, heightPx)
+    {
+        if (cells.Length != _cells.Length) throw new InvalidDataException($"The ground should have {_cells.Length} pixels, but has {cells.Length}.");
+        if (cells.ContainsAnyExceptInRange((byte)GroundCover.Unfarmed, (byte)GroundCover.RipeCrop)) throw new InvalidDataException("The ground has a cover there is none of.");
+        cells.CopyTo(MemoryMarshal.AsBytes(_cells.AsSpan()));
     }
 
     private GroundLayer(GroundLayer other)

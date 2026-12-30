@@ -4,6 +4,7 @@ using FarmGame.Core.Ground;
 using FarmGame.Core.Maps;
 using FarmGame.Core.Maps.Content;
 using FarmGame.Core.Simulation;
+using FarmGame.Tests.Saves;
 using static FarmGame.Tests.TestMaps;
 
 namespace FarmGame.Tests.Simulation;
@@ -142,16 +143,19 @@ public sealed class FarmSimulationTests
     [InlineData(30_000)]
     [InlineData(1_500_000)]
     [InlineData(4 * HourMs)]
-    public void A_copy_goes_on_just_like_the_original_and_doesnt_touch_it(long atMs)
+    public void A_copy_and_a_reloaded_save_go_on_just_like_the_original_and_dont_touch_it(long atMs)
     {
         var original = Play(Map(), atMs, () => 60_000);
         var before = original.StateHash();
         var copy = original.Copy();
+        var reloaded = SaveTestFarms.Reloaded(Map(), original);
         Assert.Equal(before, copy.StateHash());
         copy.AdvanceTo(300 * HourMs);
         Assert.Equal(before, original.StateHash());
         original.AdvanceTo(300 * HourMs);
         Assert.Equal(original.StateHash(), copy.StateHash());
+        reloaded.AdvanceTo(300 * HourMs);
+        Assert.Equal(original.StateHash(), reloaded.StateHash());
     }
 
     [Fact]

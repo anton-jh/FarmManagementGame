@@ -3,6 +3,7 @@ using FarmGame.Core.FieldWork;
 using FarmGame.Core.Ground;
 using FarmGame.Core.Maps.Content;
 using FarmGame.Core.Simulation;
+using FarmGame.Tests.Saves;
 using static FarmGame.Tests.Simulation.FarmSimulationTests;
 
 namespace FarmGame.Tests.Simulation;
@@ -233,16 +234,19 @@ public sealed class SharedJobTests
     [InlineData(100_000)]
     [InlineData(600_000)]
     [InlineData(2 * HourMs)]
-    public void A_copy_goes_on_the_same_way(long atMs)
+    public void A_copy_and_a_reloaded_save_go_on_the_same_way(long atMs)
     {
         var farm = Play(atMs, () => atMs, Game);
         var before = farm.StateHash();
         var copy = farm.Copy();
+        var reloaded = SaveTestFarms.Reloaded(Map(), farm);
         Assert.Equal(before, copy.StateHash());
         copy.AdvanceTo(12 * HourMs);
         Assert.Equal(before, farm.StateHash());
         farm.AdvanceTo(12 * HourMs);
         Assert.Equal(farm.StateHash(), copy.StateHash());
+        reloaded.AdvanceTo(12 * HourMs);
+        Assert.Equal(farm.StateHash(), reloaded.StateHash());
     }
 
     [Fact]

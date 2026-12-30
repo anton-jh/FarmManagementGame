@@ -27,6 +27,9 @@ internal sealed record FieldPassState(
 /// </summary>
 public sealed class FieldPass
 {
+    /// <summary>More than grows anywhere. 10 tonnes.</summary>
+    private const long MostGramsPerPixel = 10_000_000;
+
     private readonly GroundLayer _ground;
     private readonly double _drivingKmPerHour;
     private readonly long _gramsPerPixel;
@@ -61,7 +64,7 @@ public sealed class FieldPass
         (_turn, _stripStartMs, _nextPiece, _stopPiece, WorkingSinceMs, StopsFor) =
             (state.Turn is { } turn ? new Turn(turn) : null, state.StripStartMs, state.NextPiece, state.StopPiece, state.WorkingSinceMs, state.StopsFor);
         if (_nextPiece < 0 || _stopPiece < _nextPiece || _stopPiece > _strip.PieceCount) throw new InvalidDataException("A vehicle is further than its strip goes.");
-        if (!(_drivingKmPerHour > 0) || !double.IsFinite(_drivingKmPerHour) || _gramsPerPixel < 0) throw new InvalidDataException("A vehicle's work has an impossible speed or yield.");
+        if (!(_drivingKmPerHour > 0) || !double.IsFinite(_drivingKmPerHour) || _gramsPerPixel is < 0 or > MostGramsPerPixel) throw new InvalidDataException("A vehicle's work has an impossible speed or yield.");
         if (_covers.Length != Enum.GetValues<GroundCover>().Length) throw new InvalidDataException("A vehicle's work has another number of ground covers than there are.");
     }
 
@@ -83,8 +86,9 @@ public sealed class FieldPass
 
     /// <summary>What a vehicle needs that does this, as things are now.</summary>
     /// <exception cref="InvalidDataException">The vehicle can't have it under way.</exception>
-    internal void CheckVehicle(GrainContainer? tank, bool isWorking, long nowMs)
+    internal void CheckVehicle(GrainContainer? tank, bool isWorking, long? nextEventMs, long nowMs)
     {
+        if (Math.Abs((double)_stripStartMs) > FarmSimulation.MaxMs || isWorking && nextEventMs != StopMs) throw new InvalidDataException("A vehicle works on a strip at an impossible time.");
         if (isWorking && nowMs < _stripStartMs && _turn is null) throw new InvalidDataException("A vehicle works on a strip it hasn't come to.");
         if (Implements.CutsGrain && (tank is null || GrainGrams(_nextPiece, _stopPiece) > tank.RoomGrams)) throw new InvalidDataException("A combine is about to cut more grain than it has room for.");
     }

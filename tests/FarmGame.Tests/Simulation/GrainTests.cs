@@ -3,6 +3,7 @@ using FarmGame.Core.FieldWork;
 using FarmGame.Core.Ground;
 using FarmGame.Core.Maps.Content;
 using FarmGame.Core.Simulation;
+using FarmGame.Tests.Saves;
 using static FarmGame.Tests.Simulation.FarmSimulationTests;
 
 namespace FarmGame.Tests.Simulation;
@@ -228,18 +229,21 @@ public sealed class GrainTests
     }
 
     [Fact]
-    public void A_copy_goes_on_the_same_way_also_while_emptying_or_full()
+    public void A_copy_and_a_reloaded_save_go_on_the_same_way_also_while_emptying_or_full()
     {
         foreach (var atMs in TimesWhileEmptying().Where((_, i) => i % 3 == 0).Prepend(3_900_000))
         {
             var farm = Play(atMs, () => atMs, Game);
             var before = farm.StateHash();
             var copy = farm.Copy();
+            var reloaded = SaveTestFarms.Reloaded(Map(), farm);
             Assert.Equal(before, copy.StateHash());
             copy.AdvanceTo(8 * HourMs);
+            reloaded.AdvanceTo(8 * HourMs);
             Assert.Equal(before, farm.StateHash());
             farm.AdvanceTo(8 * HourMs);
             Assert.Equal(farm.StateHash(), copy.StateHash());
+            Assert.Equal(farm.StateHash(), reloaded.StateHash());
             AssertNothingIsLost(copy);
         }
     }

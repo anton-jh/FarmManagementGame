@@ -66,7 +66,7 @@ public sealed class Vehicle : IEventHandler
         _isAtChosenSpot = state.IsAtChosenSpot;
         Support = new SupportWorker(this, farm, state.Meets, state.SupportSinceMs);
         Unloading = new UnloadWorker(this, farm, state.UnloadsBy is { } way ? new Approach(new Route(way, farm.TravelGraph), farm.TravelGraph) : null);
-        Activity = Restore(state.Activity);
+        Activity = Restore(state.Activity, state.NextEventMs);
         if (state.NextEventMs is { } nextMs && nextMs >= farm.NowMs) farm.Events.Schedule(nextMs, this);
         else if (state.NextEventMs is not null || Activity is not (Standing or InLine)) throw new InvalidDataException($"What {id} does never ends or has ended already.");
     }
@@ -92,12 +92,12 @@ public sealed class Vehicle : IEventHandler
     }
 
     /// <summary>What it does, for its first step and with its work on a field if it has any.</summary>
-    private Activity Restore(ActivityState state)
+    private Activity Restore(ActivityState state, long? nextEventMs)
     {
         var step = Steps.FirstOrDefault();
         var pass = _farm.Fields.SelectMany(f => f.Passes).SingleOrDefault(p => p.Vehicle == Id);
         if (pass is not null && !(step is WorkField work && work.Job == pass.Job.Id && work.Field == pass.Job.Field.Pixels.Field.Id)) throw Impossible();
-        pass?.CheckVehicle(Tank, state is WorkingState, _farm.NowMs);
+        pass?.CheckVehicle(Tank, state is WorkingState, nextEventMs, _farm.NowMs);
         switch (state)
         {
             case StandingState standing when standing.Reason is null == step is null:

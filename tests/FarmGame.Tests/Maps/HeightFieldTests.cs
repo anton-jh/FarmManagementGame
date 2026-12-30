@@ -33,7 +33,7 @@ public sealed class HeightFieldTests : IDisposable
     [Fact]
     public void A_map_without_heights_is_flat()
     {
-        var header = MapLoader.ReadHeader(TestImages.WriteMap(_tempDir.FullName, "Flat", 20, 10));
+        var header = MapLoader.Read(TestImages.WriteMap(_tempDir.FullName, "Flat", 20, 10));
         Assert.Equal(0, MapLoader.LoadHeights(header).HeightAt(13, 7));
     }
 
@@ -42,7 +42,7 @@ public sealed class HeightFieldTests : IDisposable
     {
         var path = TestImages.WriteMap(_tempDir.FullName, "Hilly", 20, 10);
         (MapDefinition.LoadFile(path) with { Heights = Source }).SaveFile(path);
-        var header = MapLoader.ReadHeader(path);
+        var header = MapLoader.Read(path);
 
         Assert.Equal("The heights 'heights.r16' couldn't be read.", Assert.Throws<MapLoadException>(() => MapLoader.LoadHeights(header)).Reason);
         File.WriteAllBytes(Path.Combine(_tempDir.FullName, "heights.r16"), new byte[10]);
@@ -61,7 +61,7 @@ public sealed class HeightFieldTests : IDisposable
 
         var id = library.Create(definition, Path.Combine(_tempDir.FullName, "source", "map.bmp"), heightsPath);
 
-        Assert.Equal(0, MapLoader.LoadHeights(MapLoader.ReadHeader(library.DefinitionPath(id))).HeightAt(5, 5), 3);
+        Assert.Equal(0, MapLoader.LoadHeights(MapLoader.Read(library.DefinitionPath(id))).HeightAt(5, 5), 3);
         Assert.Throws<ArgumentException>(() => library.Create(definition, Path.Combine(_tempDir.FullName, "source", "map.bmp")));
     }
 

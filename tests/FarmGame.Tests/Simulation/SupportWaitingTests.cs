@@ -4,6 +4,7 @@ using FarmGame.Core.Ground;
 using FarmGame.Core.Maps;
 using FarmGame.Core.Maps.Content;
 using FarmGame.Core.Simulation;
+using FarmGame.Tests.Saves;
 using static FarmGame.Tests.Simulation.FarmSimulationTests;
 using static FarmGame.Tests.Simulation.GrainTests;
 using static FarmGame.Tests.Simulation.TrailerTests;
@@ -349,16 +350,19 @@ public sealed class SupportWaitingTests
     }
 
     [Fact]
-    public void A_copy_goes_on_the_same_way_at_any_time()
+    public void A_copy_and_a_reloaded_save_go_on_the_same_way_at_any_time()
     {
         var farm = Play(1, () => 1);
         while (!IsDone(farm))
         {
             var copy = farm.Copy();
+            var reloaded = SaveTestFarms.Reloaded(Map(), farm);
             Assert.Equal(farm.StateHash(), copy.StateHash());
             farm.AdvanceTo(farm.NowMs + 101_515);
             copy.AdvanceTo(farm.NowMs);
             Assert.Equal(farm.StateHash(), copy.StateHash());
+            reloaded.AdvanceTo(farm.NowMs);
+            Assert.Equal(farm.StateHash(), reloaded.StateHash());
         }
     }
 

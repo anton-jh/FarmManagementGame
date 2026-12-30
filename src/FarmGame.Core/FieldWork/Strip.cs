@@ -15,6 +15,9 @@ public sealed class Strip
 {
     public const double PieceLengthMetres = 1.0;
 
+    /// <summary>Slower than anything works. An hour for a metre.</summary>
+    private const double LongestPieceMs = 3_600_000;
+
     private readonly FieldLines _lines;
     private readonly int[] _pieceStart;
     private readonly int[] _cells;
@@ -77,8 +80,9 @@ public sealed class Strip
     /// <exception cref="InvalidDataException">The state isn't possible on this field.</exception>
     internal static Strip From(StripState state, FieldLines lines)
     {
-        if (GroundIn(state.Area, lines) is not { } ground) throw new InvalidDataException("A vehicle's strip has no ground.");
-        if (!(state.MsPerPiece > 0) || !double.IsFinite(state.MsPerPiece)) throw new InvalidDataException("A vehicle's strip has no speed.");
+        if (state.Area.AcrossFrom < lines.Whole.AcrossFrom || state.Area.AcrossFrom >= state.Area.AcrossTo || state.Area.AcrossTo > lines.Whole.AcrossTo || GroundIn(state.Area, lines) is not { } ground)
+            throw new InvalidDataException("A vehicle's strip has no ground.");
+        if (!(state.MsPerPiece > 0 && state.MsPerPiece <= LongestPieceMs)) throw new InvalidDataException("A vehicle's strip has no speed.");
         return new Strip(lines, state.Area, ground, state.IsForward, state.MsPerPiece);
     }
 

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using FarmGame.Core.Collections;
+using FarmGame.Core.Files;
 using FarmGame.Core.Maps.Content;
 
 namespace FarmGame.Core.Maps;
@@ -108,7 +109,7 @@ public sealed record MapDefinition
     public void SaveFile(string path)
     {
         if (Validate() is { } error) throw new InvalidOperationException($"Refusing to save an invalid map definition: {error}");
-        MapFiles.WriteAtomically(path, temp => File.WriteAllText(temp, ToJson()));
+        AtomicFile.Write(path, temp => File.WriteAllText(temp, ToJson()));
     }
 
     /// <summary>The first thing that makes this definition unusable, in plain words; null if there is none.</summary>

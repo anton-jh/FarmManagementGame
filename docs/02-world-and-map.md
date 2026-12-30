@@ -67,7 +67,7 @@ The outline is what the map stores (decided, 2026-12-24):
 - A field can't be split or joined while a job is queued or under way there.
 - Fields can be joined only if they have the same crops, main and undersown, or none has a crop.
 - Every resulting field, and every part of it, must be reachable (see Access).
-- The outlines are therefore part of a saved game. The map holds the ones a new game starts with.
+- The outlines are therefore part of a saved game (13). The map holds the ones a new game starts with.
 
 ## Large-world cost
 

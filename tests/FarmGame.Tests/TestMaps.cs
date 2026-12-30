@@ -34,5 +34,5 @@ public static class TestMaps
         new(new EntranceId(id), new FieldId(field), segments.Select(s => new RoadSegmentId(s)).ToValueList(), startMetres, endMetres);
 
     public static CheckedMap Check(MapDefinition definition, int widthPx, int heightPx) =>
-        CheckedMap.Check(new MapHeader(definition, "test/map.json", "test/map.png", widthPx, heightPx));
+        CheckedMap.Check(new MapHeader(definition, widthPx, heightPx));
 }

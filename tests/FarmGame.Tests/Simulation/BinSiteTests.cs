@@ -4,6 +4,7 @@ using FarmGame.Core.Ground;
 using FarmGame.Core.Maps;
 using FarmGame.Core.Maps.Content;
 using FarmGame.Core.Simulation;
+using FarmGame.Tests.Saves;
 using static FarmGame.Tests.Simulation.FarmSimulationTests;
 using static FarmGame.Tests.Simulation.GrainTests;
 using static FarmGame.Tests.TestMaps;
@@ -325,7 +326,7 @@ public sealed class BinSiteTests
     }
 
     [Fact]
-    public void The_result_doesnt_depend_on_the_steps_taken_or_on_copying()
+    public void The_result_doesnt_depend_on_the_steps_taken_or_on_copying_or_saving()
     {
         var once = Unloading(1, Farms[2]);
         once.AdvanceTo(SetOffMs + 2 * HourMs);
@@ -343,8 +344,11 @@ public sealed class BinSiteTests
             farm.AdvanceTo(SetOffMs + minute * 60_000 + 123);
             var copy = farm.Copy();
             Assert.Equal(farm.StateHash(), copy.StateHash());
+            var reloaded = SaveTestFarms.Reloaded(Crossroads.Value, farm);
             copy.AdvanceTo(once.NowMs);
             Assert.Equal(expected, copy.StateHash());
+            reloaded.AdvanceTo(once.NowMs);
+            Assert.Equal(expected, reloaded.StateHash());
         }
     }
 

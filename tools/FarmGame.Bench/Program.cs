@@ -2,7 +2,7 @@ using FarmGame.Bench;
 using FarmGame.Core.Maps;
 using FarmGame.Core.Simulation;
 
-// Measures how fast the simulation is with few and many vehicles on the placeholder map (docs/05, Speed).
+// Measures how fast the simulation is with few and many vehicles on the placeholder map, and how fast it is saved (docs/05, Speed).
 //
 //   dotnet run --project tools/FarmGame.Bench -c Release -- [--map <map.json>] [--config <file>]
 
@@ -27,11 +27,13 @@ foreach (var path in new[] { mapPath, configPath })
         return 1;
     }
 
-var map = CheckedMap.Check(MapLoader.ReadHeader(mapPath));
+var file = MapLoader.Read(mapPath);
+var map = CheckedMap.Check(file.Header);
 var config = PrototypeConfig.Parse(File.ReadAllText(configPath), configPath);
 var cases = new[] { new BusyFarm(1, 1), new BusyFarm(10, 1), new BusyFarm(10, 5), new BusyFarm(10, 2, 3), new BusyFarm(1, 2, HasSupport: true), new BusyFarm(10, 5, HasSupport: true), new BusyFarm(10, 5, HasSupport: true, HasChasers: true) };
 
 // The first round only gets the code compiled.
 foreach (var farm in cases) farm.Measure(map, config);
 foreach (var farm in cases) Console.WriteLine(farm.Measure(map, config));
+foreach (var farm in new[] { cases[0], cases[^1] }) Console.WriteLine(SaveTimes.Measure(file, farm.AtWork(map, config), farm.Enlarge(config)));
 return 0;

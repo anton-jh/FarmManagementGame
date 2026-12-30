@@ -19,10 +19,12 @@ public sealed class EditorDocument
 
     private readonly Action<string, Exception> _logError;
 
+    /// <param name="definitionPath">Where the map is saved.</param>
     /// <param name="logError">Logs a failure with its context. Called from a worker thread.</param>
-    public EditorDocument(CheckedMap map, Action<string, Exception> logError)
+    public EditorDocument(string definitionPath, CheckedMap map, Action<string, Exception> logError)
     {
         _logError = logError;
+        DefinitionPath = definitionPath;
         Header = map.Header;
         History = new EditHistory(map.Definition);
         _derivedFrom = map.Definition;
@@ -31,7 +33,10 @@ public sealed class EditorDocument
         Checked = map;
     }
 
-    /// <summary>Where the map is saved and its image size. Changes on save as.</summary>
+    /// <summary>Where the map is saved. Changes on save as.</summary>
+    public string DefinitionPath { get; private set; }
+
+    /// <summary>The map as it was opened or saved as, and its image size.</summary>
     public MapHeader Header { get; private set; }
 
     /// <summary>Starts again on save as: the new map's steps don't lead back to the old map's file.</summary>
@@ -158,19 +163,21 @@ public sealed class EditorDocument
     public void Save()
     {
         var map = Map;
-        map.SaveFile(Header.DefinitionPath);
+        map.SaveFile(DefinitionPath);
         History.MarkSaved();
     }
 
     /// <summary>
-    /// The current version was saved as a new map (<paramref name="header"/>, read back from its files): goes on
+    /// The current version was saved as a new map (<paramref name="file"/>, read back from its files): goes on
     /// editing that one. Its fields are this version's, so their pixels carry over.
     /// </summary>
-    public void SavedAs(MapHeader header)
+    public void SavedAs(MapFile file)
     {
+        var header = file.Header;
         var saved = Map with { Name = header.Definition.Name, Image = header.Definition.Image, Heights = header.Definition.Heights };
-        if (saved != header.Definition) throw new InvalidOperationException($"Map '{header.DefinitionPath}' doesn't read back as it was saved.");
+        if (saved != header.Definition) throw new InvalidOperationException($"Map '{file.DefinitionPath}' doesn't read back as it was saved.");
         History = new EditHistory(saved);
+        DefinitionPath = file.DefinitionPath;
         Header = header with { Definition = saved };
         Select(_selection);
     }

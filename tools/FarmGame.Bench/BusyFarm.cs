@@ -24,6 +24,15 @@ internal sealed record BusyFarm(int Copies, int VehiclesPerJob, int JobsPerField
     /// <summary>What one frame advances at 60 frames per second and the highest speed, 1 day per second.</summary>
     private const long FrameMs = 24 * HourMs / 60;
 
+    /// <summary>The farm in the middle of the day.</summary>
+    public FarmSimulation AtWork(CheckedMap map, PrototypeConfig config)
+    {
+        var farm = new FarmSimulation(map, Enlarge(config));
+        FillQueues(farm);
+        farm.AdvanceTo((long)(Hours / 2 * HourMs));
+        return farm;
+    }
+
     public string Measure(CheckedMap map, PrototypeConfig config)
     {
         var farm = new FarmSimulation(map, Enlarge(config));
@@ -54,7 +63,7 @@ internal sealed record BusyFarm(int Copies, int VehiclesPerJob, int JobsPerField
     }
 
     /// <summary>Two combines and three tractors with enough implements for them, as many times as there are copies.</summary>
-    private PrototypeConfig Enlarge(PrototypeConfig config)
+    public PrototypeConfig Enlarge(PrototypeConfig config)
     {
         var combine = new StartVehicle(new("combine"), [new StartAttached(new("header"), MountPoint.Header)]);
         var tractor = new StartVehicle(new("tractor"));

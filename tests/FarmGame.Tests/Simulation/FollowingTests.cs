@@ -3,6 +3,7 @@ using FarmGame.Core.FieldWork;
 using FarmGame.Core.Ground;
 using FarmGame.Core.Maps.Content;
 using FarmGame.Core.Simulation;
+using FarmGame.Tests.Saves;
 using static FarmGame.Tests.Simulation.FarmSimulationTests;
 
 namespace FarmGame.Tests.Simulation;
@@ -364,7 +365,7 @@ public sealed class FollowingTests
     }
 
     [Fact]
-    public void A_copy_goes_on_the_same_way_whatever_the_vehicles_are_doing()
+    public void A_copy_and_a_reloaded_save_go_on_the_same_way_whatever_the_vehicles_are_doing()
     {
         var sawWaitOnField = false;
         for (var atMs = 200_000L; atMs < 4_000_000; atMs += 260_000)
@@ -373,11 +374,14 @@ public sealed class FollowingTests
             sawWaitOnField |= farm.Vehicles.Any(v => v.Activity is Standing { Pass: not null });
             var before = farm.StateHash();
             var copy = farm.Copy();
+            var reloaded = SaveTestFarms.Reloaded(Map(), farm);
             Assert.Equal(before, copy.StateHash());
             copy.AdvanceTo(10 * HourMs);
+            reloaded.AdvanceTo(10 * HourMs);
             Assert.Equal(before, farm.StateHash());
             farm.AdvanceTo(10 * HourMs);
             Assert.Equal(farm.StateHash(), copy.StateHash());
+            Assert.Equal(farm.StateHash(), reloaded.StateHash());
         }
         Assert.True(sawWaitOnField);
     }

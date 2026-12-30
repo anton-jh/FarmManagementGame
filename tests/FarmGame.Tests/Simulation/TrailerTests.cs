@@ -3,6 +3,7 @@ using FarmGame.Core.Grain;
 using FarmGame.Core.Ground;
 using FarmGame.Core.Maps.Content;
 using FarmGame.Core.Simulation;
+using FarmGame.Tests.Saves;
 using static FarmGame.Tests.Simulation.FarmSimulationTests;
 using static FarmGame.Tests.Simulation.GrainTests;
 
@@ -317,7 +318,7 @@ public sealed class TrailerTests
     }
 
     [Fact]
-    public void A_copy_goes_on_the_same_way_at_any_time()
+    public void A_copy_and_a_reloaded_save_go_on_the_same_way_at_any_time()
     {
         var seen = new HashSet<string>();
         for (var atMs = HourMs / 6 + 1; atMs < 4 * HourMs; atMs += 151_515)
@@ -326,11 +327,14 @@ public sealed class TrailerTests
             foreach (var vehicle in farm.Vehicles) seen.Add($"{vehicle.Activity.GetType().Name} {(vehicle.Activity as Standing)?.Reason} {(vehicle.Activity as Driving)?.ToTrailer is not null}");
             var before = farm.StateHash();
             var copy = farm.Copy();
+            var reloaded = SaveTestFarms.Reloaded(Map(), farm);
             Assert.Equal(before, copy.StateHash());
             copy.AdvanceTo(8 * HourMs);
+            reloaded.AdvanceTo(8 * HourMs);
             Assert.Equal(before, farm.StateHash());
             farm.AdvanceTo(8 * HourMs);
             Assert.Equal(farm.StateHash(), copy.StateHash());
+            Assert.Equal(farm.StateHash(), reloaded.StateHash());
             AssertNothingIsLost(copy);
         }
         // The times would be useless if they missed what they are for.

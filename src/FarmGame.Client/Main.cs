@@ -68,14 +68,14 @@ public sealed partial class Main : Node3D
 
     private static Loaded Load(string path, string config, string configPath, DevOptions options)
     {
-        var header = MapLoader.ReadHeader(path);
-        var map = CheckedMap.Check(header);
+        var file = MapLoader.Read(path);
+        var map = CheckedMap.Check(file.Header);
         if (!map.IsPlayable) throw new MapLoadException(path, $"The map has problems: {map.Problems[0].Message}");
         var simulation = new FarmSimulation(map, PrototypeConfig.Parse(config, configPath));
         DevQueues.Fill(simulation, options.FillQueues);
         simulation.AdvanceTo((long)(options.Hours * 3_600_000));
         var edges = FieldEdges.Distances(map.Fields);
-        return new Loaded(map, MapLoader.LoadHeights(header), edges, FieldEdges.Middles(map.Fields, edges), simulation);
+        return new Loaded(map, MapLoader.LoadHeights(file), edges, FieldEdges.Middles(map.Fields, edges), simulation);
     }
 
     private void Fail(string message)

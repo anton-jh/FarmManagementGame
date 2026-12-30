@@ -1,13 +1,12 @@
-namespace FarmGame.Core.Maps;
+namespace FarmGame.Core.Files;
 
-/// <summary>File helpers for map folders.</summary>
-public static class MapFiles
+public static class AtomicFile
 {
     /// <summary>
     /// Has <paramref name="write"/> make a temporary file next to <paramref name="path"/>, then moves it into place.
     /// A failure leaves any file already at <paramref name="path"/> as it was and removes the temporary file.
     /// </summary>
-    public static void WriteAtomically(string path, Action<string> write)
+    public static void Write(string path, Action<string> write)
     {
         var temp = path + ".tmp";
         try
@@ -16,7 +15,7 @@ public static class MapFiles
             write(temp);
             File.Move(temp, path, overwrite: true);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex)
         {
             try
             {

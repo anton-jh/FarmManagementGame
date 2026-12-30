@@ -81,11 +81,11 @@ public sealed class MapLoadingTests : IDisposable
     public void Header_reads_the_image_size_without_decoding()
     {
         TestImages.WriteBmp(Path.Combine(_tempDir.FullName, "small.bmp"), 7, 2, (_, _) => (1, 2, 3));
-        var header = MapLoader.ReadHeader(WriteDefinition("small.bmp"));
+        var file = MapLoader.Read(WriteDefinition("small.bmp"));
 
-        Assert.Equal("Test", header.Definition.Name);
-        Assert.Equal((7, 2), (header.WidthPx, header.HeightPx));
-        Assert.Equal(Path.Combine(_tempDir.FullName, "small.bmp"), header.ImagePath);
+        Assert.Equal("Test", file.Header.Definition.Name);
+        Assert.Equal((7, 2), (file.Header.WidthPx, file.Header.HeightPx));
+        Assert.Equal(Path.Combine(_tempDir.FullName, "small.bmp"), file.ImagePath);
     }
 
     [Fact]

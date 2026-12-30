@@ -26,6 +26,9 @@ public sealed class BinSite
 
     internal BinSite(FarmSimulation farm, BinSiteConfig config, long storedGrams = 0) => (_farm, _config, Grain) = (farm, config, new GrainContainer(capacityGrams: null, storedGrams));
 
+    /// <summary>More than a farm ever has. A billion tonnes.</summary>
+    internal const long MostGrams = 1_000_000_000_000_000;
+
     internal BinSiteState ToState() => new(Grain.Grams, _line.Select(m => new LinePlaceState(m.Vehicle, m.PlaceMetres)).ToValueList());
 
     /// <summary>Puts the vehicles back in line. They have to be there already.</summary>

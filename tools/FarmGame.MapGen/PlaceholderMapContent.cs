@@ -412,7 +412,7 @@ internal sealed class PlaceholderMapContent
     {
         while (true)
         {
-            var map = CheckedMap.Check(new MapHeader(definition, "", "", size, size));
+            var map = CheckedMap.Check(new MapHeader(definition, size, size));
             if (map.IsPlayable) return definition;
 
             var stuck = map.Problems
