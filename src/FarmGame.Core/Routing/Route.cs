@@ -1,3 +1,4 @@
+using FarmGame.Core.Collections;
 using FarmGame.Core.FieldWork;
 
 namespace FarmGame.Core.Routing;
@@ -15,6 +16,10 @@ public enum RouteSurface
 /// <summary>A straight stretch of a route, in map pixels.</summary>
 /// <param name="End">Where the vehicle is once the leg is over.</param>
 public sealed record RouteLeg(RouteSurface Surface, double FromX, double FromY, double ToX, double ToY, Place End);
+
+/// <summary>All there is to know about a route.</summary>
+/// <param name="LegEndsMs">When each leg is over.</param>
+internal sealed record RouteState(VehiclePose Start, Place End, ValueList<RouteLeg> Legs, ValueList<long> LegEndsMs);
 
 /// <summary>
 /// A drive with known timing at a constant speed on each surface. Times are milliseconds from its start.
@@ -41,6 +46,21 @@ public sealed class Route
             _endMs[i] = (long)Math.Ceiling(ms);
         }
     }
+
+    /// <exception cref="InvalidDataException">The state isn't possible on the graph.</exception>
+    internal Route(RouteState state, TravelGraph graph)
+    {
+        (_start, End, _legs, _endMs) = (state.Start, state.End, [.. state.Legs], [.. state.LegEndsMs]);
+        if (!_start.IsPossible || !graph.Has(End) || _legs.Length != _endMs.Length) throw new InvalidDataException("A route has no possible start or end.");
+        for (var i = 0; i < _legs.Length; i++)
+        {
+            var leg = _legs[i];
+            if (!double.IsFinite(leg.FromX + leg.FromY + leg.ToX + leg.ToY) || leg.FromX == leg.ToX && leg.FromY == leg.ToY || !graph.Has(leg.End) || _endMs[i] < StartOfLegMs(i))
+                throw new InvalidDataException("A route has an impossible leg.");
+        }
+    }
+
+    internal RouteState ToState() => new(_start, End, [.. _legs], [.. _endMs]);
 
     public IReadOnlyList<RouteLeg> Legs => _legs;
 
@@ -77,7 +97,7 @@ public sealed class Route
                 double dx = leg.ToX - pose.XPx, dy = leg.ToY - pose.YPx;
                 var left = Math.Sqrt(dx * dx + dy * dy);
                 // The leg runs along its segment in one direction; the end's distance says which.
-                var segment = graph.Segments[end.Segment];
+                var segment = graph.Segments[graph.IndexOf(end.Segment)];
                 var towardsEnd = leg.ToX * segment.DirectionX + leg.ToY * segment.DirectionY > leg.FromX * segment.DirectionX + leg.FromY * segment.DirectionY;
                 return end with { DistancePx = Math.Clamp(end.DistancePx + (towardsEnd ? -left : left), 0, segment.LengthPx) };
             case { Surface: RouteSurface.Field }:

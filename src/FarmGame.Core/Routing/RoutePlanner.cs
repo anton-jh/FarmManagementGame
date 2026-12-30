@@ -79,10 +79,7 @@ internal sealed class RoutePlanner
     /// <summary>To the first farmyard.</summary>
     public Route ToFarmyard(VehiclePose from, Place at, DrivingSpeeds speeds)
     {
-        var yard = _graph.Yard;
-        var segment = _graph.Segments[yard.Segment];
-        var node = yard.DistancePx == 0 ? segment.From : segment.To;
-        return Build(from, at, _search.Find(at, speeds, _search.At(node)), yard, null, speeds);
+        return Build(from, at, _search.Find(at, speeds, _search.At(_graph.YardNode)), _graph.Yard, null, speeds);
     }
 
     /// <summary>
@@ -121,7 +118,7 @@ internal sealed class RoutePlanner
     private Route ToAccess(VehiclePose from, Place at, List<int> vertices, DrivingSpeeds speeds)
     {
         var access = _graph.Accesses[_graph.AccessOf(vertices[^1])];
-        return Build(from, at, vertices, new RoadPlace(access.Segment, access.DistancePx), null, speeds);
+        return Build(from, at, vertices, _graph.PlaceOf(access), null, speeds);
     }
 
     /// <summary>Turns a way through the graph into straight legs between exact points.</summary>
@@ -149,7 +146,7 @@ internal sealed class RoutePlanner
                 if (place is GroundPlace)
                 {
                     var access = _graph.Accesses[_graph.AccessOf(vertex)];
-                    DriveTo(RouteSurface.Access, new RoadPlace(access.Segment, access.DistancePx));
+                    DriveTo(RouteSurface.Access, _graph.PlaceOf(access));
                 }
                 else DriveTo(RouteSurface.Road, PlaceOnSegmentTo(vertex, previous, (RoadPlace)place));
                 continue;
@@ -180,7 +177,7 @@ internal sealed class RoutePlanner
 
     private (double X, double Y) PointOf(Place place) => place switch
     {
-        RoadPlace road => _graph.PointOn(road.Segment, road.DistancePx),
+        RoadPlace road => _graph.PointOn(_graph.IndexOf(road.Segment), road.DistancePx),
         GroundPlace ground => (ground.X + 0.5, ground.Y + 0.5),
         _ => throw new ArgumentException($"Unknown place {place.GetType().Name}.", nameof(place)),
     };
@@ -188,18 +185,18 @@ internal sealed class RoutePlanner
     /// <summary>A road vertex as a place on the segment that leads to it from the vertex before.</summary>
     private RoadPlace PlaceOnSegmentTo(int vertex, int previous, RoadPlace from)
     {
-        if (_graph.AccessOf(vertex) is var a and >= 0) return new RoadPlace(_graph.Accesses[a].Segment, _graph.Accesses[a].DistancePx);
+        if (_graph.AccessOf(vertex) is var a and >= 0) return _graph.PlaceOf(_graph.Accesses[a]);
+        var segment = _graph.IndexOf(from.Segment);
         if (previous >= 0 && previous < _graph.NodeCount)
         {
             // From node to node: the shortest segment between them, the one the search used.
-            var best = -1;
+            segment = -1;
             foreach (var s in _graph.SegmentsAtNode[vertex])
             {
                 var (one, other) = (_graph.Segments[s].From, _graph.Segments[s].To);
-                if ((one == vertex ? other : one) == previous && _graph.Stops[s].Length == 2 && (best < 0 || _graph.Segments[s].LengthPx < _graph.Segments[best].LengthPx)) best = s;
+                if ((one == vertex ? other : one) == previous && _graph.Stops[s].Length == 2 && (segment < 0 || _graph.Segments[s].LengthPx < _graph.Segments[segment].LengthPx)) segment = s;
             }
-            from = new RoadPlace(best, 0);
         }
-        return new RoadPlace(from.Segment, _graph.Segments[from.Segment].From == vertex ? 0 : _graph.Segments[from.Segment].LengthPx);
+        return _graph.RoadAt(segment, _graph.Segments[segment].From == vertex ? 0 : _graph.Segments[segment].LengthPx);
     }
 }

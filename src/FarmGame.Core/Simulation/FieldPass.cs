@@ -1,3 +1,4 @@
+using FarmGame.Core.Collections;
 using FarmGame.Core.FieldWork;
 using FarmGame.Core.Grain;
 using FarmGame.Core.Ground;
@@ -11,6 +12,13 @@ internal enum StopCause
     TankFull,
     Obstacle,
 }
+
+/// <summary>All there is to know about a vehicle's work on a job.</summary>
+/// <param name="Turn">The way to the strip from the one before, or null for the first strip.</param>
+/// <param name="Covers">How many pixels of each cover there were in the strips it claimed, indexed by cover.</param>
+internal sealed record FieldPassState(
+    VehicleId Vehicle, JobId Job, ValueList<ImplementId> Implements, StripState Strip, TurnState? Turn, long StartMs, long StripStartMs, long WorkingSinceMs,
+    int NextPiece, int StopPiece, StopCause StopsFor, double DrivingKmPerHour, long GramsPerPixel, ValueList<int> Covers);
 
 /// <summary>
 /// One vehicle's work on a job, one claimed strip after another, from its first claim until it leaves the job. When its
@@ -46,9 +54,16 @@ public sealed class FieldPass
     internal FieldPass(FieldJob job, VehicleId vehicle, WorkingImplements implements, Strip strip, long startMs, double drivingKmPerHour, long gramsPerPixel, GroundLayer ground)
         : this(job, vehicle, implements, strip, startMs, drivingKmPerHour, gramsPerPixel, ground, new int[Enum.GetValues<GroundCover>().Length]) => strip.AddCovers(ground, _covers);
 
-    internal FieldPass(FieldPass other, FieldJob job, GroundLayer ground)
-        : this(job, other.Vehicle, other.Implements, other._strip, other.StartMs, other._drivingKmPerHour, other._gramsPerPixel, ground, [.. other._covers]) =>
-        (_turn, _stripStartMs, _nextPiece, _stopPiece, WorkingSinceMs, StopsFor) = (other._turn, other._stripStartMs, other._nextPiece, other._stopPiece, other.WorkingSinceMs, other.StopsFor);
+    /// <exception cref="InvalidDataException">The state isn't possible on this job's field.</exception>
+    internal FieldPass(FieldPassState state, FieldJob job, WorkingImplements implements, FieldLines lines, GroundLayer ground)
+        : this(job, state.Vehicle, implements, Strip.From(state.Strip, lines), state.StartMs, state.DrivingKmPerHour, state.GramsPerPixel, ground, [.. state.Covers])
+    {
+        (_turn, _stripStartMs, _nextPiece, _stopPiece, WorkingSinceMs, StopsFor) =
+            (state.Turn is { } turn ? new Turn(turn) : null, state.StripStartMs, state.NextPiece, state.StopPiece, state.WorkingSinceMs, state.StopsFor);
+        if (_nextPiece < 0 || _stopPiece < _nextPiece || _stopPiece > _strip.PieceCount) throw new InvalidDataException("A vehicle is further than its strip goes.");
+        if (!(_drivingKmPerHour > 0) || !double.IsFinite(_drivingKmPerHour) || _gramsPerPixel < 0) throw new InvalidDataException("A vehicle's work has an impossible speed or yield.");
+        if (_covers.Length != Enum.GetValues<GroundCover>().Length) throw new InvalidDataException("A vehicle's work has another number of ground covers than there are.");
+    }
 
     private FieldPass(FieldJob job, VehicleId vehicle, WorkingImplements implements, Strip strip, long startMs, double drivingKmPerHour, long gramsPerPixel, GroundLayer ground, int[] covers)
     {
@@ -61,6 +76,17 @@ public sealed class FieldPass
         _covers = covers;
         (_strip, _stripStartMs, StartMs, WorkingSinceMs) = (strip, startMs, startMs, startMs);
         _stopPiece = strip.PieceCount;
+    }
+
+    internal FieldPassState ToState() => new(
+        Vehicle, Job.Id, Implements.Ids, _strip.ToState(), _turn?.ToState(), StartMs, _stripStartMs, WorkingSinceMs, _nextPiece, _stopPiece, StopsFor, _drivingKmPerHour, _gramsPerPixel, [.. _covers]);
+
+    /// <summary>What a vehicle needs that does this, as things are now.</summary>
+    /// <exception cref="InvalidDataException">The vehicle can't have it under way.</exception>
+    internal void CheckVehicle(GrainContainer? tank, bool isWorking, long nowMs)
+    {
+        if (isWorking && nowMs < _stripStartMs && _turn is null) throw new InvalidDataException("A vehicle works on a strip it hasn't come to.");
+        if (Implements.CutsGrain && (tank is null || GrainGrams(_nextPiece, _stopPiece) > tank.RoomGrams)) throw new InvalidDataException("A combine is about to cut more grain than it has room for.");
     }
 
     public FieldJob Job { get; }
@@ -86,6 +112,8 @@ public sealed class FieldPass
 
     /// <summary>The claimed ground.</summary>
     internal StripArea Claimed => _strip.Area;
+
+    internal int ClaimedPixels => _strip.PixelCount;
 
     /// <summary>Whether all of the claimed ground is worked.</summary>
     internal bool IsStripFinished => _nextPiece == _strip.PieceCount;

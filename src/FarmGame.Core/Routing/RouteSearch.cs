@@ -137,7 +137,7 @@ internal sealed class RouteSearch
         switch (from)
         {
             case RoadPlace road:
-                var stops = _graph.Stops[road.Segment];
+                var stops = _graph.Stops[_graph.IndexOf(road.Segment)];
                 for (var i = 0; i < stops.Length; i++)
                 {
                     // The stops on either side, and any right here.

@@ -18,13 +18,17 @@ public sealed class FarmSimulation
 {
     private readonly FarmField[] _fields;
     private readonly Dictionary<FieldId, FarmField> _fieldsById;
+    private readonly FarmLand _land;
     private readonly List<Vehicle> _vehicles = [];
     private readonly List<FarmImplement> _implements = [];
-    private readonly List<LoggedCommand> _commands;
+    private readonly List<LoggedCommand> _commands = [];
     private readonly List<Alert> _alerts = [];
     private readonly RoutePlanner _routes;
     private readonly PrototypeConfig _config;
     private readonly StepCommands _stepCommands;
+    /// <summary>About a thousand years. The calendar has to have room for the farm's time.</summary>
+    private const long MaxMs = 1000L * 366 * 86_400_000;
+
     private int _stepsAdded;
     private int _jobsAdded;
 
@@ -35,59 +39,60 @@ public sealed class FarmSimulation
 
     /// <param name="graph">The map's travel graph, for the config's headland width.</param>
     public FarmSimulation(CheckedMap map, PrototypeConfig config, TravelGraph graph)
+        : this(new FarmLand(map, graph), config, nowMs: 0, storedGrams: 0)
     {
-        _config = config;
-        World = map.ToWorld();
-        Ground = new GroundLayer(World.WidthPx, World.HeightPx);
-        Events = new EventQueue();
-        TravelGraph = graph;
-        _routes = new RoutePlanner(graph, config.Driving, Ground);
-        _commands = [];
-        BinSite = new BinSite(this, config.BinSite);
-
-        _fields = map.Fields.Fields
-            .Select(f => new FarmField(this, f, config.StartCovers[f.Field.Id.Value % config.StartCovers.Count], config.Growth))
-            .ToArray();
+        _fields = _land.Fields.Select(f => new FarmField(this, f, config.Growth, config.StartCovers[f.Pixels.Field.Id.Value % config.StartCovers.Count])).ToArray();
         _fieldsById = _fields.ToDictionary(f => f.Pixels.Field.Id);
 
         // Everything starts in the first farmyard.
-        Farmyards = map.Farmyards;
-        var yard = Farmyards[0].Position;
-        YardPose = new VehiclePose(yard.X, yard.Y, 0, -1, false);
-        Trailers = new FieldTrailers(this);
-        Support = new JobSupport(this);
-        SupportWaiting = new SupportWaiting(this);
-        _stepCommands = new StepCommands(this);
         foreach (var vehicle in config.Start.Vehicles)
             AddVehicle(TypeOf(vehicle.Type)!, (vehicle.Attached ?? []).Select(a => (NewImplement(TypeOf(a.Implement)!), a.Point)));
         foreach (var implement in config.Start.Implements) NewImplement(TypeOf(implement)!);
     }
 
-    private FarmSimulation(FarmSimulation other)
+    /// <summary>Goes on with a farm on the map it was on, by the rules there are now.</summary>
+    /// <param name="snapshot">Is used up.</param>
+    /// <exception cref="InvalidDataException">The farm isn't possible on this map or by these rules.</exception>
+    public FarmSimulation(CheckedMap map, PrototypeConfig config, FarmSnapshot snapshot)
+        : this(new FarmLand(map, new TravelGraph(map, config.Driving.HeadlandMetres)), config, snapshot)
     {
-        _config = other._config;
-        World = other.World;
-        Ground = other.Ground.Copy();
-        Events = new EventQueue(other.NowMs);
-        TravelGraph = other.TravelGraph;
-        _routes = new RoutePlanner(other._routes, Ground);
-        _commands = [.. other._commands];
-        BinSite = new BinSite(other.BinSite, this);
-        Farmyards = other.Farmyards;
-        YardPose = other.YardPose;
-        _stepsAdded = other._stepsAdded;
-        _jobsAdded = other._jobsAdded;
-        _fields = other._fields.Select(f => new FarmField(f, this)).ToArray();
+    }
+
+    private FarmSimulation(FarmLand land, PrototypeConfig config, FarmSnapshot snapshot, RoutePlanner? routes = null)
+        : this(land, config, snapshot.State.NowMs, snapshot.State.BinSite.StoredGrams, snapshot.Ground, routes)
+    {
+        var state = snapshot.State;
+        if (NowMs is < 0 or > MaxMs || state.StepsAdded < 0 || state.JobsAdded < 0) throw new InvalidDataException("The farm's time or its numbers aren't possible.");
+        if (Ground.WidthPx != World.WidthPx || Ground.HeightPx != World.HeightPx || state.Fields.Count != land.Fields.Count) throw new InvalidDataException("The farm belongs to another map.");
+        (_stepsAdded, _jobsAdded) = (state.StepsAdded, state.JobsAdded);
+
+        // Each needs what comes before it.
+        foreach (var implement in state.Implements) Restore(implement);
+        _fields = state.Fields.Select((f, i) => new FarmField(this, land.Fields[i], config.Growth, f)).ToArray();
         _fieldsById = _fields.ToDictionary(f => f.Pixels.Field.Id);
-        _implements = [.. other._implements.Select(i => new FarmImplement(i))];
+        foreach (var vehicle in state.Vehicles) Restore(vehicle);
+        BinSite.RestoreLine(state.BinSite.Line);
+        CheckTogether();
+    }
+
+    /// <summary>What new and restored farms have in common. The fields come after this.</summary>
+    private FarmSimulation(FarmLand land, PrototypeConfig config, long nowMs, long storedGrams, GroundLayer? ground = null, RoutePlanner? routes = null)
+    {
+        _land = land;
+        _config = config;
+        _fields = [];
+        _fieldsById = [];
+        Ground = ground ?? new GroundLayer(World.WidthPx, World.HeightPx);
+        Events = new EventQueue(nowMs);
+        _routes = routes is null ? new RoutePlanner(land.Graph, config.Driving, Ground) : new RoutePlanner(routes, Ground);
+        BinSite = new BinSite(this, config.BinSite, storedGrams);
         Trailers = new FieldTrailers(this);
         Support = new JobSupport(this);
         SupportWaiting = new SupportWaiting(this);
         _stepCommands = new StepCommands(this);
-        foreach (var vehicle in other._vehicles) _vehicles.Add(new Vehicle(vehicle, this));
     }
 
-    public WorldMap World { get; }
+    public WorldMap World => _land.World;
 
     public GroundLayer Ground { get; }
 
@@ -108,10 +113,10 @@ public sealed class FarmSimulation
     /// <summary>All implements, attached or not, in the order they came to the farm. More can come at any time, but none leaves.</summary>
     public IReadOnlyList<FarmImplement> Implements => _implements;
 
-    /// <summary>Every command applied so far. Starting again and applying them at their times gives the same state.</summary>
+    /// <summary>Every command applied since the farm was started, opened or copied. Applying them again from there, at their times, gives the same state. Not part of the state.</summary>
     public IReadOnlyList<LoggedCommand> Commands => _commands;
 
-    /// <summary>What the player should know of what has happened, in order. Not part of the state; a copy starts without any.</summary>
+    /// <summary>What the player should know of what has happened, in order. Not part of the state.</summary>
     public IReadOnlyList<Alert> Alerts => _alerts;
 
     /// <summary>Where vehicles unload grain in the first farmyard.</summary>
@@ -121,10 +126,10 @@ public sealed class FarmSimulation
     public GrainConfig Grain => _config.Grain;
 
     /// <summary>In the map file's order. Vehicles drive to the first one, which also has the bin site and the implements.</summary>
-    public IReadOnlyList<FarmyardArea> Farmyards { get; }
+    public IReadOnlyList<FarmyardArea> Farmyards => _land.Farmyards;
 
     /// <summary>Where vehicles arrive at the first farmyard and leave it.</summary>
-    internal VehiclePose YardPose { get; }
+    internal VehiclePose YardPose => _land.YardPose;
 
     /// <summary>What stands on the fields.</summary>
     internal FieldTrailers Trailers { get; }
@@ -155,7 +160,7 @@ public sealed class FarmSimulation
 
     internal EventQueue Events { get; }
 
-    internal TravelGraph TravelGraph { get; }
+    internal TravelGraph TravelGraph => _land.Graph;
 
     /// <summary>Called when a vehicle has begun something else, for the forecast to write down.</summary>
     internal Action<Vehicle>? ActivityBegan { get; set; }
@@ -244,17 +249,74 @@ public sealed class FarmSimulation
     private void AddVehicle(VehicleType type, IEnumerable<(Implement Implement, MountPoint Point)> attached)
     {
         var mounted = attached.Aggregate(new MountedImplements(type.MountPoints), (sofar, a) => sofar.With(a.Implement, new MountPlace(a.Point)));
-        var number = _vehicles.Count(v => v.Type.Id == type.Id) + 1;
-        var tank = type.Tank is { } config ? new VehicleTank(new GrainContainer(config.CapacityGrams(_config.Grain)), config.UnloadGramsPerSecond) : null;
-        _vehicles.Add(new Vehicle(this, new VehicleId(_vehicles.Count + 1), $"{type.Name} {number}", type, mounted, YardPose, TravelGraph.Yard, tank));
+        _vehicles.Add(new Vehicle(this, NextVehicle, NameOfNext(type), type, mounted, YardPose, TravelGraph.Yard, TankOf(type, 0)));
     }
 
+    private void Restore(VehicleState state)
+    {
+        if (TypeOf(state.Type) is not { } type) throw new InvalidDataException($"The game has no vehicle type '{state.Type}'.");
+        if (type.Tank is null != state.TankGrams is null) throw new InvalidDataException($"The game's '{state.Type}' has a tank and the farm's hasn't, or the other way round.");
+        _vehicles.Add(new Vehicle(this, NextVehicle, NameOfNext(type), type, state, TankOf(type, state.TankGrams ?? 0)));
+    }
+
+    private VehicleId NextVehicle => new(_vehicles.Count + 1);
+
+    private string NameOfNext(VehicleType type) => $"{type.Name} {_vehicles.Count(v => v.Type.Id == type.Id) + 1}";
+
+    private VehicleTank? TankOf(VehicleType type, long grams) => type.Tank is { } tank ? new VehicleTank(new GrainContainer(tank.CapacityGrams(_config.Grain), grams), tank.UnloadGramsPerSecond) : null;
+
     /// <summary>Adds an implement to the farm, kept in the first farmyard unless a vehicle starts with it.</summary>
-    private Implement NewImplement(ImplementType type)
+    /// <param name="loadGrams">What is on it, if it is a trailer.</param>
+    private Implement NewImplement(ImplementType type, long loadGrams = 0, FieldSpot? leftAt = null)
     {
         var implement = type.Create(_implements.Count(i => i.Implement.Type.Id == type.Id) + 1);
-        _implements.Add(new FarmImplement(implement, type.Tank is { } tank ? new GrainContainer(tank.CapacityGrams(_config.Grain)) : null));
+        _implements.Add(new FarmImplement(implement, type.Tank is { } tank ? new GrainContainer(tank.CapacityGrams(_config.Grain), loadGrams) : null) { LeftAt = leftAt });
         return implement;
+    }
+
+    private void Restore(FarmImplementState state)
+    {
+        if (TypeOf(state.Type) is not { } type) throw new InvalidDataException($"The game has no implement type '{state.Type}'.");
+        if (type.Tank is null != state.LoadGrams is null) throw new InvalidDataException($"The game's '{state.Type}' is a trailer and the farm's isn't, or the other way round.");
+        if (state.LeftAt is { } spot && (!spot.Pose.IsPossible || _land.Fields.All(f => f.Pixels.Field.Id != spot.Field))) throw new InvalidDataException($"A '{state.Type}' stands where there is no field.");
+        NewImplement(type, state.LoadGrams ?? 0, state.LeftAt);
+    }
+
+    /// <exception cref="InvalidDataException">The step is about something the farm doesn't have.</exception>
+    internal void Check(VehicleStep step)
+    {
+        var (field, implements) = About(step);
+        if (step.Id.Value < 1 || step.Id.Value > _stepsAdded || field is { } id && Field(id) is null || implements.Any(i => Implement(i) is null))
+            throw new InvalidDataException("A vehicle has a step about something that isn't there.");
+
+        static (FieldId? Field, IEnumerable<ImplementId> Implements) About(VehicleStep step) => step switch
+        {
+            WorkField work => (work.Field, work.SwitchedOff.Concat(work.PlannedWith ?? [])),
+            AttachImplement attach => (null, [attach.Implement]),
+            DetachImplement detach => (null, [detach.Implement]),
+            DetachInPlace detach => (null, [detach.Implement]),
+            LeaveImplement leave when double.IsFinite(leave.XPx + leave.YPx) => (leave.Field, [leave.Implement]),
+            DriveToSpot drive when double.IsFinite(drive.XPx + drive.YPx) => (drive.Field, []),
+            WaitForJob wait => (wait.Field, []),
+            WaitForTrailer wait => (wait.Field, []),
+            SupportJob support => (support.Field, []),
+            DriveToFarmyard or WaitUntil or EmptyAtFarmyard => (null, []),
+            _ => throw new InvalidDataException("A vehicle has a step that isn't possible."),
+        };
+    }
+
+    /// <summary>What only the whole farm shows.</summary>
+    /// <exception cref="InvalidDataException">Its parts don't fit together.</exception>
+    private void CheckTogether()
+    {
+        var jobs = _fields.SelectMany(f => f.Jobs).Select(j => j.Id.Value).ToList();
+        if (jobs.Distinct().Count() < jobs.Count || jobs.Any(j => j < 1 || j > _jobsAdded)) throw new InvalidDataException("Two jobs have the same number, or one has a number that wasn't given yet.");
+        var steps = _vehicles.SelectMany(v => v.Steps).Select(s => s.Id).ToList();
+        if (steps.Distinct().Count() < steps.Count) throw new InvalidDataException("Two steps have the same number.");
+        if (_fields.SelectMany(f => f.Passes).Any(p => _vehicles.All(v => v.Activity.Pass != p))) throw new InvalidDataException("Work is under way that no vehicle does.");
+        if (_vehicles.Any(v => v.Meets is { } combine && _vehicles.All(c => c.Id != combine || c == v || c.Tank is null))) throw new InvalidDataException("A vehicle supports a combine that isn't there.");
+        foreach (var filled in _vehicles.Select(v => v.Activity).OfType<Emptying>().Where(e => e.Into is not null).GroupBy(e => e.Into!.Value))
+            if (filled.Sum(e => e.Transfer.GramsLeft) > Implement(filled.Key)!.Load!.RoomGrams) throw new InvalidDataException("More grain is on its way into a trailer than it has room for.");
     }
 
     private string? Apply(VehicleCommand command, Vehicle vehicle)
@@ -330,7 +392,11 @@ public sealed class FarmSimulation
     internal JobId NextJob() => new(++_jobsAdded);
 
     /// <summary>A copy that goes on by itself. It can run on another thread.</summary>
-    public FarmSimulation Copy() => new(this);
+    public FarmSimulation Copy() => new(_land, _config, Capture(), _routes);
+
+    /// <summary>The farm as it is now.</summary>
+    public FarmSnapshot Capture() => new(Ground.Copy(), new FarmState(
+        NowMs, _stepsAdded, _jobsAdded, BinSite.ToState(), _fields.Select(f => f.ToState()).ToValueList(), _implements.Select(i => i.ToState()).ToValueList(), _vehicles.Select(v => v.ToState()).ToValueList()));
 
     /// <summary>A hash of the whole simulation state, for comparing runs.</summary>
     public ulong StateHash()

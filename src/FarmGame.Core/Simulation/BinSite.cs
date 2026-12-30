@@ -1,7 +1,14 @@
+using FarmGame.Core.Collections;
 using FarmGame.Core.Grain;
 using FarmGame.Core.Routing;
 
 namespace FarmGame.Core.Simulation;
+
+/// <summary>A vehicle in line, and how much road there is between its place and the bin site.</summary>
+internal sealed record LinePlaceState(VehicleId Vehicle, double PlaceMetres);
+
+/// <summary>All there is to know about the bin site.</summary>
+internal sealed record BinSiteState(long StoredGrams, ValueList<LinePlaceState> Line);
 
 /// <summary>
 /// The farmyard's bin site: the grain stored there, and the line of vehicles that unload or wait for their turn
@@ -17,12 +24,20 @@ public sealed class BinSite
     private readonly BinSiteConfig _config;
     private readonly List<Member> _line = [];
 
-    internal BinSite(FarmSimulation farm, BinSiteConfig config) => (_farm, _config, Grain) = (farm, config, new GrainContainer(capacityGrams: null));
+    internal BinSite(FarmSimulation farm, BinSiteConfig config, long storedGrams = 0) => (_farm, _config, Grain) = (farm, config, new GrainContainer(capacityGrams: null, storedGrams));
 
-    internal BinSite(BinSite other, FarmSimulation farm)
+    internal BinSiteState ToState() => new(Grain.Grams, _line.Select(m => new LinePlaceState(m.Vehicle, m.PlaceMetres)).ToValueList());
+
+    /// <summary>Puts the vehicles back in line. They have to be there already.</summary>
+    /// <exception cref="InvalidDataException">One of them can't be in line.</exception>
+    internal void RestoreLine(ValueList<LinePlaceState> line)
     {
-        (_farm, _config, Grain) = (farm, other._config, new GrainContainer(other.Grain));
-        _line.AddRange(other._line);
+        foreach (var (id, placeMetres) in line)
+        {
+            if (IsInLine(id) || _farm.Vehicles.FirstOrDefault(v => v.Id == id)?.Unloading.Approach is not { } approach || !(placeMetres >= 0) || !double.IsFinite(placeMetres))
+                throw new InvalidDataException($"The place of {id} in line isn't possible.");
+            _line.Add(new Member(id, approach, placeMetres));
+        }
     }
 
     /// <summary>The grain stored here.</summary>

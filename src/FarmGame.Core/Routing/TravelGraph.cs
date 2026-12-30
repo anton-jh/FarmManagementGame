@@ -27,7 +27,7 @@ public sealed class TravelGraph
     private const ulong RightColumn = LeftColumn << 7;
 
     /// <summary>A stretch of road between two nodes. Its direction is a unit vector.</summary>
-    internal readonly record struct RoadStretch(int From, int To, double FromX, double FromY, double DirectionX, double DirectionY, double LengthPx);
+    internal readonly record struct RoadStretch(RoadSegmentId Id, int From, int To, double FromX, double FromY, double DirectionX, double DirectionY, double LengthPx);
 
     /// <summary>A place on a segment where the road goes on (its nodes) or a vehicle can turn into a field.</summary>
     internal readonly record struct RoadStop(double DistancePx, int Vertex);
@@ -60,6 +60,7 @@ public sealed class TravelGraph
     private readonly PixelSpans[] _ground;
     private readonly Dictionary<FieldId, int> _fieldIndex;
     private readonly FieldId[] _fieldIds;
+    private readonly Dictionary<RoadSegmentId, int> _segmentIndex;
 
     /// <summary>The map must be playable, so that everything a vehicle needs to reach can be reached.</summary>
     /// <param name="headlandMetres">How far from a field's edge its headland reaches.</param>
@@ -87,9 +88,12 @@ public sealed class TravelGraph
         var nodeIndex = nodes.Select((n, i) => (n, i)).ToDictionary(p => p.n, p => p.i);
         var segments = roads.Segments.Where(s => connected.Contains(s.From)).ToArray();
         Segments = segments.Select(s => Stretch(roads, nodeIndex, s)).ToArray();
+        _segmentIndex = Segments.Select((s, i) => (s.Id, i)).ToDictionary(p => p.Id, p => p.i);
         SegmentsAtNode = new int[NodeCount][];
         for (var n = 0; n < NodeCount; n++) SegmentsAtNode[n] = Enumerable.Range(0, Segments.Length).Where(s => Segments[s].From == n || Segments[s].To == n).ToArray();
-        Yard = PlaceOfNode(nodeIndex[map.Definition.Farmyards[0].Node]);
+        YardNode = nodeIndex[map.Definition.Farmyards[0].Node];
+        var (yardSegment, yardDistancePx) = StopAtNode(YardNode);
+        Yard = RoadAt(yardSegment, yardDistancePx);
 
         Accesses = FindAccesses(map.Definition, roads, segments, nodeIndex, width, height);
         Stops = Segments.Select((s, i) => StopsOn(s, i)).ToArray();
@@ -119,6 +123,9 @@ public sealed class TravelGraph
 
     /// <summary>Where the first farmyard sits on the road.</summary>
     internal RoadPlace Yard { get; }
+
+    /// <summary>The road node the first farmyard sits on.</summary>
+    internal int YardNode { get; }
 
     // The graph's vertices are numbered: road nodes, then accesses, then cells.
 
@@ -185,6 +192,21 @@ public sealed class TravelGraph
 
     private static double Distance(double fromX, double fromY, double toX, double toY) => Math.Sqrt((toX - fromX) * (toX - fromX) + (toY - fromY) * (toY - fromY));
 
+    /// <summary>A segment's index in <see cref="Segments"/>.</summary>
+    internal int IndexOf(RoadSegmentId segment) => _segmentIndex[segment];
+
+    internal RoadPlace RoadAt(int segment, double distancePx) => new(Segments[segment].Id, distancePx);
+
+    internal RoadPlace PlaceOf(Access access) => RoadAt(access.Segment, access.DistancePx);
+
+    /// <summary>Whether a vehicle can be at a place.</summary>
+    internal bool Has(Place place) => place switch
+    {
+        RoadPlace road => _segmentIndex.TryGetValue(road.Segment, out var segment) && road.DistancePx >= 0 && road.DistancePx <= Segments[segment].LengthPx,
+        GroundPlace ground => CellAt(ground.X, ground.Y) >= 0,
+        _ => false,
+    };
+
     internal (double X, double Y) PointOn(int segment, double distancePx)
     {
         var road = Segments[segment];
@@ -199,10 +221,10 @@ public sealed class TravelGraph
         return (start, [.. Enumerable.Range(0, Accesses.Length).OrderBy(a => Accesses[a].Cell).ThenBy(a => a)]);
     }
 
-    private RoadPlace PlaceOfNode(int node)
+    private (int Segment, double DistancePx) StopAtNode(int node)
     {
         var segment = SegmentsAtNode[node][0];
-        return new RoadPlace(segment, Segments[segment].From == node ? 0 : Segments[segment].LengthPx);
+        return (segment, Segments[segment].From == node ? 0 : Segments[segment].LengthPx);
     }
 
     /// <summary>The pixels and those beside, above and below them, within the tile.</summary>
@@ -361,7 +383,7 @@ public sealed class TravelGraph
         PixelPoint from = roads.Node(segment.From).Position, to = roads.Node(segment.To).Position;
         double dx = to.X - from.X, dy = to.Y - from.Y;
         var length = Math.Sqrt(dx * dx + dy * dy);
-        return new RoadStretch(nodeIndex[segment.From], nodeIndex[segment.To], from.X, from.Y, length > 0 ? dx / length : 0, length > 0 ? dy / length : 0, length);
+        return new RoadStretch(segment.Id, nodeIndex[segment.From], nodeIndex[segment.To], from.X, from.Y, length > 0 ? dx / length : 0, length > 0 ? dy / length : 0, length);
     }
 
     private Access[] FindAccesses(MapDefinition map, RoadNetwork roads, RoadSegment[] segments, Dictionary<RoadNodeId, int> nodeIndex, int width, int height)
@@ -390,22 +412,21 @@ public sealed class TravelGraph
         }
 
         // Explicit entrances lead to the field's nearest pixel, once for each cell a section reaches.
-        var segmentIndex = segments.Select((s, i) => (s.Id, i)).ToDictionary(p => p.Id, p => p.i);
         foreach (var entrance in map.Entrances)
         {
             if (!HasGround(entrance.Field)) continue;
             switch (entrance)
             {
                 case PointEntrance point when nodeIndex.TryGetValue(point.Node, out var node):
-                    var at = PlaceOfNode(node);
-                    accesses.Add(AccessFrom(at.Segment, at.DistancePx, entrance.Field));
+                    var (segmentAtNode, distanceAtNodePx) = StopAtNode(node);
+                    accesses.Add(AccessFrom(segmentAtNode, distanceAtNodePx, entrance.Field));
                     break;
-                case SectionEntrance section when segmentIndex.ContainsKey(section.Segments[0]):
+                case SectionEntrance section when _segmentIndex.ContainsKey(section.Segments[0]):
                     var reached = new HashSet<int>();
                     var path = ChainPath.Resolve(roads, section)!;
                     foreach (var (chainIndex, distancePx) in path.StopsBetween(section.StartMetres / MetresPerPixel, section.EndMetres / MetresPerPixel))
                     {
-                        var segment = segmentIndex[section.Segments[chainIndex]];
+                        var segment = _segmentIndex[section.Segments[chainIndex]];
                         var isForward = segments[segment].From == path.Nodes[chainIndex].Id;
                         var access = AccessFrom(segment, isForward ? distancePx : Segments[segment].LengthPx - distancePx, entrance.Field);
                         if (reached.Add(access.Cell)) accesses.Add(access);

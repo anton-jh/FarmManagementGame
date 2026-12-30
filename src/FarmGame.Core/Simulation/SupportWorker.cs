@@ -8,8 +8,8 @@ namespace FarmGame.Core.Simulation;
 /// </summary>
 internal sealed class SupportWorker(Vehicle vehicle, FarmSimulation farm)
 {
-    internal SupportWorker(SupportWorker other, Vehicle vehicle, FarmSimulation farm)
-        : this(vehicle, farm) => (Meets, StartMs) = (other.Meets, other.StartMs);
+    internal SupportWorker(Vehicle vehicle, FarmSimulation farm, VehicleId? meets, long startMs)
+        : this(vehicle, farm) => (Meets, StartMs) = (meets, startMs);
 
     /// <summary>The combine it is on its way to or stands at.</summary>
     public VehicleId? Meets { get; private set; }

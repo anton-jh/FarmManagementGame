@@ -1,10 +1,15 @@
+using System.Text.Json.Serialization;
 using FarmGame.Core.FieldWork;
 using FarmGame.Core.Ground;
+using FarmGame.Core.Serialization;
 
 namespace FarmGame.Core.Simulation;
 
 /// <summary>Jobs are numbered in the order they are added, across all fields.</summary>
+[JsonConverter(typeof(JobIdJsonConverter))]
 public readonly record struct JobId(int Value);
+
+internal sealed class JobIdJsonConverter() : NumberJsonConverter<JobId>("a job", number => new JobId(number), id => id.Value);
 
 /// <summary>When work on a job can start if there are jobs before it on the field.</summary>
 public enum JobStart
@@ -15,6 +20,9 @@ public enum JobStart
     /// <summary>Right away, on ground the job before it has finished (07, Following).</summary>
     Following,
 }
+
+/// <summary>All there is to know about a job, apart from what the vehicles on it have claimed.</summary>
+internal sealed record FieldJobState(JobId Id, JobStart Start, int FinishedPixels, StripLedgerState Unclaimed);
 
 /// <summary>One pass over a whole field, and how far it is (07, Queue and jobs). It outlives the vehicles that work on it.</summary>
 public sealed class FieldJob
@@ -27,10 +35,20 @@ public sealed class FieldJob
     {
     }
 
-    internal FieldJob(FieldJob other, FarmField field)
-        : this(other.Id, other.Start, field, new StripLedger(other._unclaimed)) => _finishedPixels = other._finishedPixels;
+    /// <exception cref="InvalidDataException">The state isn't possible on this field.</exception>
+    internal FieldJob(FieldJobState state, FarmField field, FieldLines lines)
+        : this(state.Id, state.Start, field, new StripLedger(lines, state.Unclaimed)) => _finishedPixels = state.FinishedPixels;
 
     private FieldJob(JobId id, JobStart start, FarmField field, StripLedger unclaimed) => (Id, Start, Field, _unclaimed) = (id, start, field, unclaimed);
+
+    internal FieldJobState ToState() => new(Id, Start, _finishedPixels, _unclaimed.ToState());
+
+    /// <exception cref="InvalidDataException">Some of the field is in two places or none.</exception>
+    internal void CheckGround()
+    {
+        var claimed = Field.Passes.Where(p => p.Job == this).Sum(p => p.ClaimedPixels);
+        if (_finishedPixels < 0 || (long)_finishedPixels + _unclaimed.PixelCount + claimed != Field.PixelCount) throw new InvalidDataException($"The ground of job {Id.Value} doesn't add up to its field.");
+    }
 
     public JobId Id { get; }
 

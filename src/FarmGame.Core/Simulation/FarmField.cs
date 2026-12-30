@@ -2,6 +2,7 @@ using FarmGame.Core.Collections;
 using FarmGame.Core.FieldWork;
 using FarmGame.Core.Ground;
 using FarmGame.Core.Maps;
+using FarmGame.Core.Maps.Content;
 
 namespace FarmGame.Core.Simulation;
 
@@ -20,6 +21,11 @@ internal enum NextStrip
     NoneLeft,
 }
 
+/// <summary>All there is to know about a field, apart from its ground.</summary>
+/// <param name="GrownMs">When it has grown into <paramref name="GrowsInto"/>. Null if it doesn't grow, and so is the other.</param>
+/// <param name="Passes">In the order they started.</param>
+internal sealed record FarmFieldState(FieldId Id, GroundCover? GrowsInto, long? GrownMs, ValueList<FieldJobState> Jobs, ValueList<FieldPassState> Passes);
+
 /// <summary>A field during a game: its jobs, and what grows on it. Its ground belongs to the pixels.</summary>
 public sealed class FarmField : IEventHandler
 {
@@ -28,29 +34,36 @@ public sealed class FarmField : IEventHandler
     private readonly ValueList<GrowthRule> _growthRules;
     private readonly List<FieldJob> _jobs = [];
     private readonly List<FieldPass> _passes = [];
-    private GrowthRule? _growth;
 
-    internal FarmField(FarmSimulation farm, FieldPixels pixels, GroundCover startCover, ValueList<GrowthRule> growthRules)
+    private FarmField(FarmSimulation farm, LandField land, ValueList<GrowthRule> growthRules) => (_farm, Pixels, _lines, _growthRules) = (farm, land.Pixels, land.Lines, growthRules);
+
+    internal FarmField(FarmSimulation farm, LandField land, ValueList<GrowthRule> growthRules, GroundCover startCover)
+        : this(farm, land, growthRules)
     {
-        _farm = farm;
-        Pixels = pixels;
-        _lines = new FieldLines(pixels.Pixels, WorkDirection.For(pixels.Field), farm.World.MetresPerPixel, farm.World.WidthPx);
-        _growthRules = growthRules;
         _farm.Ground.Set(_lines.Cells, startCover);
         StartGrowth(0);
     }
 
-    internal FarmField(FarmField other, FarmSimulation farm)
+    /// <summary>The farm's implements have to be there already.</summary>
+    /// <exception cref="InvalidDataException">The state isn't possible on this field.</exception>
+    internal FarmField(FarmSimulation farm, LandField land, ValueList<GrowthRule> growthRules, FarmFieldState state)
+        : this(farm, land, growthRules)
     {
-        _farm = farm;
-        Pixels = other.Pixels;
-        _lines = other._lines;
-        _growthRules = other._growthRules;
-        _growth = other._growth;
-        _jobs.AddRange(other._jobs.Select(j => new FieldJob(j, this)));
-        _passes.AddRange(other._passes.Select(p => new FieldPass(p, _jobs[other._jobs.IndexOf(p.Job)], farm.Ground)));
-        if (other.GrownMs is { } grownMs) _farm.Events.Schedule(grownMs, this);
+        if (state.Id != land.Pixels.Field.Id) throw new InvalidDataException($"There is {state.Id} where {land.Pixels.Field.Id} should be.");
+        if (state.GrowsInto is null != state.GrownMs is null || state.GrowsInto == GroundCover.Unfarmed || state.GrownMs < farm.NowMs) throw new InvalidDataException($"The growth on {state.Id} isn't possible.");
+        GrowsInto = state.GrowsInto;
+        _jobs.AddRange(state.Jobs.Select(j => new FieldJob(j, this, _lines)));
+        foreach (var pass in state.Passes)
+        {
+            var implements = pass.Implements.Select(i => farm.Implement(i)?.Implement).ToList();
+            if (Job(pass.Job) is not { } job || implements.Count == 0 || implements.Any(i => i?.Work is null)) throw new InvalidDataException($"Work on {state.Id} has no job or no implements that can do it.");
+            _passes.Add(new FieldPass(pass, job, new WorkingImplements(implements!), _lines, farm.Ground));
+        }
+        foreach (var job in _jobs) job.CheckGround();
+        if (state.GrownMs is { } grownMs) _farm.Events.Schedule(grownMs, this);
     }
+
+    internal FarmFieldState ToState() => new(Pixels.Field.Id, GrowsInto, GrownMs, _jobs.Select(j => j.ToState()).ToValueList(), _passes.Select(p => p.ToState()).ToValueList());
 
     public FieldPixels Pixels { get; }
 
@@ -67,7 +80,7 @@ public sealed class FarmField : IEventHandler
     internal FieldLines Lines => _lines;
 
     /// <summary>What the field is growing into, if it is.</summary>
-    public GroundCover? GrowsInto => _growth?.Becomes;
+    public GroundCover? GrowsInto { get; private set; }
 
     /// <summary>When the field has grown, if it is growing.</summary>
     public long? GrownMs => _farm.Events.NextMs(this);
@@ -177,8 +190,8 @@ public sealed class FarmField : IEventHandler
     {
         var isWorked = false;
         foreach (var pass in _passes) isWorked |= pass.BringUpToDate(nowMs, _farm.Vehicle(pass.Vehicle).Tank);
-        if (!isWorked || _growth is null) return;
-        _growth = null;
+        if (!isWorked || GrowsInto is null) return;
+        GrowsInto = null;
         _farm.Events.Cancel(this);
     }
 
@@ -186,9 +199,9 @@ public sealed class FarmField : IEventHandler
     void IEventHandler.Handle(long nowMs)
     {
         BringUpToDate(nowMs);
-        if (_growth is null) return;
-        _farm.Ground.Set(_lines.Cells, _growth.Becomes);
-        _growth = null;
+        if (GrowsInto is not { } grown) return;
+        _farm.Ground.Set(_lines.Cells, grown);
+        GrowsInto = null;
         StartGrowth(nowMs);
         WakeWaiting();
     }
@@ -291,13 +304,13 @@ public sealed class FarmField : IEventHandler
     /// <summary>Growth starts once the whole field has the same cover.</summary>
     private void StartGrowth(long nowMs)
     {
-        if (_growth is not null || PixelCount == 0) return;
+        if (GrowsInto is not null || PixelCount == 0) return;
         var ground = _farm.Ground.Cells;
         var cover = ground[_lines.Cells[0]];
         if (_growthRules.FirstOrDefault(r => r.From == cover) is not { } rule) return;
         foreach (var cell in _lines.Cells)
             if (ground[cell] != cover) return;
-        _growth = rule;
+        GrowsInto = rule.Becomes;
         _farm.Events.Schedule(nowMs + (long)Math.Ceiling(rule.Hours * 3_600_000), this);
     }
 }

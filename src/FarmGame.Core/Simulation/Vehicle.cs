@@ -1,17 +1,23 @@
+using System.Text.Json.Serialization;
+using FarmGame.Core.Collections;
 using FarmGame.Core.Routing;
 using FarmGame.Core.FieldWork;
 using FarmGame.Core.Grain;
 using FarmGame.Core.Maps;
 using FarmGame.Core.Maps.Content;
+using FarmGame.Core.Serialization;
 
 namespace FarmGame.Core.Simulation;
 
 /// <summary>A vehicle's place among all that have come to the farm, counted from 1.</summary>
+[JsonConverter(typeof(VehicleIdJsonConverter))]
 public readonly record struct VehicleId(int Value) : IComparable<VehicleId>
 {
     public int CompareTo(VehicleId other) => Value.CompareTo(other.Value);
     public override string ToString() => $"vehicle {Value}";
 }
+
+internal sealed class VehicleIdJsonConverter() : NumberJsonConverter<VehicleId>("a vehicle", number => new VehicleId(number), id => id.Value);
 
 /// <summary>
 /// A vehicle with its implements and its queue of steps (07, Queue and jobs). It does the first step in the queue and
@@ -49,24 +55,72 @@ public sealed class Vehicle : IEventHandler
         Activity = new Standing(farm.NowMs, null, null);
     }
 
-    internal Vehicle(Vehicle other, FarmSimulation farm)
-        : this(farm, other.Id, other.Name, other.Type, other.Mounted, other._pose, other._place, other._tank is { } tank ? tank with { Grain = new GrainContainer(tank.Grain) } : null)
+    /// <summary>The farm's fields and implements have to be there already.</summary>
+    /// <exception cref="InvalidDataException">The state isn't possible on this farm.</exception>
+    internal Vehicle(FarmSimulation farm, VehicleId id, string name, VehicleType type, VehicleState state, VehicleTank? tank)
+        : this(farm, id, name, type, Mount(farm, id, type, state.Mounted), state.Pose, state.Place, tank)
     {
-        _queue = new StepQueue(other._queue, farm);
-        _isAtChosenSpot = other._isAtChosenSpot;
-        Support = new SupportWorker(other.Support, this, farm);
-        Unloading = new UnloadWorker(other.Unloading, this, farm);
-        Activity = other.Activity switch
+        if (!_pose.IsPossible || !farm.TravelGraph.Has(_place)) throw new InvalidDataException($"The place of {id} isn't possible.");
+        foreach (var step in state.Steps) farm.Check(step);
+        _queue = new StepQueue(farm, state.Steps);
+        _isAtChosenSpot = state.IsAtChosenSpot;
+        Support = new SupportWorker(this, farm, state.Meets, state.SupportSinceMs);
+        Unloading = new UnloadWorker(this, farm, state.UnloadsBy is { } way ? new Approach(new Route(way, farm.TravelGraph), farm.TravelGraph) : null);
+        Activity = Restore(state.Activity);
+        if (state.NextEventMs is { } nextMs && nextMs >= farm.NowMs) farm.Events.Schedule(nextMs, this);
+        else if (state.NextEventMs is not null || Activity is not (Standing or InLine)) throw new InvalidDataException($"What {id} does never ends or has ended already.");
+    }
+
+    internal VehicleState ToState()
+    {
+        if (Activity.Step != Steps.FirstOrDefault()) throw new InvalidOperationException($"{Name} doesn't do its first step.");
+        return new VehicleState(
+            Type.Id, _pose, _place, _isAtChosenSpot, Tank?.Grams, Mounted.Items.Select(i => new MountedState(i.Implement.Id, i.Place)).ToValueList(), [.. Steps],
+            Activity.ToState(), _farm.Events.NextMs(this), Support.Meets, Support.StartMs, Unloading.Approach?.Route.ToState());
+    }
+
+    private static MountedImplements Mount(FarmSimulation farm, VehicleId id, VehicleType type, ValueList<MountedState> mounted)
+    {
+        var result = new MountedImplements(type.MountPoints);
+        foreach (var (implementId, place) in mounted)
         {
-            Emptying emptying => emptying with
-            {
-                Transfer = new GrainTransfer(emptying.Transfer, emptying.From is { } from ? farm.Implement(from)!.Load! : Tank!, emptying.Into is { } into ? farm.Implement(into)!.Load! : farm.BinSite.Grain),
-                Pass = emptying.Pass is { } paused ? Own(paused) : null,
-            },
-            { Pass: { } pass } => other.Activity with { Pass = Own(pass) },
-            _ => other.Activity,
-        };
-        if (other._farm.Events.NextMs(other) is { } nextMs) _farm.Events.Schedule(nextMs, this);
+            if (farm.Implement(implementId) is not { LeftAt: null, Implement: var implement } || farm.HolderOf(implementId) is not null || result.Has(implementId) || result.At(place) is not null || !result.PlacesFor(implement).Contains(place))
+                throw new InvalidDataException($"The implement '{implementId}' can't be attached to {id}.");
+            result = result.With(implement, place);
+        }
+        return result;
+    }
+
+    /// <summary>What it does, for its first step and with its work on a field if it has any.</summary>
+    private Activity Restore(ActivityState state)
+    {
+        var step = Steps.FirstOrDefault();
+        var pass = _farm.Fields.SelectMany(f => f.Passes).SingleOrDefault(p => p.Vehicle == Id);
+        if (pass is not null && !(step is WorkField work && work.Job == pass.Job.Id && work.Field == pass.Job.Field.Pixels.Field.Id)) throw Impossible();
+        pass?.CheckVehicle(Tank, state is WorkingState, _farm.NowMs);
+        switch (state)
+        {
+            case StandingState standing when standing.Reason is null == step is null:
+                if (standing.Reason is WaitReason.TankFull or WaitReason.TrailerComing != standing.GrainWaitsSinceMs is not null) throw Impossible();
+                return new Standing(state.StartMs, step, standing.Reason, pass, standing.PlayerKnows) { GrainWaitsSinceMs = standing.GrainWaitsSinceMs };
+            case DrivingState driving when (driving.ToTrailer is not { } to || _farm.Implement(to)?.Load is not null && step is WorkField) && (!Unloading.IsUnderWay || step is not null):
+                return new Driving(state.StartMs, step, new Route(driving.Route, _farm.TravelGraph), pass, driving.ToTrailer);
+            case InLineState line when step is not null && Unloading.Approach is { } approach && line.SpeedKmPerHour > 0 && line.ToMetres >= 0 && line.FromMetres >= line.ToMetres && double.IsFinite(line.FromMetres + line.SpeedKmPerHour):
+                return new InLine(state.StartMs, step, approach, line.FromMetres, line.ToMetres, line.MovesMs, line.SpeedKmPerHour);
+            case WorkingState when step is not null && pass is not null:
+                return new Working(state.StartMs, step, pass);
+            case ChangingImplementState changing when step is AttachImplement or DetachImplement or DetachInPlace or LeaveImplement:
+                return new ChangingImplement(state.StartMs, step, changing.EndMs);
+            case EmptyingState emptying when step is not null && (step is WorkField || Unloading.IsUnderWay):
+                var from = emptying.From is { } trailer ? Mounted.Has(trailer) ? _farm.Implement(trailer)!.Load : null : Tank;
+                var into = emptying.Into is { } other ? _farm.Implement(other)?.Load : _farm.BinSite.Grain;
+                if (from is null || into is null || from == into) throw Impossible();
+                return new Emptying(state.StartMs, step, new GrainTransfer(emptying.Transfer, from, into), pass, emptying.From, emptying.Into);
+            default:
+                throw Impossible();
+        }
+
+        InvalidDataException Impossible() => new($"What {Id} does isn't possible.");
     }
 
     public VehicleId Id { get; }
@@ -555,9 +609,6 @@ public sealed class Vehicle : IEventHandler
         Activity = standing with { PlayerKnows = true };
         _farm.Raise(AlertKind.Blocked, this, field);
     }
-
-    /// <summary>What a pass of the simulation this one was copied from is here.</summary>
-    private FieldPass Own(FieldPass pass) => _farm.Field(pass.Job.Field.Pixels.Field.Id)!.Passes.First(p => p.Vehicle == Id);
 
     /// <summary>Drives on in line. To everybody else it is still doing the same.</summary>
     /// <param name="arrivesMs">When it is at the bin site, if it is its turn.</param>

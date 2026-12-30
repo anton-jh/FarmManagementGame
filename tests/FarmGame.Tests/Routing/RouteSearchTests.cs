@@ -153,7 +153,7 @@ public sealed class RouteSearchTests
     {
         if (graph.CellOf(vertex) is var cell and >= 0) return new GroundPlace(graph.Cells[cell].X, graph.Cells[cell].Y);
         var segment = Array.FindIndex(graph.Stops, stops => stops.Any(s => s.Vertex == vertex));
-        return new RoadPlace(segment, graph.Stops[segment].First(s => s.Vertex == vertex).DistancePx);
+        return graph.RoadAt(segment, graph.Stops[segment].First(s => s.Vertex == vertex).DistancePx);
     }
 
     /// <summary>What it costs to go from each vertex straight to each of the ones next to it.</summary>

@@ -1,8 +1,11 @@
+using System.Text.Json.Serialization;
 using FarmGame.Core.Collections;
 using FarmGame.Core.Grain;
+using FarmGame.Core.Serialization;
 
 namespace FarmGame.Core.FieldWork;
 
+[JsonConverter(typeof(ImplementIdJsonConverter))]
 public readonly record struct ImplementId(string Value)
 {
     public override string ToString() => Value;
@@ -26,3 +29,5 @@ public sealed record Implement(ImplementId Id, string Name, ImplementType Type)
     /// <inheritdoc cref="ImplementType.Offers"/>
     public ValueList<MountPoint>? Offers => Type.Offers;
 }
+
+internal sealed class ImplementIdJsonConverter() : WordJsonConverter<ImplementId>("an implement", word => new ImplementId(word), id => id.Value);

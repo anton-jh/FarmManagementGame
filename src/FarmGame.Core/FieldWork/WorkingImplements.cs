@@ -1,3 +1,4 @@
+using FarmGame.Core.Collections;
 using FarmGame.Core.Ground;
 
 namespace FarmGame.Core.FieldWork;
@@ -29,7 +30,9 @@ public sealed class WorkingImplements
     /// <param name="implements">Those that don't work the ground, such as a trailer, are left out.</param>
     public WorkingImplements(IReadOnlyList<Implement> implements)
     {
-        _implements = implements.Where(i => i.Work is not null).Select(i => (i.Kind, i.Work!)).ToList();
+        var working = implements.Where(i => i.Work is not null).ToList();
+        Ids = working.Select(i => i.Id).ToValueList();
+        _implements = working.Select(i => (i.Kind, i.Work!)).ToList();
         if (_implements.Count == 0) throw new ArgumentException("Nothing can't work.", nameof(implements));
         for (var start = 0; start < CoverCount; start++) Follow(start);
 
@@ -37,6 +40,9 @@ public sealed class WorkingImplements
         var speed = _implements.Min(i => i.Work.SpeedKmPerHour);
         Settings = new PassSettings(_implements.Min(i => i.Work.WorkingWidthMetres), speed, Math.Min(speed, _implements.Max(i => i.Work.MinSpeedKmPerHour)), _implements.Max(i => i.Work.TurnSeconds));
     }
+
+    /// <summary>From front to back.</summary>
+    public ValueList<ImplementId> Ids { get; }
 
     public PassSettings Settings { get; }
 

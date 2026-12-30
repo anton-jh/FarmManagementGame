@@ -1,6 +1,12 @@
+using FarmGame.Core.Collections;
 using FarmGame.Core.Ground;
 
 namespace FarmGame.Core.FieldWork;
+
+/// <summary>All there is to know about the unclaimed ground of a job.</summary>
+/// <param name="NewFrom">Where the ground that was never claimed starts.</param>
+/// <param name="GivenBack">In order across the field, then along it.</param>
+internal sealed record StripLedgerState(long NewFrom, ValueList<StripArea> GivenBack);
 
 /// <summary>
 /// The ground of a job that no vehicle has claimed (07, Claiming ground). It is handed out strip by strip across the
@@ -31,6 +37,26 @@ internal sealed class StripLedger
         (_lines, _newFrom, PixelCount) = (other._lines, other._newFrom, other.PixelCount);
         _givenBack.AddRange(other._givenBack);
     }
+
+    /// <exception cref="InvalidDataException">The state isn't possible on this field.</exception>
+    public StripLedger(FieldLines lines, StripLedgerState state)
+    {
+        var whole = lines.Whole;
+        (_lines, _newFrom) = (lines, state.NewFrom);
+        if (_newFrom < whole.AcrossFrom || _newFrom > whole.AcrossTo) throw new InvalidDataException("A job's new ground isn't on its field.");
+        foreach (var area in state.GivenBack)
+        {
+            if (area.AcrossFrom < whole.AcrossFrom || area.AcrossFrom >= area.AcrossTo || area.AcrossTo > _newFrom || area.AlongFrom < whole.AlongFrom || area.AlongFrom >= area.AlongTo || area.AlongTo > whole.AlongTo)
+                throw new InvalidDataException("Ground given back to a job isn't on its field.");
+            if (_givenBack.Count > 0 && (_givenBack[^1].AcrossFrom, _givenBack[^1].AlongFrom).CompareTo((area.AcrossFrom, area.AlongFrom)) >= 0)
+                throw new InvalidDataException("Ground given back to a job isn't in order.");
+            _givenBack.Add(area);
+            PixelCount += PixelsIn(area);
+        }
+        PixelCount += lines.Between(_newFrom, whole.AcrossTo).Length;
+    }
+
+    public StripLedgerState ToState() => new(_newFrom, [.. _givenBack]);
 
     /// <summary>How many pixels there are to claim.</summary>
     public int PixelCount { get; private set; }
@@ -143,6 +169,14 @@ internal sealed class StripLedger
         var rest = _givenBack[0] with { AcrossFrom = area.AcrossTo };
         if (HasPixels(rest)) _givenBack[0] = rest;
         else _givenBack.RemoveAt(0);
+    }
+
+    private int PixelsIn(StripArea area)
+    {
+        var count = 0;
+        foreach (var cell in _lines.Between(area.AcrossFrom, area.AcrossTo))
+            if (IsAlong(area, cell)) count++;
+        return count;
     }
 
     private bool HasPixels(StripArea area)

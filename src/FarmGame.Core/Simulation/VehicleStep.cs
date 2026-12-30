@@ -1,13 +1,31 @@
+using System.Text.Json.Serialization;
 using FarmGame.Core.Collections;
 using FarmGame.Core.FieldWork;
 using FarmGame.Core.Maps.Content;
+using FarmGame.Core.Serialization;
 
 namespace FarmGame.Core.Simulation;
 
 /// <summary>Steps are numbered in the order they are added, across all vehicles.</summary>
+[JsonConverter(typeof(StepIdJsonConverter))]
 public readonly record struct StepId(int Value);
 
+internal sealed class StepIdJsonConverter() : NumberJsonConverter<StepId>("a step", number => new StepId(number), id => id.Value);
+
 /// <summary>Something a vehicle is to do. Its queue of steps is what the player plans.</summary>
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]
+[JsonDerivedType(typeof(WorkField), "workField")]
+[JsonDerivedType(typeof(DriveToFarmyard), "driveToFarmyard")]
+[JsonDerivedType(typeof(AttachImplement), "attachImplement")]
+[JsonDerivedType(typeof(DetachImplement), "detachImplement")]
+[JsonDerivedType(typeof(DetachInPlace), "detachInPlace")]
+[JsonDerivedType(typeof(WaitUntil), "waitUntil")]
+[JsonDerivedType(typeof(WaitForJob), "waitForJob")]
+[JsonDerivedType(typeof(EmptyAtFarmyard), "emptyAtFarmyard")]
+[JsonDerivedType(typeof(LeaveImplement), "leaveImplement")]
+[JsonDerivedType(typeof(DriveToSpot), "driveToSpot")]
+[JsonDerivedType(typeof(WaitForTrailer), "waitForTrailer")]
+[JsonDerivedType(typeof(SupportJob), "supportJob")]
 public abstract record VehicleStep(StepId Id);
 
 /// <summary>Work on a job until there is no ground left to claim, with everything attached except what is switched off for this step.</summary>

@@ -9,14 +9,14 @@ namespace FarmGame.Core.Simulation;
 /// </summary>
 internal sealed class UnloadWorker(Vehicle vehicle, FarmSimulation farm)
 {
-    /// <summary>The road it comes by, from when it sets off until it is done.</summary>
-    private Approach? _approach;
+    internal UnloadWorker(Vehicle vehicle, FarmSimulation farm, Approach? approach)
+        : this(vehicle, farm) => Approach = approach;
 
-    internal UnloadWorker(UnloadWorker other, Vehicle vehicle, FarmSimulation farm)
-        : this(vehicle, farm) => _approach = other._approach;
+    /// <summary>The road it comes by, from when it sets off until it is done.</summary>
+    public Approach? Approach { get; private set; }
 
     /// <summary>Whether it is on its way to unload, waits for its turn or unloads.</summary>
-    public bool IsUnderWay => _approach is not null;
+    public bool IsUnderWay => Approach is not null;
 
     private bool IsInLine => farm.BinSite.IsInLine(vehicle.Id);
 
@@ -24,7 +24,7 @@ internal sealed class UnloadWorker(Vehicle vehicle, FarmSimulation farm)
     public void Begin(VehicleStep step, long nowMs)
     {
         var route = vehicle.RouteToYard(nowMs);
-        _approach = new Approach(route, farm.TravelGraph);
+        Approach = new Approach(route, farm.TravelGraph);
         vehicle.Drive(step, route, null, nowMs);
         farm.BinSite.Expect();
     }
@@ -33,7 +33,7 @@ internal sealed class UnloadWorker(Vehicle vehicle, FarmSimulation farm)
     public void Reset()
     {
         if (!IsUnderWay) return;
-        _approach = null;
+        Approach = null;
         farm.BinSite.Leave(vehicle.Id);
     }
 
@@ -41,7 +41,7 @@ internal sealed class UnloadWorker(Vehicle vehicle, FarmSimulation farm)
     /// <returns>Whether it is done.</returns>
     public bool GoOn(long nowMs)
     {
-        if (!IsInLine) farm.BinSite.Join(vehicle.Id, _approach!);
+        if (!IsInLine) farm.BinSite.Join(vehicle.Id, Approach!);
         var step = vehicle.Activity.Step!;
         if (vehicle.Activity is Driving driving)
         {
@@ -52,9 +52,9 @@ internal sealed class UnloadWorker(Vehicle vehicle, FarmSimulation farm)
             }
             if (!IsItsTurn)
             {
-                var leftMetres = _approach!.LeftAt(nowMs - driving.StartMs);
+                var leftMetres = Approach!.LeftAt(nowMs - driving.StartMs);
                 vehicle.Stop(nowMs);
-                vehicle.Begin(new InLine(nowMs, step, _approach, leftMetres, leftMetres, nowMs, vehicle.Speeds.RoadKmPerHour), null);
+                vehicle.Begin(new InLine(nowMs, step, Approach, leftMetres, leftMetres, nowMs, vehicle.Speeds.RoadKmPerHour), null);
                 return false;
             }
         }
@@ -75,7 +75,7 @@ internal sealed class UnloadWorker(Vehicle vehicle, FarmSimulation farm)
     private bool IsItsTurn => farm.BinSite.PlaceOf(vehicle.Id) == 0;
 
     /// <summary>When it joins the line, or gets to its place if it has one.</summary>
-    private long NextMs(Driving driving) => driving.StartMs + _approach!.MsAt(IsInLine ? farm.BinSite.PlaceOf(vehicle.Id) : farm.BinSite.JoinsAtMetres(_approach));
+    private long NextMs(Driving driving) => driving.StartMs + Approach!.MsAt(IsInLine ? farm.BinSite.PlaceOf(vehicle.Id) : farm.BinSite.JoinsAtMetres(Approach));
 
     /// <summary>Drives on to its place. If that is at the bin site, it unloads when it arrives. It never backs up: with its place behind it or further back than its road goes, it stays where it is.</summary>
     private void MoveUp(InLine waiting, long nowMs)

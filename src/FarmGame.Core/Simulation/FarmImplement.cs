@@ -7,14 +7,17 @@ namespace FarmGame.Core.Simulation;
 /// <summary>Somewhere on a field where something stands. Work there has to stop for it (07, Blocking).</summary>
 public sealed record FieldSpot(FieldId Field, VehiclePose Pose);
 
+/// <summary>All there is to know about an implement. Its number comes from the ones of its type before it.</summary>
+/// <param name="LoadGrams">Null if it isn't a trailer.</param>
+internal sealed record FarmImplementState(ImplementTypeId Type, long? LoadGrams, FieldSpot? LeftAt);
+
 /// <summary>An implement the farm has, and where it is while no vehicle has it. A vehicle that has attached it knows so itself.</summary>
 public sealed class FarmImplement
 {
     /// <param name="load">What it carries, if it is a trailer.</param>
     internal FarmImplement(Implement implement, GrainContainer? load) => (Implement, Load) = (implement, load);
 
-    internal FarmImplement(FarmImplement other)
-        : this(other.Implement, other.Load is { } load ? new GrainContainer(load) : null) => LeftAt = other.LeftAt;
+    internal FarmImplementState ToState() => new(Implement.Type.Id, Load?.Grams, LeftAt);
 
     public Implement Implement { get; }
 

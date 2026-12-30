@@ -1,5 +1,8 @@
 namespace FarmGame.Core.FieldWork;
 
+/// <summary>All there is to know about a turn.</summary>
+internal sealed record TurnState(VehiclePose From, VehiclePose To, double ReachPx, long DurationMs);
+
 /// <summary>
 /// The way from the end of one strip to the start of the next: a cubic Bézier curve that leaves and arrives straight.
 /// Times are milliseconds from its start.
@@ -23,6 +26,15 @@ public sealed class Turn
         var furtherMetres = Math.Max(0, Math.Sqrt(dx * dx + dy * dy) * metresPerPixel - settings.WidthMetres);
         DurationMs = (long)Math.Ceiling(settings.TurnSeconds * 1000 + furtherMetres * 3600 / drivingKmPerHour);
     }
+
+    /// <exception cref="InvalidDataException">The state isn't possible.</exception>
+    internal Turn(TurnState state)
+    {
+        (_from, _to, _reachPx, DurationMs) = (state.From, state.To, state.ReachPx, state.DurationMs);
+        if (!_from.IsPossible || !_to.IsPossible || !double.IsFinite(_reachPx) || DurationMs <= 0) throw new InvalidDataException("A turn isn't possible.");
+    }
+
+    internal TurnState ToState() => new(_from, _to, _reachPx, DurationMs);
 
     public long DurationMs { get; }
 

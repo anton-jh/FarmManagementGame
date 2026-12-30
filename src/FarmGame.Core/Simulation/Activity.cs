@@ -7,7 +7,10 @@ namespace FarmGame.Core.Simulation;
 /// <summary>What a vehicle is doing right now.</summary>
 /// <param name="Step">The step it is doing this for, or null if its queue is empty.</param>
 /// <param name="Pass">Its part in the work on a field, from the moment it has claimed ground there.</param>
-public abstract record Activity(long StartMs, VehicleStep? Step, FieldPass? Pass);
+public abstract record Activity(long StartMs, VehicleStep? Step, FieldPass? Pass)
+{
+    internal abstract ActivityState ToState();
+}
 
 /// <summary>What keeps a vehicle from its step.</summary>
 public enum WaitReason
@@ -72,6 +75,8 @@ public sealed record Standing(long StartMs, VehicleStep? Step, WaitReason? Reaso
 {
     /// <summary>Since when its grain waits for a trailer, or null if that isn't what it waits for. A new reason to wait for one doesn't change it.</summary>
     internal long? GrainWaitsSinceMs { get; init; }
+
+    internal override ActivityState ToState() => new StandingState(StartMs, Reason, PlayerKnows, GrainWaitsSinceMs);
 }
 
 /// <summary>Driving somewhere without working.</summary>
@@ -80,6 +85,8 @@ public sealed record Standing(long StartMs, VehicleStep? Step, WaitReason? Reaso
 public sealed record Driving(long StartMs, VehicleStep? Step, Route Route, FieldPass? Pass, ImplementId? ToTrailer = null) : Activity(StartMs, Step, Pass)
 {
     public long EndMs => StartMs + Route.DurationMs;
+
+    internal override ActivityState ToState() => new DrivingState(StartMs, Route.ToState(), ToTrailer);
 }
 
 /// <summary>In line for the bin site: standing, or moving up on the road. Its place is told in metres of road that are left.</summary>
@@ -110,17 +117,28 @@ public sealed record InLine : Activity
 
     /// <summary>How much road is left.</summary>
     internal double LeftAt(long nowMs) => nowMs >= ArrivesMs ? ToMetres : Math.Max(ToMetres, FromMetres - (nowMs - MovesMs) * SpeedKmPerHour / 3600);
+
+    internal override ActivityState ToState() => new InLineState(StartMs, FromMetres, ToMetres, MovesMs, SpeedKmPerHour);
 }
 
 /// <summary>Working on a job, one strip after another.</summary>
-public sealed record Working(long StartMs, VehicleStep Step, FieldPass Pass) : Activity(StartMs, Step, Pass);
+public sealed record Working(long StartMs, VehicleStep Step, FieldPass Pass) : Activity(StartMs, Step, Pass)
+{
+    internal override ActivityState ToState() => new WorkingState(StartMs);
+}
 
 /// <summary>Standing while an implement is attached or detached. The change is made at the end.</summary>
 /// <param name="Step">An <see cref="AttachImplement"/>, a <see cref="DetachImplement"/>, a <see cref="DetachInPlace"/> or a <see cref="LeaveImplement"/>.</param>
-public sealed record ChangingImplement(long StartMs, VehicleStep Step, long EndMs) : Activity(StartMs, Step, null);
+public sealed record ChangingImplement(long StartMs, VehicleStep Step, long EndMs) : Activity(StartMs, Step, null)
+{
+    internal override ActivityState ToState() => new ChangingImplementState(StartMs, EndMs);
+}
 
 /// <summary>Standing while its grain runs out.</summary>
 /// <param name="Pass">The work it goes on with after that, if there is any.</param>
 /// <param name="From">The trailer it empties, or null for its own tank.</param>
 /// <param name="Into">The trailer it empties into, or null for the farmyard's bin site.</param>
-public sealed record Emptying(long StartMs, VehicleStep Step, GrainTransfer Transfer, FieldPass? Pass, ImplementId? From, ImplementId? Into) : Activity(StartMs, Step, Pass);
+public sealed record Emptying(long StartMs, VehicleStep Step, GrainTransfer Transfer, FieldPass? Pass, ImplementId? From, ImplementId? Into) : Activity(StartMs, Step, Pass)
+{
+    internal override ActivityState ToState() => new EmptyingState(StartMs, Transfer.ToState(), From, Into);
+}

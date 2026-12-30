@@ -18,6 +18,7 @@ internal sealed record BusyFarm(int Copies, int VehiclesPerJob, int JobsPerField
 {
     private const int JobsEach = 12;
     private const double Hours = 12;
+    private const int CopiesMeasured = 40;
     private const long HourMs = 3_600_000;
 
     /// <summary>What one frame advances at 60 frames per second and the highest speed, 1 day per second.</summary>
@@ -44,8 +45,12 @@ internal sealed record BusyFarm(int Copies, int VehiclesPerJob, int JobsPerField
             longestMs = Math.Max(longestMs, ms);
             working += farm.Vehicles.Count(v => v.Activity is Working);
         }
+        // Every order the player gives makes one.
+        var copies = Stopwatch.StartNew();
+        for (var i = 0; i < CopiesMeasured; i++) farm.Copy();
+        var copyMs = copies.Elapsed.TotalMilliseconds / CopiesMeasured;
         return string.Create(CultureInfo.InvariantCulture,
-            $"{farm.Vehicles.Count,3} vehicles, {VehiclesPerJob} on each job, up to {JobsPerField} jobs in a row on a field{(HasSupport ? ", with support" : "")}{(HasChasers ? ", others right behind the harvests" : "")}: {Hours} in-game hours {totalMs:0} ms, longest frame {longestMs:0} ms, forecast {forecast.Elapsed.TotalMilliseconds:0} ms ({working / frames:0.0} vehicles working on average)");
+            $"{farm.Vehicles.Count,3} vehicles, {VehiclesPerJob} on each job, up to {JobsPerField} jobs in a row on a field{(HasSupport ? ", with support" : "")}{(HasChasers ? ", others right behind the harvests" : "")}: {Hours} in-game hours {totalMs:0} ms, longest frame {longestMs:0} ms, forecast {forecast.Elapsed.TotalMilliseconds:0} ms, copy {copyMs:0.0} ms ({working / frames:0.0} vehicles working on average)");
     }
 
     /// <summary>Two combines and three tractors with enough implements for them, as many times as there are copies.</summary>

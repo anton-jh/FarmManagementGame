@@ -6,7 +6,13 @@ public sealed class GrainContainer
     /// <param name="capacityGrams">Null if there is no limit.</param>
     internal GrainContainer(long? capacityGrams) => CapacityGrams = capacityGrams;
 
-    internal GrainContainer(GrainContainer other) => (CapacityGrams, Grams) = (other.CapacityGrams, other.Grams);
+    /// <exception cref="InvalidDataException">There is more in it than it holds, or less than nothing.</exception>
+    internal GrainContainer(long? capacityGrams, long grams)
+        : this(capacityGrams)
+    {
+        if (grams < 0 || grams > (capacityGrams ?? long.MaxValue)) throw new InvalidDataException($"A tank or trailer holds {grams} g, but has room for {capacityGrams} g.");
+        Grams = grams;
+    }
 
     public long? CapacityGrams { get; }
 

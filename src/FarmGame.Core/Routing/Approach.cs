@@ -1,4 +1,5 @@
 using FarmGame.Core.FieldWork;
+using FarmGame.Core.Maps.Content;
 
 namespace FarmGame.Core.Routing;
 
@@ -23,20 +24,17 @@ internal sealed class Approach
 
     private readonly TravelGraph _graph;
     private readonly VehiclePose _endPose;
-    private readonly Place _endPlace;
-    private readonly long _endMs;
 
     // From the end backwards, as that is what ways to the same place have in common.
     private readonly List<Piece> _pieces = [];
-    private readonly List<(int Segment, double LengthMetres)> _roads = [];
+    private readonly List<(RoadSegmentId Segment, double LengthMetres)> _roads = [];
 
     /// <param name="route">A way to the farmyard.</param>
     public Approach(Route route, TravelGraph graph)
     {
         _graph = graph;
+        Route = route;
         _endPose = route.PoseAt(route.DurationMs);
-        _endPlace = route.End;
-        _endMs = route.DurationMs;
         for (var i = route.Legs.Count - 1; i >= 0 && route.Legs[i] is { Surface: RouteSurface.Road, End: RoadPlace { Segment: var segment } } leg; i--)
         {
             double dx = leg.ToX - leg.FromX, dy = leg.ToY - leg.FromY;
@@ -47,6 +45,9 @@ internal sealed class Approach
             else _roads.Add((segment, length));
         }
     }
+
+    /// <summary>The whole way.</summary>
+    public Route Route { get; }
 
     public double LengthMetres { get; }
 
@@ -67,7 +68,7 @@ internal sealed class Approach
     /// <summary>When a vehicle that drives the whole route has this much road left, in milliseconds from the route's start. If that is more than there is, when it gets to the road.</summary>
     public long MsAt(double leftMetres)
     {
-        if (_pieces.Count == 0) return _endMs;
+        if (_pieces.Count == 0) return Route.DurationMs;
         var piece = PieceAt(leftMetres);
         return piece.StartMs + (long)Math.Ceiling((piece.EndMs - piece.StartMs) * piece.ShareAt(leftMetres));
     }
@@ -97,10 +98,10 @@ internal sealed class Approach
     /// <summary>Where a new route can start from.</summary>
     public Place PlaceAt(double leftMetres)
     {
-        if (_pieces.Count == 0 || leftMetres <= 0) return _endPlace;
+        if (_pieces.Count == 0 || leftMetres <= 0) return Route.End;
         var pose = PoseAt(leftMetres);
         var segment = ((RoadPlace)PieceAt(leftMetres).Leg.End).Segment;
-        var road = _graph.Segments[segment];
+        var road = _graph.Segments[_graph.IndexOf(segment)];
         var distancePx = (pose.XPx - road.FromX) * road.DirectionX + (pose.YPx - road.FromY) * road.DirectionY;
         return new RoadPlace(segment, Math.Clamp(distancePx, 0, road.LengthPx));
     }

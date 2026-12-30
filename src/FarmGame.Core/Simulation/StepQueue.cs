@@ -11,11 +11,8 @@ internal sealed class StepQueue(FarmSimulation farm)
 {
     private readonly List<VehicleStep> _steps = [];
 
-    public StepQueue(StepQueue other, FarmSimulation farm)
-        : this(farm)
-    {
-        _steps.AddRange(other._steps);
-    }
+    public StepQueue(FarmSimulation farm, IEnumerable<VehicleStep> steps)
+        : this(farm) => _steps.AddRange(steps);
 
     public IReadOnlyList<VehicleStep> Steps => _steps;
 

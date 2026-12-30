@@ -1,5 +1,8 @@
 namespace FarmGame.Core.Grain;
 
+/// <summary>All there is to know about a transfer, apart from its containers.</summary>
+internal sealed record GrainTransferState(long GramsPerSecond, long PlannedMs, long EndMs, long TotalGrams, long MovedGrams);
+
 /// <summary>
 /// Grain flowing from one container to another at a constant rate (03, Machines working together). How much and until
 /// when is planned by <see cref="PlanInto"/>, again whenever something changes. Both containers are behind until
@@ -20,10 +23,19 @@ public sealed class GrainTransfer
     internal GrainTransfer(GrainContainer from, GrainContainer to, long gramsPerSecond, long nowMs) =>
         (_from, _to, _gramsPerSecond, _plannedMs, EndMs) = (from, to, gramsPerSecond, nowMs, nowMs);
 
-    /// <summary>The same one between copies of its containers.</summary>
-    internal GrainTransfer(GrainTransfer other, GrainContainer from, GrainContainer to)
-        : this(from, to, other._gramsPerSecond, other._plannedMs) =>
-        (_totalGrams, _movedGrams, EndMs) = (other._totalGrams, other._movedGrams, other.EndMs);
+    /// <exception cref="InvalidDataException">The state isn't possible between these containers.</exception>
+    internal GrainTransfer(GrainTransferState state, GrainContainer from, GrainContainer to)
+        : this(from, to, state.GramsPerSecond, state.PlannedMs)
+    {
+        (_totalGrams, _movedGrams, EndMs) = (state.TotalGrams, state.MovedGrams, state.EndMs);
+        if (_gramsPerSecond <= 0 || EndMs < _plannedMs || _movedGrams < 0 || _movedGrams > _totalGrams) throw new InvalidDataException("A transfer of grain isn't possible.");
+        if (GramsLeft > from.Grams || GramsLeft > to.RoomGrams) throw new InvalidDataException("There is more grain to move than there is, or than there is room for.");
+    }
+
+    internal GrainTransferState ToState() => new(_gramsPerSecond, _plannedMs, EndMs, _totalGrams, _movedGrams);
+
+    /// <summary>What it still has to move.</summary>
+    internal long GramsLeft => _totalGrams - _movedGrams;
 
     /// <summary>When it is over: what it comes from is empty, or what it goes to is full.</summary>
     public long EndMs { get; private set; }
