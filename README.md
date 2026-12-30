@@ -2,7 +2,7 @@
 
 A 3D farm management game in C# on Godot. Design docs are in [docs/](docs/00-index.md).
 
-There is no main menu or map editor yet (docs/05).
+There is no map editor yet (docs/05).
 
 ## Requirements
 
@@ -27,7 +27,7 @@ dotnet run --project src/FarmGame.Client
 
 The game doesn't start if the build fails. Only the Debug configuration can be run this way.
 
-It opens in windowed full screen: a window without borders that fills the screen. Alt+F4 closes it on Windows.
+It opens with the main menu, in windowed full screen: a window without borders that fills the screen. Alt+F4 closes it on Windows. If the farm isn't saved, it asks first.
 
 ## Controls
 
@@ -46,7 +46,7 @@ It opens in windowed full screen: a window without borders that fills the screen
 | Keys for orders | None: do it now, instead of everything else. Ctrl: do it first, then the rest. Shift: do it last. If work would be lost, a dialog asks, with the same keys and Enter |
 | Hold the left button | With an overlay on, see the real ground around the cursor |
 | Drag a window's title | Move the window, which pins it. A pinned window stays open when another opens |
-| Esc | Close the windows that aren't pinned. Twice quickly: close the pinned ones too |
+| Esc | Close the windows that aren't pinned. Twice quickly: close the pinned ones too. With no window open: open the menu, to save or leave the farm |
 | Home | Send the vehicle whose window is in front to the farmyard. The keys for orders count |
 | M | Show the whole map |
 | F | Go to the next vehicle, or to the farmyard it is parked in |
@@ -56,11 +56,12 @@ It opens in windowed full screen: a window without borders that fills the screen
 
 ## Development options
 
-Options go after `--`, for example `dotnet run --project src/FarmGame.Client -- --speed 0`:
+Options go after `--`, for example `dotnet run --project src/FarmGame.Client -- --speed 0`. With any of them, the game skips the main menu:
 
 | Option | Effect |
 |---|---|
 | `--map <map.json>` | Opens this map instead of the placeholder |
+| `--load <file.farm>` | Opens this save instead of starting a new farm |
 | `--config <file>` | Uses this prototype farm instead of `data/prototype-farm.json` |
 | `--fill-queues <n>` | Attaches an implement to every vehicle without one and gives every vehicle that has one up to n fields to work. Without it the farm stands still until the player fills a queue |
 | `--hours <h>` | Advances the simulation this far before showing it |
@@ -124,10 +125,20 @@ meet are in docs/02. The format:
 - `metresPerPixel` is the ground size of one map pixel; leave it out while the scale isn't set. All spatial
   simulation state is per pixel, and the real pixel size is still open (docs/06, question 2).
 
-Only maps without problems can be opened. Failures are written to Godot's log (on Windows
+Only maps without problems can be played. Failures are written to Godot's log (on Windows
 `%APPDATA%\Godot\app_userdata\Farm Management Game\logs`).
 
-### The placeholder map (development only)
+## Saves
+
+Each save is one file, named after the save, in the player's saves folder:
+
+- Windows: `%LOCALAPPDATA%\FarmGame\Saves`
+- Linux and macOS: the folder .NET returns for `LocalApplicationData`, plus `FarmGame/Saves`
+
+To play a farm on another computer, copy its `.farm` file to the saves folder there. It brings its own map. What is in the
+file is in docs/13.
+
+## The placeholder map (development only)
 
 The game ships no maps. For development, `tools/FarmGame.MapGen` generates a procedural map (fields, tramlines,
 hedges, woodland, a river, hills, roads and a farmyard with buildings) into the maps folder as `placeholder-3d`. It also writes the map's
@@ -147,12 +158,12 @@ dotnet run --project tools/FarmGame.MapGen -c Release -- --size 4096 --seed 2026
 
 | Project | Role |
 |---|---|
-| `src/FarmGame.Core` | World, map files and content (`Maps`), the ground (`Ground`), field passes (`FieldWork`) and simulation. Doesn't reference Godot, so it runs headless (docs/01). |
+| `src/FarmGame.Core` | World, map files and content (`Maps`), the ground (`Ground`), field passes (`FieldWork`), simulation and saved farms (`Saves`). Doesn't reference Godot, so it runs headless (docs/01). |
 | `src/FarmGame.Editing` | The map editor's edits, without a user interface. Uses Clipper2 for field shapes. |
-| `src/FarmGame.Client` | The Godot app, grouped by feature: `Terrain`, `Crops`, `Scenery`, `Vehicles`, `Camera`, `Hud` (panels, windows, timeline and labels), `Orders` (the player's commands and the forecast), `Overlays`, `Marks` (lines on the map), `Time` (game speed), `Shapes` (builds the models), `Style` (colours), `Dev` (development options). `data` holds the prototype farm. The font is IBM Plex Sans Condensed (SIL Open Font License, in `Hud/Fonts`). |
+| `src/FarmGame.Client` | The Godot app, grouped by feature: `Menus` (main menu, game menu), `Saves` (loading and saving farms), `Terrain`, `Crops`, `Scenery`, `Vehicles`, `Camera`, `Hud` (panels, windows, timeline and labels), `Orders` (the player's commands and the forecast), `Overlays`, `Marks` (lines on the map), `Time` (game speed), `Shapes` (builds the models), `Style` (colours), `Dev` (development options). `data` holds the prototype farm. The font is IBM Plex Sans Condensed (SIL Open Font License, in `Hud/Fonts`). |
 | `tests/FarmGame.Tests` | xUnit tests for Core and the editor's edits |
 | `tools/FarmGame.MapGen` | Generates the placeholder map (development only) |
-| `tools/FarmGame.Bench` | Measures how fast the simulation is on the placeholder map: `dotnet run --project tools/FarmGame.Bench -c Release`. Goal and results are in docs/05 (development only) |
+| `tools/FarmGame.Bench` | Measures how fast the simulation and saving are on the placeholder map: `dotnet run --project tools/FarmGame.Bench -c Release`. Goal and results are in docs/05 (development only) |
 
 ```powershell
 dotnet test

@@ -2,16 +2,17 @@ using FarmGame.Client.Camera;
 using FarmGame.Client.Crops;
 using FarmGame.Client.Dev;
 using FarmGame.Client.Hud;
-using FarmGame.Client.Vehicles;
 using FarmGame.Client.Marks;
+using FarmGame.Client.Menus;
 using FarmGame.Client.Orders;
 using FarmGame.Client.Overlays;
+using FarmGame.Client.Saves;
 using FarmGame.Client.Scenery;
 using FarmGame.Client.Style;
 using FarmGame.Client.Terrain;
 using FarmGame.Client.Time;
-using FarmGame.Core.Maps;
-using FarmGame.Core.Maps.Content;
+using FarmGame.Client.Vehicles;
+using FarmGame.Core.Saves;
 using FarmGame.Core.Simulation;
 using Godot;
 
@@ -41,40 +42,50 @@ public sealed partial class FarmView : Node3D
     /// <summary>The vehicle the camera went to last.</summary>
     private Vehicle? _vehicle;
 
-    public FarmView(CheckedMap map, HeightField heights, byte[] fieldEdges, IReadOnlyList<PixelPoint> fieldMiddles, FarmSimulation simulation, DevOptions options)
+    public FarmView(LoadedFarm loaded, SaveLibrary saves, DevOptions options)
     {
+        // The menu stops the game by pausing the scene.
+        ProcessMode = ProcessModeEnum.Pausable;
+        var (map, heights, simulation) = loaded.Farm;
         var surface = new MapSurface(simulation.World, heights);
         var heightScale = new HeightScale(heights);
         _simulation = simulation;
         _overlay = new OverlayChoice(options.Overlay);
         _clock = new GameClock(simulation);
+        var save = loaded.Source as SavedFarm;
+        // The player gets time to look around in a farm from another day.
         if (options.Speed is { } speed) _clock.Speed = speed;
-        _tiles = new GroundTiles(simulation.Ground, map.Fields, fieldEdges);
+        else if (save is not null) _clock.TogglePause();
+        _tiles = new GroundTiles(simulation.Ground, map.Fields, loaded.FieldEdges);
         _crops = new CropView(surface, simulation.Ground, _tiles, map.Fields);
         _vehicles = new VehicleView(simulation, surface);
         _marks = new MapMarks(surface, map.Fields);
         _hoverMark = new HoverMark(surface, _vehicles);
         _camera = new MapCamera(surface);
         var orders = new PlayerOrders(simulation);
-        _hud = new HudView(simulation, orders, _clock, _overlay, heightScale, _tiles, _camera, _vehicles, surface, map.Fields, fieldMiddles, options.Lens, options.Hover);
+        var saver = new FarmSaver(loaded.Farm, saves, save?.Name, isFromSave: save is not null);
+        Menu = new GameMenu(simulation, saves, saver);
+        _hud = new HudView(simulation, orders, _clock, _overlay, heightScale, _tiles, _camera, _vehicles, surface, map.Fields, loaded.FieldMiddles, Menu.Open, options.Lens, options.Hover);
         _sun = Sun();
-        _vehicle = simulation.Vehicles.ElementAtOrDefault(options.Vehicle);
+        _vehicle = options.Vehicle is { } wanted ? simulation.Vehicles.ElementAtOrDefault(wanted) : null;
 
         foreach (var node in (ReadOnlySpan<Node>)
-                 [Sky(), _sun, new TerrainView(surface, simulation.Ground, _tiles, heightScale), new Backdrop(surface, heightScale), new SceneryView(surface, map), _crops, _vehicles, _marks, _hoverMark, _camera, orders, _hud])
+                 [Sky(), _sun, new TerrainView(surface, simulation.Ground, _tiles, heightScale), new Backdrop(surface, heightScale), new SceneryView(surface, map), _crops, _vehicles, _marks, _hoverMark, _camera, orders, _hud, saver, Menu])
             AddChild(node);
 
-        Vector3? lookAt = options.At is { } at ? surface.At(at.X, at.Y) : _vehicle is not null ? _vehicles.MiddleOf(_vehicle) : null;
-        if (lookAt is { } start)
-            _camera.JumpTo(start, (options.ViewHeightMetres ?? StartViewHeightMetres) * _camera.Distance / _camera.ViewHeightMetres);
+        var yard = simulation.Farmyards[0].Position;
+        var lookAt = options.At is { } at ? surface.At(at.X, at.Y) : _vehicle is not null ? _vehicles.MiddleOf(_vehicle) : surface.At(yard.X, yard.Y);
+        _camera.JumpTo(lookAt, (options.ViewHeightMetres ?? StartViewHeightMetres) * _camera.Distance / _camera.ViewHeightMetres);
 
         if (options.OpenField is { } number && map.Fields.Fields.FirstOrDefault(f => f.Field.Id.Value == number) is { } field) _hud.Windows.Open(field).IsPinned = true;
         if (options.OpenVehicle is { } index && index < simulation.Vehicles.Count) _hud.Windows.Open(simulation.Vehicles[index]).IsPinned = true;
 
         if (options.OpenFarmyard is { } yardNumber && simulation.Farmyards.FirstOrDefault(y => y.Farmyard.Id.Value == yardNumber) is { } farmyard) _hud.Windows.Open(farmyard).IsPinned = true;
 
-        if (options.CapturePath is not null || options.BenchmarkSeconds > 0) AddChild(_devRun = new DevRun(options, _clock, _tiles));
+        if (options.QuitsByItself) AddChild(_devRun = new DevRun(options, _clock, _tiles));
     }
+
+    public GameMenu Menu { get; }
 
     public override void _Process(double delta)
     {

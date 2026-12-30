@@ -20,7 +20,7 @@ public sealed partial class BottomPanel : PanelContainer
     private long _shownMinute = -1;
     private int _shownSpeed = -1;
 
-    public BottomPanel(FarmSimulation simulation, GameClock clock, OverlayChoice overlay, PlanView plan, Planning planning)
+    public BottomPanel(FarmSimulation simulation, GameClock clock, OverlayChoice overlay, PlanView plan, Planning planning, Action openMenu)
     {
         _simulation = simulation;
         _clock = clock;
@@ -53,6 +53,10 @@ public sealed partial class BottomPanel : PanelContainer
         fold.SetPressedNoSignal(true);
         strip.AddChild(new VSeparator());
         strip.AddChild(Group([fold, open]));
+        strip.AddChild(new VSeparator());
+        var menu = new Button { Text = "Menu", FocusMode = FocusModeEnum.None };
+        menu.Pressed += openMenu;
+        strip.AddChild(menu);
 
         var margin = new MarginContainer();
         foreach (var side in new[] { "left", "right" }) margin.AddThemeConstantOverride($"margin_{side}", 2 * HudTheme.Gap);

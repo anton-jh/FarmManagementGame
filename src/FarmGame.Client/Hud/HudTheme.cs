@@ -12,13 +12,13 @@ public static class HudTheme
     public const float DragStartPx = 4;
 
     /// <summary>Label styles, set as a control's theme type variation.</summary>
-    public static readonly StringName Title = "Title", Muted = "Muted", Heading = "Heading";
+    public static readonly StringName Title = "Title", Muted = "Muted", Heading = "Heading", Problem = "Problem", MenuTitle = "MenuTitle";
 
     /// <summary>The style of text right on the map, with an edge instead of a box behind it.</summary>
     public static readonly StringName OnMap = "OnMap";
 
     /// <summary>Panel styles, set as a control's theme type variation.</summary>
-    public static readonly StringName BottomBar = "BottomBar", PlanningBar = "PlanningBar", Tag = "Tag", HoverTag = "HoverTag", FrontTag = "FrontTag", Readout = "Readout";
+    public static readonly StringName BottomBar = "BottomBar", PlanningBar = "PlanningBar", Tag = "Tag", HoverTag = "HoverTag", FrontTag = "FrontTag", Readout = "Readout", Menu = "Menu";
 
     /// <summary>The theme type that has the icons of order timings.</summary>
     public static readonly StringName OrderIcons = "Order";
@@ -42,6 +42,9 @@ public static class HudTheme
     public static readonly Color Implements = new("353b40");
     public static readonly Color Drive = new("7d8a88");
     public static readonly Color Alert = new("f0876a");
+
+    /// <summary>Over what a menu keeps the player from.</summary>
+    public static readonly Color Shade = new("0000008c");
 
     /// <summary>Only for orders done at once, and only for those done later.</summary>
     public static readonly Color AtOnce = new("ffc247"), Later = new("6fb4f0");
@@ -87,6 +90,8 @@ public static class HudTheme
         AddLabel(theme, Title, bold, 19, Text);
         AddLabel(theme, Heading, bold, 16, Text);
         AddLabel(theme, Muted, regular, 15, MutedText);
+        AddLabel(theme, Problem, regular, 16, Alert);
+        AddLabel(theme, MenuTitle, bold, 28, Text);
         AddLabel(theme, OnMap, bold, 19, Text);
 
         theme.SetStylebox("panel", "PanelContainer", Box(Surface, 12, border: true));
@@ -99,6 +104,7 @@ public static class HudTheme
         hoverTag.BorderColor = Light;
         AddPanel(theme, HoverTag, hoverTag);
         AddPanel(theme, FrontTag, Box(Light, 6, border: false));
+        AddPanel(theme, Menu, Box(Surface, 3 * Gap, border: true));
         AddPanel(theme, Readout, Box(new Color(Surface, 0.7f), 8, border: false));
 
         theme.SetConstant("separation", "HBoxContainer", Gap);
@@ -125,6 +131,11 @@ public static class HudTheme
             theme.SetColor("font_disabled_color", type, StrongLine);
             theme.SetStylebox("focus", type, new StyleBoxEmpty());
         }
+
+        var line = Box(Raised, Gap, border: true);
+        theme.SetStylebox("normal", "LineEdit", line);
+        theme.SetStylebox("focus", "LineEdit", new StyleBoxEmpty());
+        theme.SetColor("font_color", "LineEdit", Text);
 
         theme.SetTypeVariation(PlanToggle, "Button");
         var planToggled = Box(Later, 5, border: false);

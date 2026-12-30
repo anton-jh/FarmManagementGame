@@ -1,27 +1,26 @@
 using FarmGame.Client.Dev;
-using FarmGame.Client.Hud;
-using FarmGame.Client.Terrain;
+using FarmGame.Client.Menus;
+using FarmGame.Client.Saves;
 using FarmGame.Core.Maps;
-using FarmGame.Core.Maps.Content;
-using FarmGame.Core.Simulation;
+using FarmGame.Core.Saves;
 using Godot;
 
 namespace FarmGame.Client;
 
-/// <summary>Starts the game: loads the map in the background, then shows the farm.</summary>
-public sealed partial class Main : Node3D
+/// <summary>Goes between the main menu and the farm being played. Shows one of them at a time.</summary>
+public sealed partial class Main : Node
 {
     private const string ConfigPath = "res://data/prototype-farm.json";
 
-    private sealed record Loaded(CheckedMap Map, HeightField Heights, byte[] FieldEdges, IReadOnlyList<PixelPoint> FieldMiddles, FarmSimulation Simulation);
-
-    private readonly Label _message = new() { Theme = HudTheme.Create(), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-    private DevOptions _options = null!;
-    private Task? _loading;
-    private Loaded? _loaded;
+    private readonly MapLibrary _maps = new(MapLibrary.DefaultRootPath);
+    private readonly SaveLibrary _saves = new(SaveLibrary.DefaultRootPath);
+    private DevOptions _options = DevOptions.None;
+    private Node? _shown;
 
     public override void _Ready()
     {
+        // A farm that isn't saved asks first.
+        GetTree().AutoAcceptQuit = false;
         try
         {
             _options = DevOptions.Parse(OS.GetCmdlineUserArgs());
@@ -32,57 +31,53 @@ public sealed partial class Main : Node3D
             GetTree().Quit(1);
             return;
         }
-        _message.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        AddChild(_message);
+        if (_options == DevOptions.None) ShowMenu(null);
+        else Load(_options.SavePath is { } save ? new SavedFarm(save, _saves.NameOfSaveAt(save)) : new NewFarm(_options.MapPath ?? _maps.DefinitionPath(new MapId(MapLibrary.PlaceholderFolderName))), _options);
+    }
 
-        var path = _options.MapPath ?? new MapLibrary(MapLibrary.DefaultRootPath).DefinitionPath(new MapId(MapLibrary.PlaceholderFolderName));
-        if (_options.MapPath is null && !File.Exists(path))
-        {
-            Fail("There is no placeholder map yet. Run tools/FarmGame.MapGen to make one (see the README).");
-            return;
-        }
-        _message.Text = "Loading map…";
-        var configPath = _options.ConfigPath ?? ConfigPath;
+    public override void _Notification(int what)
+    {
+        if (what != NotificationWMCloseRequest) return;
+        if (_shown is FarmView farm && !_options.QuitsByItself) farm.Menu.Quit();
+        else GetTree().Quit();
+    }
+
+    private void ShowMenu(string? problem)
+    {
+        var menu = new MainMenu(_maps, _saves, problem);
+        // The other options are for the first farm only.
+        menu.Chosen += source => Load(source, DevOptions.None with { ConfigPath = _options.ConfigPath });
+        menu.Quit += () => GetTree().Quit();
+        Show(menu);
+    }
+
+    private void Load(FarmSource source, DevOptions options)
+    {
+        var configPath = options.ConfigPath ?? ConfigPath;
         var config = Godot.FileAccess.GetFileAsString(configPath);
-        _loading = LoadInBackground(() => Load(path, config, configPath, _options));
+        Show(new LoadingScreen(() => LoadedFarm.Load(source, config, configPath, options), farm => Play(farm, options), Fail));
     }
 
-    public override void _Process(double delta)
+    private void Play(LoadedFarm farm, DevOptions options)
     {
-        if (_loading is not { IsCompleted: true } done) return;
-        _loading = null;
-        if (done.Exception?.InnerException is { } error)
-        {
-            GD.PushError(error.ToString());
-            Fail(error is MapLoadException problem ? $"The map couldn't be opened. {problem.Reason}" : "The game couldn't start. The log has the details.");
-            return;
-        }
-        _message.Visible = false;
-        var (map, heights, fieldEdges, fieldMiddles, simulation) = _loaded!;
         var start = Godot.Time.GetTicksMsec();
-        AddChild(new FarmView(map, heights, fieldEdges, fieldMiddles, simulation, _options));
-        GD.Print($"Map loaded after {start} ms; view built in {Godot.Time.GetTicksMsec() - start} ms");
+        var view = new FarmView(farm, _saves, options);
+        view.Menu.Left += () => ShowMenu(null);
+        view.Menu.HasQuit += () => GetTree().Quit();
+        Show(view);
+        GD.Print($"View built in {Godot.Time.GetTicksMsec() - start} ms");
     }
 
-    private async Task LoadInBackground(Func<Loaded> load) => _loaded = await Task.Run(load);
-
-    private static Loaded Load(string path, string config, string configPath, DevOptions options)
+    private void Fail(string problem)
     {
-        var file = MapLoader.Read(path);
-        var map = CheckedMap.Check(file.Header);
-        if (!map.IsPlayable) throw new MapLoadException(path, $"The map has problems: {map.Problems[0].Message}");
-        var simulation = new FarmSimulation(map, PrototypeConfig.Parse(config, configPath));
-        DevQueues.Fill(simulation, options.FillQueues);
-        simulation.AdvanceTo((long)(options.Hours * 3_600_000));
-        var edges = FieldEdges.Distances(map.Fields);
-        return new Loaded(map, MapLoader.LoadHeights(file), edges, FieldEdges.Middles(map.Fields, edges), simulation);
+        if (_options.QuitsByItself) GetTree().Quit(1);
+        else ShowMenu(problem);
     }
 
-    private void Fail(string message)
+    private void Show(Node next)
     {
-        _message.Text = message;
-        if (_options.CapturePath is null && _options.BenchmarkSeconds <= 0) return;
-        GD.PushError(message);
-        GetTree().Quit(1);
+        _shown?.QueueFree();
+        _shown = next;
+        AddChild(next);
     }
 }

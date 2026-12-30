@@ -80,13 +80,13 @@ public sealed partial class InfoWindows : Control
         return null;
     }
 
-    /// <summary>Closes the windows that aren't pinned, and the pinned ones too the second time in quick succession. False if there were none to close.</summary>
-    public bool Escape()
+    /// <summary>Closes the windows that aren't pinned, and the pinned ones too the second time in quick succession.</summary>
+    public void Escape()
     {
         var nowMs = Godot.Time.GetTicksMsec();
         var isSecond = nowMs - _escapedAtMs < DoublePressMs;
         _escapedAtMs = nowMs;
-        return Close(w => isSecond || !w.IsPinned);
+        Close(w => isSecond || !w.IsPinned);
     }
 
     public override void _Process(double delta)
@@ -130,12 +130,12 @@ public sealed partial class InfoWindows : Control
         }
     }
 
-    private bool Close(Predicate<InfoWindow> which)
+    private void Close(Predicate<InfoWindow> which)
     {
         foreach (var (_, window) in _open)
             if (which(window)) window.QueueFree();
         _toPlace.RemoveAll(w => which(w.Window));
-        return _open.RemoveAll(w => which(w.Window)) > 0;
+        _open.RemoveAll(w => which(w.Window));
     }
 
     private void BringToFront(object subject)

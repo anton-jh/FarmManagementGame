@@ -5,6 +5,7 @@ using FarmGame.Core.FieldWork;
 using FarmGame.Core.Grain;
 using FarmGame.Core.Ground;
 using FarmGame.Core.Maps.Content;
+using FarmGame.Core.Saves;
 using FarmGame.Core.Simulation;
 
 namespace FarmGame.Client.Hud;
@@ -15,6 +16,16 @@ public static class HudText
     private static readonly CultureInfo English = CultureInfo.InvariantCulture;
 
     public static string DateTime(DateTime time) => time.ToString("ddd d MMM, HH:mm", English);
+
+    /// <summary>With the year, for dates that can be from another one.</summary>
+    public static string LongDate(DateTime time) => time.ToString("d MMM yyyy", English);
+
+    /// <summary>What a save is of, and when it was saved in the player's own time.</summary>
+    public static string Describe(SaveInfo save) => $"{save.MapName}, {LongDate(save.FarmDate)}. Saved {LongDate(save.SavedAt.ToLocalTime())}, {Time(save.SavedAt.ToLocalTime())}";
+
+    public static string Count(int count, string what) => count == 1 ? $"1 {what}" : $"{count} {what}s";
+
+    public static string Kilometres(double metres) => string.Create(English, $"{metres / 1000:0.0} km");
 
     public static string Date(DateTime time) => time.ToString("ddd d MMM", English);
 

@@ -217,6 +217,11 @@ An overlay is information the player turns on: ground cover or height. More foll
     - At the closest zoom, only jobs with nobody on them are shown.
     - The label of the field in the middle of the view stays in view.
     - Labels of fields without jobs in progress give way to all others.
+- **Main menu** (2026-12-30): continue the latest save, start a farm on one of the player's maps, or open or delete a save. A map that can't be played is listed with the reason.
+- **Game menu** (2026-12-30): "Menu" in the bottom panel, or Esc when no window is open. It pauses the game, and has Save, Save as, Main menu and Quit.
+  - The first save asks for a name. Later ones go to the same save (13).
+  - Leaving the farm, or closing the game's window, asks first if something isn't saved, and says since when.
+  - A farm opened from a save starts paused, with its farmyard in view.
 - **Vehicle menu** (decided, 2026-12-28): right-clicking a vehicle on the map, its label, its card in a farmyard or its row in the timeline opens a menu of orders. The keys held while choosing say where they go. In the planning view, they go where the player clicked (Giving orders).
   - Go to farmyard, empty there, detach everything there, or wait for a full trailer.
   - **Free up** clears the queue, empties the vehicle, detaches everything in the farmyard and leaves the vehicle parked there.

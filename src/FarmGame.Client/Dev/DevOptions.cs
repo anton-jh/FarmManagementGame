@@ -6,6 +6,7 @@ namespace FarmGame.Client.Dev;
 
 /// <summary>Development options, given after <c>--</c> on the command line.</summary>
 /// <param name="MapPath">A <c>map.json</c> to open instead of the placeholder map.</param>
+/// <param name="SavePath">A save to open instead of a new farm.</param>
 /// <param name="CapturePath">Saves a picture of the first settled view here, then quits.</param>
 /// <param name="ConfigPath">A prototype farm config to use instead of the game's.</param>
 /// <param name="FillQueues">Gives every vehicle this many fields to work before the game starts.</param>
@@ -17,11 +18,17 @@ namespace FarmGame.Client.Dev;
 /// <param name="OpenFarmyard">Opens the window of the farmyard with this number.</param>
 /// <param name="BenchmarkSeconds">Measures frames for this long, prints the result, then quits. 0 for a normal run.</param>
 public sealed record DevOptions(
-    string? MapPath, string? CapturePath, string? ConfigPath, double BenchmarkSeconds, double Hours, int FillQueues, float? ViewHeightMetres, Vector2? At, int Vehicle, Overlay Overlay, int? Speed, Vector2? Lens, Vector2? Hover, int? OpenField, int? OpenVehicle, int? OpenFarmyard)
+    string? MapPath, string? SavePath, string? CapturePath, string? ConfigPath, double BenchmarkSeconds, double Hours, int FillQueues, float? ViewHeightMetres, Vector2? At, int? Vehicle, Overlay Overlay, int? Speed, Vector2? Lens, Vector2? Hover, int? OpenField, int? OpenVehicle, int? OpenFarmyard)
 {
+    /// <summary>For a normal run.</summary>
+    public static DevOptions None { get; } = new(null, null, null, null, 0, 0, 0, null, null, null, Overlay.None, null, null, null, null, null, null);
+
+    /// <summary>Whether the game quits once it has done what the options ask for.</summary>
+    public bool QuitsByItself => CapturePath is not null || BenchmarkSeconds > 0;
+
     public static DevOptions Parse(string[] args)
     {
-        var options = new DevOptions(null, null, null, 0, 0, 0, null, null, 0, Overlay.None, null, null, null, null, null, null);
+        var options = None;
         for (var i = 0; i < args.Length; i++)
         {
             var name = args[i];
@@ -30,6 +37,7 @@ public sealed record DevOptions(
             options = name switch
             {
                 "--map" => options with { MapPath = value },
+                "--load" => options with { SavePath = value },
                 "--capture" => options with { CapturePath = value },
                 "--config" => options with { ConfigPath = value },
                 "--benchmark" => options with { BenchmarkSeconds = Number(value) },

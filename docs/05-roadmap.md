@@ -5,9 +5,10 @@
 - The farming model is specified for review (04, 08–12, 2026-12-29): weather, soil, cereals, maize, leys, undersowing, beet, potatoes, and how it is shown to the player. It replaces the first soil spec, which is in `archive/`. A throwaway prototype has checked its rules (12). None of it is built.
 - The overall architecture direction is agreed but not finalized (see 01-architecture).
 - **Maps (2026-12-24):** maps hold fields (with islands and several parts), roads, entrances, boundaries and farmyards. The game works out each field's pixels, checks the map (02, Playable maps) and only starts maps without problems.
-- **3D view (2026-12-26):** the game opens the placeholder map in 3D, with hills, roads, a river, woods, hedges and buildings. The camera pans and zooms, and overlays show ground cover and height. Fields, farmyards, vehicles and implements have windows, and a timeline shows the forecast.
+- **Saves and menus (2026-12-30):** farms are saved to named files that work on any computer (13). A main menu starts farms on the player's maps and opens saves.
+- **3D view (2026-12-26):** the game shows the map in 3D, with hills, roads, a river, woods, hedges and buildings. The camera pans and zooms, and overlays show ground cover and height. Fields, farmyards, vehicles and implements have windows, and a timeline shows the forecast.
 - **Field work prototype (2026-12-27):** the farm starts with a combine, a tractor and one of each implement, and the player can add more. The player fills the vehicles' queues: work on a field, attaching or detaching an implement, a wait, a drive to the farmyard, or emptying grain there. Implements can be left on fields and fetched, and trailers can wait there with their tractor. Tractors can support a harvest, taking the grain from the combines to the farmyard. Vehicles take turns to unload there and wait in line on the road. The farm stands still until then. Several vehicles can work on the same job at once, and a job can follow another over the same field. Vehicles find their own way there, wait at the entrance until the field is ready, and leave it when they are done. They follow timed paths and change the ground pixel by pixel, at any speed from paused to 1 day per second. A drilled field grows by itself. Each pixel holds only a ground cover (stubble, cultivated, drilled, young crop, ripe crop). This stands in for the soil and crop models and will be replaced by them. A combine puts the grain it cuts into its tank and empties that into a trailer on the field. Without one it stops, with an alert. What stands on a field blocks the work there. The yield is the same everywhere. The vehicles, implements, tanks, yield, speeds, driving weights and growing times are placeholders in `src/FarmGame.Client/data/prototype-farm.json`.
-- **Not built yet:** slowing the game down when something happens (03, Interrupting events), the waits listed there, damage to crops that are driven through, moving headers on trailers, splitting and joining fields during play (02), the main menu, choosing a map, and the map editor's user interface.
+- **Not built yet:** slowing the game down when something happens (03, Interrupting events), the waits listed there, damage to crops that are driven through, moving headers on trailers, splitting and joining fields during play (02), and the map editor's user interface.
 - Progress on the implementation phases is not recorded yet. Update this section as the phases move.
 
 ## Next steps: vehicles and jobs (decided, 2026-12-27)
@@ -54,6 +55,16 @@ Measured on 2026-12-29 on the development PC with `tools/FarmGame.Bench`, on the
 - Without support, the combines stop once their tanks are full, so 20 of the 50 vehicles stand still most of the time.
 - 50 vehicles sharing jobs miss the goal, with or without following, and most of all with support. Most of the time goes to finding routes. This is accepted until there is a soil model to measure with.
 - Measure again after any change to driving, jobs or routes.
+
+Saving, measured the same way on 2026-12-30, with 5 and with 50 vehicles at work:
+
+| Step | Time |
+|---|---|
+| Capturing the farm, which holds up the game | 2.5 ms |
+| Writing the file, in the background | 30 ms |
+| Opening it, without building the 3D view | 0.4 s |
+
+- The file is 0.9 MB.
 
 ## Implementation phases (considered, 2026-12-29)
 

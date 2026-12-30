@@ -17,6 +17,7 @@ public sealed partial class HudView : CanvasLayer
     private readonly GameClock _clock;
     private readonly OverlayChoice _overlay;
     private readonly MapCamera _camera;
+    private readonly Action _openMenu;
     private readonly BottomPanel _bottom;
     private readonly PlanView _plan;
     private readonly OrderDrag _drag;
@@ -24,12 +25,14 @@ public sealed partial class HudView : CanvasLayer
     private readonly FarmyardOrders _farmyardOrders;
     private readonly Planning _planning = new();
 
+    /// <param name="openMenu">Opens the menu for saving and leaving the farm.</param>
     public HudView(
-        FarmSimulation simulation, PlayerOrders orders, GameClock clock, OverlayChoice overlay, HeightScale heightScale, GroundTiles tiles, MapCamera camera, VehicleView vehicles, MapSurface surface, FieldLayer fields, IReadOnlyList<PixelPoint> fieldMiddles, Vector2? pinnedLens, Vector2? pinnedHover)
+        FarmSimulation simulation, PlayerOrders orders, GameClock clock, OverlayChoice overlay, HeightScale heightScale, GroundTiles tiles, MapCamera camera, VehicleView vehicles, MapSurface surface, FieldLayer fields, IReadOnlyList<PixelPoint> fieldMiddles, Action openMenu, Vector2? pinnedLens, Vector2? pinnedHover)
     {
         _clock = clock;
         _overlay = overlay;
         _camera = camera;
+        _openMenu = openMenu;
 
         var root = new Control { Theme = HudTheme.Create(), MouseFilter = Control.MouseFilterEnum.Ignore };
         root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
@@ -60,7 +63,7 @@ public sealed partial class HudView : CanvasLayer
         legendMargin.AddChild(legend);
         AddLayer(aboveBottom, legendMargin);
         _plan = new PlanView(simulation, Windows, _planning, new Timeline(simulation, orders, Windows, menu, _drag, _planning), new PlanPanel(simulation, orders, _planning, vehicles.Models, fields));
-        _bottom = new BottomPanel(simulation, clock, overlay, _plan, _planning);
+        _bottom = new BottomPanel(simulation, clock, overlay, _plan, _planning, openMenu);
         stack.AddChild(_bottom);
 
         var top = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -92,7 +95,9 @@ public sealed partial class HudView : CanvasLayer
         else if (key.PhysicalKeycode == Key.Home && Windows.FrontVehicle is { } vehicle) _farmyardOrders.GoTo(_spotOrders.Direct(vehicle));
         else if (key.PhysicalKeycode == Key.P) _planning.IsOpen = !_planning.IsOpen;
         else if (key.PhysicalKeycode == Key.Tab) _overlay.Shown = (Overlay)(((int)_overlay.Shown + 1) % Enum.GetValues<Overlay>().Length);
-        else if (key.PhysicalKeycode != Key.Escape || !Windows.Escape()) return;
+        else if (key.PhysicalKeycode != Key.Escape) return;
+        else if (Windows.Front is null) _openMenu();
+        else Windows.Escape();
         GetViewport().SetInputAsHandled();
     }
 
