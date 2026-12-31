@@ -59,7 +59,7 @@ The design must avoid "1 real second → thousands or millions of expensive obje
 | Driving outside field passes | Timed path; events only at transitions such as arrival (Clock model) |
 | Vehicle position on screen | Every frame, read from the path (rendering only) |
 | Weather | Minutes to hours |
-| Soil and crops | One step a day for each field (04, The day; considered). Field work applies when it happens |
+| Soil and crops | One step a day for each field, at midnight (Clock model, The daily step). Field work applies when it happens |
 | Farm finances | Daily |
 | Contracts | When events happen |
 | Economic simulation | Periodic or when events happen |
@@ -147,6 +147,16 @@ Movement is never stepped.
 - **Pieces aren't events (decided, 2026-12-27).** The ground of a field under work is a function of time, like a vehicle's position. The field applies its finished pieces, in order, when a strip ends, at the end of every advance, and before anything else reads or changes its ground. An event per piece gave the same result but took about five times as long with 50 machines.
 - **Re-planning.** Whatever changes a plan (a player command, a breakdown, weather making the field unworkable) is itself an event. It cancels the trip's event, takes `PositionAt(Now)` as the new start, plans a new path and schedules its event.
 - **A piece changes the ground once the machine has passed its end.** A machine that stops never changes ground it hasn't reached. The ground under an unfinished piece changes a fraction of a second late. No other machine works there: following jobs claim only strips that are finished (07, Following).
+
+### The daily step (decided, 2026-12-31)
+
+Every field takes its daily step of soil and crops (04, The day) at midnight, but the computing is spread out. Not built yet.
+
+- **The step belongs to midnight.** It closes the day that just ended, using that day's whole weather. It comes after all field work finished by then and before anything else that happens at midnight.
+- **Computed over the following frames,** field by field, so midnight never freezes the game.
+- **Computed at once where it's needed:** before anything in the simulation reads or changes the field's ground, before the field's next step, and before the state is saved, copied or hashed. Views follow the usual rule: they never trigger it, and compute current values on a copy.
+- **The result is the same whenever it's computed.** The day's weather is fixed by midnight, no pixel depends on its neighbours (04), and nothing touches the field in between.
+- This spreads the work, but doesn't reduce it. At maximum speed it still has to fit (09, §5).
 
 ### Machines working together
 

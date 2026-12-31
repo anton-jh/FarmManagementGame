@@ -42,9 +42,9 @@ Rough scale, from the estimate in 09, §5 (63 bytes per field pixel always, 115 
 
 Decided (2026-12-23): drawing or inspecting a pixel never changes it (01-architecture). A view that needs current values computes them on a copy.
 
-Considered (2026-12-29): one step a day for every field pixel, plus field work when it happens (04, The day). Frost and rain are then handled on the day they happen, so nothing has to be caught up. The cost is measured in 09, §5.
+Decided (2026-12-31): one step a day for every field pixel, at midnight for all fields, with the computing spread over the following frames (03, The daily step), plus field work when it happens. Between steps, seedbed and topsoil water follow the day's weather (09, §2.1). The cost is measured in 09, §5.
 
-What remains open: at what time of day the step runs, and whether all fields take it at once or spread over the day.
+Nothing remains open here.
 
 ## 4. Farming model
 

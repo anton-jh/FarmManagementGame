@@ -1,6 +1,6 @@
 # Soil
 
-**Status: Considered (written 2026-12-29, for review).** Overview in 04-farming-model.
+**Status: Considered (written 2026-12-29, for review),** except for water within the day (§2.1). Overview in 04-farming-model.
 
 The numbers are starting points for tuning. 12-evidence says which rest on published figures. `clamp` limits a value to 0–1, and `ramp(x, a, b)` rises from 0 at a to 1 at b.
 
@@ -22,7 +22,7 @@ The numbers are starting points for tuning. 12-evidence says which rest on publi
 
 | Value | Unit | Range |
 |---|---|---|
-| Seedbed water, 0–5 cm | mm | 0 to capacity, more while it rains |
+| Seedbed water, 0–5 cm | mm | 0 to capacity |
 | Topsoil water, 5–25 cm | mm | 0–1.38 × capacity |
 | Subsoil water, 25–120 cm | mm | 0 upwards. Water above capacity drains |
 | Tilth | – | 0 clods, 0.6 ideal crumbs, 1 dust |
@@ -50,6 +50,13 @@ Weeds are in 10, §6. A layer's **wetness** is its water divided by its capacity
 6. The topsoil slowly wets the seedbed from below.
 
 Drainage carries nitrogen with it (§2.3). Crops take water in 10, §4.
+
+**Within the day (decided, 2026-12-31),** field work and traffic meet the ground as it is at that hour:
+
+- **Seedbed:** the stored value plus today's rain so far, minus today's drying so far.
+- **Topsoil:** the stored value plus what today's rain so far has passed down, by rules 1 and 2. It doesn't dry or drain until the step.
+- **Subsoil:** the stored value. It changes only in the step.
+- These values are worked out, never stored. The step starts from the stored values and the whole day's weather, so no rain counts twice.
 
 ### 2.2 Structure
 
@@ -93,7 +100,7 @@ too wet  = clamp((wetness − high) / 0.35) × smearing
 
 - Below the range, the implement does less.
 - Above it, it does less **and** harms the soil.
-- The wetness is that of the layers it works in. A subsoiler looks at the subsoil.
+- The wetness is that of the layers it works in, at that hour (§2.1). A subsoiler looks at the subsoil.
 
 ### 3.2 What an implement does
 
@@ -162,8 +169,8 @@ Estimated with 1–2 bytes per value:
 - **Slow values need room for small steps.** Deep compaction recovers by less than 0.0001 a day. In one byte it would never move, and in two bytes the smallest steps are still lost. Such values need a finer scale, or recovery applied once a month.
 - **Measured with the prototype,** on a 4-core cloud container: about 340–410 ns per pixel per day on one thread, and 140–160 ns on four. That is about 0.6 s per game day for 400 ha, without field work, vehicles or drawing. It stores plain floats (328 bytes per pixel) and nothing in it is optimised.
 - **That is too slow for the highest speed.** At 1 day per second it would take about 60% of four processor cores' time. At 12 hours per second, the speed goal in 05, it would take about 30%.
-- **So speed has to be designed in:** values stored apart by use, no work for plants that aren't there, tables instead of powers and exponentials, and fields spread over the day. None of this has been measured.
-- One step a day still means that no pixel needs catching up later. Frost and rain are handled on the day they happen.
+- **So speed has to be designed in:** values stored apart by use, no work for plants that aren't there, and tables instead of powers and exponentials. None of this has been measured. Spreading the step over frames (03, The daily step) avoids a freeze at midnight, but doesn't reduce the work.
+- One step a day means that no pixel ever has more than one day to catch up. Frost counts from the midnight after it.
 
 ## 6. Data
 

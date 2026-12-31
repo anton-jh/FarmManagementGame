@@ -2,7 +2,7 @@
 
 How weather, soil, crops and field work turn into yield. This is the overview. Details are in 08-weather, 09-soil, 10-crops and 11-showing-the-player. Sources and checks are in 12-evidence.
 
-**Status: Considered (written 2026-12-29, for review),** except for the points under Decided.
+**Status: Considered (written 2026-12-29, for review),** except for the points under Decided and those marked decided in The day.
 
 ## Decided (2026-12-29)
 
@@ -36,7 +36,7 @@ How weather, soil, crops and field work turn into yield. This is the overview. D
 
 ## The day
 
-Each field gets one daily step, at a fixed time. It works through every pixel under the field's mask, in this order:
+Each field gets one daily step, at midnight (decided, 2026-12-31). It closes the day that just ended. How the computing is spread out is in 03, The daily step. The step works through every pixel under the field's mask, in this order:
 
 1. Rain, runoff, drainage and evaporation (09, §2.1)
 2. Frost, settling and slow recovery of the soil (09, §2.2)
@@ -47,7 +47,7 @@ Each field gets one daily step, at a fixed time. It works through every pixel un
 7. Crops that fall over (10, §7.2), and the season record (10, §2.4)
 
 - Field work changes the ground when it happens, in pieces (03).
-- Between two daily steps, the seedbed's water is the stored value plus today's rain so far, minus today's drying so far. It is worked out when needed and stored only by the next step.
+- Between two daily steps, the water in the seedbed and topsoil follows today's weather (decided, 2026-12-31). It is worked out when needed and stored only by the next step (09, §2.1). Everything else changes only in the step or through field work.
 - Ground outside the fields isn't simulated.
 
 ## Core variables

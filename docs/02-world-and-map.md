@@ -79,7 +79,7 @@ huge map × many pixels × many simulation properties × many ticks
 
 Per-pixel storage keeps the first three. The fourth is what has to be cut: pixels must not all be updated on every tick.
 
-- **Soil and crops:** one step a day for field pixels, plus the effects of field work when it happens (04, The day; considered). Measurements are in 09, §5.
+- **Soil and crops:** one step a day for field pixels, at midnight, plus the effects of field work when it happens (04, The day). Measurements are in 09, §5.
 - Ground outside the fields isn't simulated.
 
 This matters most at high time acceleration (see 03-simulation-time).
