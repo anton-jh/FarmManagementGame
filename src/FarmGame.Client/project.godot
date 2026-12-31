@@ -42,3 +42,7 @@ light_tint={
 "type": "vec3",
 "value": Vector3(1, 1, 1)
 }
+lamp_light={
+"type": "float",
+"value": 0.0
+}

@@ -15,7 +15,7 @@ internal static class MachinePaints
     public static readonly Paint Rim = new(Palette.WheelRim, 0.48f);
     public static readonly Paint Tyre = new(Palette.Tyre, 0.05f);
     public static readonly Paint TyreTread = new(Palette.TyreTread, 0.1f);
-    public static readonly Paint Headlight = new(Palette.Headlight, 0.6f);
-    public static readonly Paint TailLight = new(Palette.TailLight, 0.6f);
-    public static readonly Paint Beacon = new(Palette.Beacon, 0.6f);
+    public static readonly Paint Headlight = new(Palette.Headlight, 0.6f, new Glow(GlowKind.Lamp, Palette.LampLight));
+    public static readonly Paint TailLight = new(Palette.TailLight, 0.6f, new Glow(GlowKind.Lamp, Palette.TailLight));
+    public static readonly Paint Beacon = new(Palette.Beacon, 0.6f, new Glow(GlowKind.Beacon, Palette.Beacon));
 }

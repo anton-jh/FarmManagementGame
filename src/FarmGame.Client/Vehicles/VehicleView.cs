@@ -17,6 +17,7 @@ public sealed partial class VehicleView : Node3D
     private readonly MapSurface _surface;
     private readonly List<MeshInstance3D> _vehicles = [];
     private readonly List<MeshInstance3D> _implements = [];
+    private readonly List<VehicleLamps> _lamps = [];
 
     public VehicleView(FarmSimulation simulation, MapSurface surface)
     {
@@ -28,15 +29,19 @@ public sealed partial class VehicleView : Node3D
 
     public MachineModels Models { get; }
 
-    /// <summary>Places everything for the simulation's current time.</summary>
-    public void Update()
+    /// <summary>Places everything for the simulation's current time, and turns its lamps on or off.</summary>
+    /// <param name="lampLight">How strongly lamps show at this time of day.</param>
+    /// <param name="speed">Simulated seconds per real second while the game runs.</param>
+    public void Update(float lampLight, int speed)
     {
         AddNew();
         for (var i = 0; i < _vehicles.Count; i++)
         {
             var vehicle = _simulation.Vehicles[i];
             _vehicles[i].Visible = OnMap(vehicle) is not null;
-            if (_vehicles[i].Visible) _vehicles[i].Transform = Place(vehicle.PoseAt(_simulation.NowMs));
+            if (!_vehicles[i].Visible) continue;
+            _vehicles[i].Transform = Place(vehicle.PoseAt(_simulation.NowMs));
+            _lamps[i].Update(_vehicles[i], _simulation.NowMs, lampLight, speed);
         }
         for (var i = 0; i < _implements.Count; i++)
         {
@@ -44,6 +49,7 @@ public sealed partial class VehicleView : Node3D
             var onMap = OnMap(implement);
             _implements[i].Visible = onMap is not null;
             if (onMap is null) continue;
+            VehicleLamps.Set(_implements[i], onMap is Vehicle by && _lamps[by.Id.Value - 1].AreOn);
             var place = Place(PoseOf(onMap));
             _implements[i].Transform = onMap is Vehicle holder ? place.TranslatedLocal(new Vector3(0, 0, MachineModels.BehindMetres(holder.Mounted, implement.Implement.Id))) : place;
         }
@@ -52,7 +58,12 @@ public sealed partial class VehicleView : Node3D
     /// <summary>Makes a node for everything that has come to the farm.</summary>
     private void AddNew()
     {
-        while (_vehicles.Count < _simulation.Vehicles.Count) Add(_vehicles, Models.Of(_simulation.Vehicles[_vehicles.Count].Type));
+        while (_vehicles.Count < _simulation.Vehicles.Count)
+        {
+            var vehicle = _simulation.Vehicles[_vehicles.Count];
+            Add(_vehicles, Models.Of(vehicle.Type));
+            _lamps.Add(new VehicleLamps(vehicle, _vehicles[^1]));
+        }
         while (_implements.Count < _simulation.Implements.Count) Add(_implements, Models.Of(_simulation.Implements[_implements.Count].Implement.Type));
 
         void Add(List<MeshInstance3D> nodes, ArrayMesh model)

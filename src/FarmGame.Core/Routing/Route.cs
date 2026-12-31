@@ -84,6 +84,9 @@ public sealed class Route
         return new VehiclePose(leg.FromX + dx * t, leg.FromY + dy * t, dx / length, dy / length, false);
     }
 
+    /// <summary>What the vehicle drives over at a time, or null if the route has no length.</summary>
+    public RouteSurface? SurfaceAt(long ms) => _legs.Length == 0 ? null : _legs[LegAt(ms)].Surface;
+
     /// <summary>Where a new route can start from if this one is broken off.</summary>
     internal Place PlaceAt(long ms, TravelGraph graph)
     {

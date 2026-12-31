@@ -18,6 +18,7 @@ public sealed partial class SceneLight : Node3D
     private const float FadeSeconds = 1;
 
     private static readonly StringName TintParameter = "light_tint";
+    private static readonly StringName LampLightParameter = "lamp_light";
 
     private readonly DirectionalLight3D _light = new()
     {
@@ -41,6 +42,9 @@ public sealed partial class SceneLight : Node3D
         AddChild(new WorldEnvironment { Environment = _environment });
     }
 
+    /// <summary>How strongly lamps show now, from 0 to 1.</summary>
+    public float LampLight { get; private set; }
+
     /// <param name="speed">Simulated seconds per real second while the game runs.</param>
     /// <param name="isNeutral">Shows plain daylight, whatever the time.</param>
     public void Show(DateTime time, int speed, bool isNeutral, float shadowMetres, double delta)
@@ -61,6 +65,9 @@ public sealed partial class SceneLight : Node3D
         var background = Palette.Background.SrgbToLinear();
         _environment.BackgroundColor = new Color(background.R * tint.X, background.G * tint.Y, background.B * tint.Z).LinearToSrgb();
         RenderingServer.GlobalShaderParameterSet(TintParameter, tint);
+
+        LampLight = state.LampLight;
+        RenderingServer.GlobalShaderParameterSet(LampLightParameter, LampLight);
     }
 
     private static float StrengthAt(int speed) =>

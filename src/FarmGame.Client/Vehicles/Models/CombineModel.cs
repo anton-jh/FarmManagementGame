@@ -8,6 +8,9 @@ namespace FarmGame.Client.Vehicles.Models;
 /// <summary>A combine harvester without its header, standing behind the working line.</summary>
 internal static class CombineModel
 {
+    /// <summary>In the middle of the lamps on the cab's roof.</summary>
+    public static readonly Vector3 Headlights = At(0, 3.59f, 0.6f);
+
     private const float FrontAxle = 3.2f;
     private const float RearAxle = 7.1f;
 

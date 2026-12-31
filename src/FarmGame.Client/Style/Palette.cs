@@ -34,6 +34,8 @@ public static class Palette
     public static readonly Color Headlight = new("e8e6da");
     public static readonly Color TailLight = new("a02a22");
     public static readonly Color Beacon = new("d98a1f");
+    public static readonly Color DarkWindow = new("3a4247");
+    public static readonly Color LampLight = new("ffdca6");
 
     public static Color Ground(GroundCover cover) => cover switch
     {

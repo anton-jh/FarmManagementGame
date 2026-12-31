@@ -3,6 +3,7 @@ using FarmGame.Core.FieldWork;
 using FarmGame.Core.Ground;
 using FarmGame.Core.Maps;
 using FarmGame.Core.Maps.Content;
+using FarmGame.Core.Routing;
 using FarmGame.Core.Simulation;
 using FarmGame.Tests.Saves;
 using static FarmGame.Tests.Simulation.FarmSimulationTests;
@@ -123,6 +124,7 @@ public sealed class BinSiteTests
             foreach (var vehicle in farm.Vehicles)
             {
                 if (vehicle.Activity is not InLine waiting) continue;
+                Assert.Equal(StandsInLine(vehicle, farm) ? null : RouteSurface.Road, vehicle.SurfaceAt(farm.NowMs));
                 var now = waiting.LeftAt(farm.NowMs);
                 Assert.True(now <= left.GetValueOrDefault(vehicle.Id, double.PositiveInfinity) + 1e-9, $"{vehicle} backed up.");
                 left[vehicle.Id] = now;

@@ -196,6 +196,14 @@ public sealed class Vehicle : IEventHandler
         _ => _pose,
     };
 
+    /// <summary>What it drives over at <paramref name="nowMs"/>, the simulation's current time, or null if it stands or works.</summary>
+    public RouteSurface? SurfaceAt(long nowMs) => Activity switch
+    {
+        Driving driving => driving.Route.SurfaceAt(nowMs - driving.StartMs),
+        InLine waiting when nowMs < waiting.ArrivesMs => RouteSurface.Road,
+        _ => null,
+    };
+
     /// <summary>What will be attached when it gets to the step in this place, as the queue is now.</summary>
     public MountedImplements MountedBefore(int place) => _queue.MountedAfter(place, Mounted);
 

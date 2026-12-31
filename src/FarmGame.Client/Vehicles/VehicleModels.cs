@@ -42,6 +42,14 @@ public static class VehicleModels
         return shape.ToMesh(muted: false);
     }
 
+    /// <summary>Where a vehicle's light comes from.</summary>
+    public static Vector3 HeadlightsOf(VehicleType vehicle) => vehicle.Kind switch
+    {
+        VehicleKind.Tractor => TractorModel.Headlights,
+        VehicleKind.Combine => CombineModel.Headlights,
+        _ => throw new ArgumentOutOfRangeException(nameof(vehicle), vehicle.Kind, null),
+    };
+
     public static ArrayMesh Create(ImplementType implement)
     {
         var shape = new ShapeBuilder { SmoothDegrees = SmoothDegrees };

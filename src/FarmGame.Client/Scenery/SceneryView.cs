@@ -16,8 +16,13 @@ public sealed partial class SceneryView : Node3D
     private const float RoadLiftMetres = 0.25f;
     private const float BridgeLiftMetres = 1.2f;
     private const float BridgeRampMetres = 25;
+    private const float WindowSpacingMetres = 6;
+    private static readonly Vector2 WindowMetres = new(1.8f, 0.9f);
+
+    private static readonly Paint Window = new(Palette.DarkWindow, 0, new Glow(GlowKind.Window, Palette.LampLight));
 
     private readonly MapSurface _surface;
+    private readonly YardLamps _lamps = new();
 
     public SceneryView(MapSurface surface, CheckedMap map)
     {
@@ -29,8 +34,12 @@ public sealed partial class SceneryView : Node3D
         AddChild(Roads(definition, water));
         AddChild(Water(water));
         AddChild(Buildings(definition));
+        AddChild(_lamps);
         AddChild(new TreeView(surface, map, water, RoadWidthMetres));
     }
+
+    /// <param name="lampLight">How strongly lamps show at this time of day.</param>
+    public void ShowLamps(float lampLight) => _lamps.Show(lampLight);
 
     private MeshInstance3D Roads(MapDefinition definition, WaterSurface water)
     {
@@ -74,6 +83,7 @@ public sealed partial class SceneryView : Node3D
                 case BuildingKind.Barn:
                     shape.Box(centre + Vector3.Down, new Vector3(size.X, height + 1, size.Y), Palette.BarnWall);
                     shape.GableRoof(centre + Vector3.Up * height, size.X + 1.2f, size.Y + 1.2f, Math.Min(size.X, size.Y) * 0.28f, Palette.BarnRoof);
+                    Windows(shape, centre, size, height);
                     break;
                 case BuildingKind.Silo:
                     var radius = Math.Min(size.X, size.Y) / 2;
@@ -85,6 +95,20 @@ public sealed partial class SceneryView : Node3D
             }
         }
         return shape.ToNode();
+    }
+
+    /// <summary>A row of windows along both of a barn's long walls, and a lamp on the one that faces the camera.</summary>
+    private void Windows(ShapeBuilder shape, Vector3 centre, Vector2 size, float height)
+    {
+        var (along, outward, length, depth) = size.X >= size.Y ? (Vector3.Right, Vector3.Back, size.X, size.Y) : (Vector3.Back, Vector3.Right, size.Y, size.X);
+        var count = Math.Max(1, (int)(length / WindowSpacingMetres));
+        foreach (var side in (ReadOnlySpan<Vector3>)[outward, -outward])
+            for (var i = 0; i < count; i++)
+            {
+                var at = centre + side * depth / 2 + along * ((i + 0.5f) / count - 0.5f) * length + Vector3.Up * (height * 0.55f - WindowMetres.Y / 2);
+                shape.Box(at, along * WindowMetres.X + outward * 0.1f + Vector3.Up * WindowMetres.Y, Window);
+            }
+        _lamps.Add(centre + outward * (depth / 2 + 2) + Vector3.Up * height * 0.8f);
     }
 
     private MeshInstance3D Farmyards(MapDefinition definition)

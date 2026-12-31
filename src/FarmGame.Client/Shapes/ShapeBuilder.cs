@@ -16,6 +16,7 @@ public sealed class ShapeBuilder
     private readonly List<Vector3> _vertices = [];
     private readonly List<Vector3> _normals = [];
     private readonly List<Color> _colours = [];
+    private readonly List<Glow?> _glows = [];
 
     /// <summary>Applied to everything added after it is set.</summary>
     public Transform3D Transform { get; set; } = Transform3D.Identity;
@@ -38,6 +39,7 @@ public sealed class ShapeBuilder
             _vertices.Add(corner);
             _normals.Add(normal);
             _colours.Add(new Color(paint.Colour, paint.Gloss));
+            _glows.Add(paint.Glow);
         }
     }
 
@@ -268,6 +270,12 @@ public sealed class ShapeBuilder
         arrays[(int)Mesh.ArrayType.Vertex] = _vertices.ToArray();
         arrays[(int)Mesh.ArrayType.Normal] = _normals.ToArray();
         arrays[(int)Mesh.ArrayType.Color] = _colours.ToArray();
+        // Without these, the shader reads zeros, which don't glow.
+        if (_glows.Exists(g => g is not null))
+        {
+            arrays[(int)Mesh.ArrayType.TexUV] = _glows.Select(g => g is { } glow ? new Vector2((int)glow.Kind, glow.Colour.R) : Vector2.Zero).ToArray();
+            arrays[(int)Mesh.ArrayType.TexUV2] = _glows.Select(g => g is { } glow ? new Vector2(glow.Colour.G, glow.Colour.B) : Vector2.Zero).ToArray();
+        }
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         mesh.SurfaceSetMaterial(0, (muted ? Scenery : Vivid).Value);
         return mesh;

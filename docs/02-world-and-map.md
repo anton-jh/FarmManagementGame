@@ -180,6 +180,11 @@ The editor is part of the game app. The main menu opens it on an existing map, o
   - The light swings within an arc that suits the camera instead of following the real sun, and the moon continues it without a jump.
   - The faster the days go by, the less they show: fully up to 10 min/s, weakly at 1 h/s, and not at all from 6 h/s, where it is always plain daylight. Pausing doesn't change the look.
   - With an overlay on, the whole map is in plain daylight, also in the round window.
+- **Lamps** (decided, 2026-12-31) come on at dusk and fade with the rest of the cycle at high speed and under overlays.
+  - A vehicle's lamps are on while it drives, works, empties or changes implements, and off while it waits, so active machines stand out. What is attached to it follows it. Implements left on fields stay dark.
+  - Its headlights light the ground ahead up to 1 min/s and fade out towards 10 min/s, where they would flicker as it turns.
+  - Beacons are on only while it drives on a road. They pulse slowly in real time, at every game speed.
+  - Barns have windows that are lit all night, and a lamp that lights the yard in front of them.
 
 ## Overlays (decided, 2026-12-26)
 

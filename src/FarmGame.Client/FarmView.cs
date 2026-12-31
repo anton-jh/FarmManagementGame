@@ -32,6 +32,7 @@ public sealed partial class FarmView : Node3D
     private readonly GameClock _clock;
     private readonly OverlayChoice _overlay;
     private readonly GroundTiles _tiles;
+    private readonly SceneryView _scenery;
     private readonly CropView _crops;
     private readonly VehicleView _vehicles;
     private readonly MapMarks _marks;
@@ -59,6 +60,7 @@ public sealed partial class FarmView : Node3D
         if (options.Speed is { } speed) _clock.Speed = speed;
         else if (save is not null) _clock.TogglePause();
         _tiles = new GroundTiles(simulation.Ground, map.Fields, loaded.FieldEdges);
+        _scenery = new SceneryView(surface, map);
         _crops = new CropView(surface, simulation.Ground, _tiles, map.Fields);
         _vehicles = new VehicleView(simulation, surface);
         _marks = new MapMarks(simulation, surface, map.Fields);
@@ -71,7 +73,7 @@ public sealed partial class FarmView : Node3D
         _vehicle = options.Vehicle is { } wanted ? simulation.Vehicles.ElementAtOrDefault(wanted) : null;
 
         foreach (var node in (ReadOnlySpan<Node>)
-                 [_light, new TerrainView(surface, simulation.Ground, _tiles, heightScale), new Backdrop(surface, heightScale), new SceneryView(surface, map), _crops, _vehicles, _marks, _hoverMark, _camera, orders, _hud, saver, Menu])
+                 [_light, new TerrainView(surface, simulation.Ground, _tiles, heightScale), new Backdrop(surface, heightScale), _scenery, _crops, _vehicles, _marks, _hoverMark, _camera, orders, _hud, saver, Menu])
             AddChild(node);
 
         var yard = simulation.Farmyards[0].Position;
@@ -97,14 +99,15 @@ public sealed partial class FarmView : Node3D
         _tiles.Update();
         var lens = _hud.Pointer.Lens;
         _crops.Show(_camera.Distance, _overlay.Shown == Overlay.None || lens.Z > 0);
-        _vehicles.Update();
+        _light.Show(_simulation.DateAt(_simulation.NowMs), _clock.RunningSpeed, isNeutral: _overlay.Shown != Overlay.None, shadowMetres: _camera.Distance * 1.5f, delta);
+        _scenery.ShowLamps(_light.LampLight);
+        _vehicles.Update(_light.LampLight, _clock.RunningSpeed);
         _hud.Pointer.UpdateHovered();
         _marks.Show(_hud.Windows.FrontPlace as FieldPixels, _hud.Selection.Vehicle, _simulation.NowMs, _camera.ViewHeightMetres, _overlay.Shown != Overlay.None);
         _hoverMark.Show(_hud.Pointer.Hovered, _hud.Pointer.DropTiming, _camera.ViewHeightMetres / _hud.Pointer.Size.Y);
         _hud.ShowLabels(delta);
         RenderingServer.GlobalShaderParameterSet(OverlayParameter, (int)_overlay.Shown);
         RenderingServer.GlobalShaderParameterSet(LensParameter, lens);
-        _light.Show(_simulation.DateAt(_simulation.NowMs), _clock.RunningSpeed, isNeutral: _overlay.Shown != Overlay.None, shadowMetres: _camera.Distance * 1.5f, delta);
         _devRun?.FrameDone(delta);
     }
 

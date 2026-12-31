@@ -11,6 +11,9 @@ internal static class TractorModel
     /// <summary>Where its front linkage holds an implement.</summary>
     public const float FrontCouplingZ = -7.35f;
 
+    /// <summary>In the middle of the lamps on the cab's roof.</summary>
+    public static readonly Vector3 Headlights = At(0, 2.93f, -4.2f);
+
     private const float RearAxle = -3;
     private const float FrontAxle = -5.9f;
     private const float RearRadius = 1, FrontRadius = 0.74f;

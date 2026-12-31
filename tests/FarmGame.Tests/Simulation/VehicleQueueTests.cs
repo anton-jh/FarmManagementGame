@@ -69,6 +69,25 @@ public sealed class VehicleQueueTests
     }
 
     [Fact]
+    public void Tells_what_it_drives_over_and_nothing_while_it_stands_or_works()
+    {
+        Assert.Null(Vehicle(Combine).SurfaceAt(_farm.NowMs));
+        Do(new AddJob(Combine, Ripe));
+        var seen = new HashSet<RouteSurface>();
+        while (Vehicle(Combine).Steps.Count > 0 || Vehicle(Combine).Activity is Driving)
+        {
+            var surface = Vehicle(Combine).SurfaceAt(_farm.NowMs);
+            Assert.Equal(Vehicle(Combine).Activity is Driving, surface is not null);
+            if (surface is { } over) seen.Add(over);
+            if (surface == RouteSurface.Road) Assert.True(IsOnRoad(Combine));
+            _farm.AdvanceTo(_farm.NowMs + 1000);
+        }
+        Assert.Contains(RouteSurface.Road, seen);
+        Assert.Contains(RouteSurface.Access, seen);
+        Assert.Null(Vehicle(Combine).SurfaceAt(_farm.NowMs));
+    }
+
+    [Fact]
     public void Does_its_steps_in_order_and_goes_home_when_told()
     {
         var home = new FarmSimulation(Map(), Config).Vehicles.Single(v => v.Id == Drill).PoseAt(0);
