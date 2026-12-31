@@ -8,7 +8,7 @@ namespace FarmGame.Client.Light;
 /// <param name="LampLight">How strongly lamps show, from 0 to 1.</param>
 public readonly record struct LightState(float HeightDegrees, float YawDegrees, Color Colour, float Energy, Color AmbientColour, float AmbientEnergy, float LampLight)
 {
-    /// <summary>Plain daylight, for overlays and for speeds at which the days go by too fast.</summary>
+    /// <summary>Plain daylight, for overlays.</summary>
     public static LightState Neutral { get; } = new(48, -35, new Color("fff0d6"), 1.1f, new Color("d5e2ee"), 0.38f, 0);
 
     /// <summary>What level ground receives, in linear colour.</summary>

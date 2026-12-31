@@ -9,11 +9,11 @@ public sealed class VehicleLamps
 {
     private const float BeamEnergy = 7;
 
-    /// <summary>Up to this speed the beam shows fully.</summary>
-    private const double SteadySpeed = 60;
+    /// <summary>Between these speeds the beam fades out. Above them vehicles cross a field several times a second, and it would flicker.</summary>
+    private const double BeamSteadySpeed = 60, BeamFlickerSpeed = 600;
 
-    /// <summary>From this speed vehicles cross a field several times a second, and their beams would flicker.</summary>
-    private const double FlickerSpeed = 600;
+    /// <summary>Between these speeds the lamps fade out. Above them vehicles start and stop many times a second.</summary>
+    private const double LampsSteadySpeed = 3600, LampsFlickerSpeed = 21_600;
 
     private static readonly StringName LampsParameter = "lamps";
     private static readonly StringName BeaconsParameter = "beacons";
@@ -40,22 +40,28 @@ public sealed class VehicleLamps
         node.AddChild(_beam);
     }
 
-    public bool AreOn { get; private set; }
+    /// <summary>How brightly the lamps shine now, from 0 when they are off to 1.</summary>
+    public float Strength { get; private set; }
 
     /// <param name="lampLight">How strongly lamps show at this time of day.</param>
     /// <param name="speed">Simulated seconds per real second while the game runs.</param>
     public void Update(MeshInstance3D node, long nowMs, float lampLight, int speed)
     {
         var isOnRoad = _vehicle.SurfaceAt(nowMs) == Core.Routing.RouteSurface.Road;
-        AreOn = isOnRoad || _vehicle.Activity is not (Standing or InLine);
-        Set(node, AreOn);
-        node.SetInstanceShaderParameter(BeaconsParameter, isOnRoad ? 1f : 0f);
+        var areOn = isOnRoad || _vehicle.Activity is not (Standing or InLine);
+        var steadiness = SteadinessAt(speed, LampsSteadySpeed, LampsFlickerSpeed);
+        Strength = areOn ? steadiness : 0;
+        Set(node, Strength);
+        node.SetInstanceShaderParameter(BeaconsParameter, isOnRoad ? steadiness : 0);
 
-        var steadiness = 1 - Math.Clamp(Math.Log(speed / SteadySpeed) / Math.Log(FlickerSpeed / SteadySpeed), 0, 1);
-        _beam.LightEnergy = AreOn ? BeamEnergy * lampLight * (float)steadiness : 0;
+        _beam.LightEnergy = areOn ? BeamEnergy * lampLight * SteadinessAt(speed, BeamSteadySpeed, BeamFlickerSpeed) : 0;
         _beam.Visible = _beam.LightEnergy > 0;
     }
 
-    /// <summary>Turns the lamps of a model on or off.</summary>
-    public static void Set(MeshInstance3D node, bool areOn) => node.SetInstanceShaderParameter(LampsParameter, areOn ? 1f : 0f);
+    /// <summary>Sets how brightly the lamps of a model shine, from 0 to 1.</summary>
+    public static void Set(MeshInstance3D node, float strength) => node.SetInstanceShaderParameter(LampsParameter, strength);
+
+    /// <summary>1 up to the steady speed, falling to 0 at the speed where it would flicker.</summary>
+    private static float SteadinessAt(int speed, double steadySpeed, double flickerSpeed) =>
+        1 - (float)Math.Clamp(Math.Log(speed / steadySpeed) / Math.Log(flickerSpeed / steadySpeed), 0, 1);
 }

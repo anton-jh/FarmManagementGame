@@ -178,12 +178,14 @@ The editor is part of the game app. The main menu opens it on an existing map, o
   - Night is a change of colour more than of brightness: cool moonlight with soft shadows, in which the ground stays easy to read. Dawn and dusk are warm, with long shadows.
   - Day length follows the date at Lund's latitude (08). The clock shows solar time, so the sun is highest at 12:00 all year.
   - The light swings within an arc that suits the camera instead of following the real sun, and the moon continues it without a jump.
-  - The faster the days go by, the less they show: fully up to 10 min/s, weakly at 1 h/s, and not at all from 6 h/s, where it is always plain daylight. Pausing doesn't change the look.
+  - The faster the days go by, the less they show: fully up to 10 min/s, weakly at 1 h/s, and not at all from 6 h/s. Instead, the map keeps the look of the last moment that showed fully, or of when the farm was opened. Slowing down fades to the real time of day.
+  - Pausing doesn't change the look.
   - With an overlay on, the whole map is in plain daylight, also in the round window.
-- **Lamps** (decided, 2026-12-31) come on at dusk and fade with the rest of the cycle at high speed and under overlays.
+- **Lamps** (decided, 2026-12-31) come on at dusk. Like the rest of the look, they are held at high speed and hidden under overlays.
   - A vehicle's lamps are on while it drives, works, empties or changes implements, and off while it waits, so active machines stand out. What is attached to it follows it. Implements left on fields stay dark.
   - Its headlights light the ground ahead up to 1 min/s and fade out towards 10 min/s, where they would flicker as it turns.
-  - Beacons are on only while it drives on a road. They pulse slowly in real time, at every game speed.
+  - Beacons are on only while it drives on a road. They pulse slowly in real time, whatever the game speed.
+  - A vehicle's lamps and beacons fade out between 1 h/s and 6 h/s, where they would flicker as it starts and stops.
   - Barns have windows that are lit all night, and a lamp that lights the yard in front of them.
 
 ## Overlays (decided, 2026-12-26)

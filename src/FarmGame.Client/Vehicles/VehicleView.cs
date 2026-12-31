@@ -49,7 +49,7 @@ public sealed partial class VehicleView : Node3D
             var onMap = OnMap(implement);
             _implements[i].Visible = onMap is not null;
             if (onMap is null) continue;
-            VehicleLamps.Set(_implements[i], onMap is Vehicle by && _lamps[by.Id.Value - 1].AreOn);
+            VehicleLamps.Set(_implements[i], onMap is Vehicle by ? _lamps[by.Id.Value - 1].Strength : 0);
             var place = Place(PoseOf(onMap));
             _implements[i].Transform = onMap is Vehicle holder ? place.TranslatedLocal(new Vector3(0, 0, MachineModels.BehindMetres(holder.Mounted, implement.Implement.Id))) : place;
         }

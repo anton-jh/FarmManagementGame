@@ -3,7 +3,7 @@ using Godot;
 
 namespace FarmGame.Client.Light;
 
-/// <summary>Lights the map by the time of day. The faster the days go by, the less they show.</summary>
+/// <summary>Lights the map by the time of day. The faster the days go by, the more the light stays as it was before.</summary>
 public sealed partial class SceneLight : Node3D
 {
     private const double SecondsPerDay = 86_400;
@@ -14,7 +14,7 @@ public sealed partial class SceneLight : Node3D
     /// <summary>Days this short on screen don't show at all.</summary>
     private const double HiddenDaySeconds = 8;
 
-    /// <summary>How long it takes to fade between the time of day and plain daylight.</summary>
+    /// <summary>How long it takes to fade between the held light, the time of day and plain daylight.</summary>
     private const float FadeSeconds = 1;
 
     private static readonly StringName TintParameter = "light_tint";
@@ -36,6 +36,12 @@ public sealed partial class SceneLight : Node3D
     /// <summary>How much of the time of day shows, from 0 to 1. Null before the first frame.</summary>
     private float? _strength;
 
+    /// <summary>The last time that showed fully. Its light is held while the days go by too fast.</summary>
+    private DateTime _held;
+
+    /// <summary>How much of plain daylight shows, from 0 to 1. Null before the first frame.</summary>
+    private float? _neutral;
+
     public SceneLight()
     {
         AddChild(_light);
@@ -49,9 +55,11 @@ public sealed partial class SceneLight : Node3D
     /// <param name="isNeutral">Shows plain daylight, whatever the time.</param>
     public void Show(DateTime time, int speed, bool isNeutral, float shadowMetres, double delta)
     {
-        var wanted = isNeutral ? 0 : StrengthAt(speed);
-        _strength = Mathf.MoveToward(_strength ?? wanted, wanted, (float)delta / FadeSeconds);
-        var state = LightState.Neutral.Lerp(Daylight.At(time), _strength.Value);
+        if (_strength is null) _held = time;
+        var strength = Fade(ref _strength, StrengthAt(speed), delta);
+        var neutral = Fade(ref _neutral, isNeutral ? 1 : 0, delta);
+        if (strength >= 1) _held = time;
+        var state = Daylight.At(_held).Lerp(Daylight.At(time), strength).Lerp(LightState.Neutral, neutral);
 
         _light.RotationDegrees = new Vector3(-state.HeightDegrees, state.YawDegrees, 0);
         _light.LightColor = state.Colour;
@@ -68,6 +76,13 @@ public sealed partial class SceneLight : Node3D
 
         LampLight = state.LampLight;
         RenderingServer.GlobalShaderParameterSet(LampLightParameter, LampLight);
+    }
+
+    private static float Fade(ref float? share, float wanted, double delta)
+    {
+        var now = Mathf.MoveToward(share ?? wanted, wanted, (float)delta / FadeSeconds);
+        share = now;
+        return now;
     }
 
     private static float StrengthAt(int speed) =>
