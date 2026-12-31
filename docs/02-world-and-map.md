@@ -174,6 +174,12 @@ The editor is part of the game app. The main menu opens it on an existing map, o
 - The land has hills.
 - A farmyard is a gravel area. What is parked there (07, Farmyards) isn't drawn (decided, 2026-12-28).
 - The ground's fine detail (soil texture, rows, patches, grassy field edges, headlands) is drawn from noise and the field's shape. It doesn't show simulation state; only the ground cover does.
+- **Day and night** (decided, 2026-12-31) are only a look. They have no effect on work.
+  - Night is a change of colour more than of brightness: cool moonlight with soft shadows, in which the ground stays easy to read. Dawn and dusk are warm, with long shadows.
+  - Day length follows the date at Lund's latitude (08). The clock shows solar time, so the sun is highest at 12:00 all year.
+  - The light swings within an arc that suits the camera instead of following the real sun, and the moon continues it without a jump.
+  - The faster the days go by, the less they show: fully up to 10 min/s, weakly at 1 h/s, and not at all from 6 h/s, where it is always plain daylight. Pausing doesn't change the look.
+  - With an overlay on, the whole map is in plain daylight, also in the round window.
 
 ## Overlays (decided, 2026-12-26)
 

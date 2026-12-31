@@ -38,3 +38,7 @@ crop_detail={
 "type": "float",
 "value": 1.0
 }
+light_tint={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}

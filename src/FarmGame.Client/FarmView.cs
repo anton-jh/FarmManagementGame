@@ -2,6 +2,7 @@ using FarmGame.Client.Camera;
 using FarmGame.Client.Crops;
 using FarmGame.Client.Dev;
 using FarmGame.Client.Hud;
+using FarmGame.Client.Light;
 using FarmGame.Client.Marks;
 using FarmGame.Client.Menus;
 using FarmGame.Client.Orders;
@@ -37,7 +38,7 @@ public sealed partial class FarmView : Node3D
     private readonly HoverMark _hoverMark;
     private readonly MapCamera _camera;
     private readonly HudView _hud;
-    private readonly DirectionalLight3D _sun;
+    private readonly SceneLight _light = new();
     private readonly DevRun? _devRun;
 
     /// <summary>The vehicle the camera went to last.</summary>
@@ -67,11 +68,10 @@ public sealed partial class FarmView : Node3D
         var saver = new FarmSaver(loaded.Farm, saves, save?.Name, isFromSave: save is not null);
         Menu = new GameMenu(simulation, saves, saver);
         _hud = new HudView(simulation, orders, _clock, _overlay, heightScale, _tiles, _camera, _vehicles, surface, map.Fields, loaded.FieldMiddles, Menu.Open, options.Lens, options.Hover);
-        _sun = Sun();
         _vehicle = options.Vehicle is { } wanted ? simulation.Vehicles.ElementAtOrDefault(wanted) : null;
 
         foreach (var node in (ReadOnlySpan<Node>)
-                 [Sky(), _sun, new TerrainView(surface, simulation.Ground, _tiles, heightScale), new Backdrop(surface, heightScale), new SceneryView(surface, map), _crops, _vehicles, _marks, _hoverMark, _camera, orders, _hud, saver, Menu])
+                 [_light, new TerrainView(surface, simulation.Ground, _tiles, heightScale), new Backdrop(surface, heightScale), new SceneryView(surface, map), _crops, _vehicles, _marks, _hoverMark, _camera, orders, _hud, saver, Menu])
             AddChild(node);
 
         var yard = simulation.Farmyards[0].Position;
@@ -104,7 +104,7 @@ public sealed partial class FarmView : Node3D
         _hud.ShowLabels(delta);
         RenderingServer.GlobalShaderParameterSet(OverlayParameter, (int)_overlay.Shown);
         RenderingServer.GlobalShaderParameterSet(LensParameter, lens);
-        _sun.DirectionalShadowMaxDistance = _camera.Distance * 1.5f;
+        _light.Show(_simulation.DateAt(_simulation.NowMs), _clock.RunningSpeed, isNeutral: _overlay.Shown != Overlay.None, shadowMetres: _camera.Distance * 1.5f, delta);
         _devRun?.FrameDone(delta);
     }
 
@@ -123,26 +123,4 @@ public sealed partial class FarmView : Node3D
                 break;
         }
     }
-
-    private static DirectionalLight3D Sun() => new()
-    {
-        RotationDegrees = new Vector3(-48, -35, 0),
-        LightColor = new Color("fff0d6"),
-        LightEnergy = 1.1f,
-        ShadowEnabled = true,
-        ShadowOpacity = 0.75f,
-        DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal,
-    };
-
-    private static WorldEnvironment Sky() => new()
-    {
-        Environment = new Godot.Environment
-        {
-            BackgroundMode = Godot.Environment.BGMode.Color,
-            BackgroundColor = Palette.Background,
-            AmbientLightSource = Godot.Environment.AmbientSource.Color,
-            AmbientLightColor = new Color("d5e2ee"),
-            AmbientLightEnergy = 0.38f,
-        },
-    };
 }

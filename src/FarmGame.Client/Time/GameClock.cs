@@ -18,7 +18,6 @@ public sealed class GameClock(FarmSimulation simulation)
     private const double LongestFrameSeconds = 0.25;
 
     private double _remainderMs;
-    private int _speedBeforePause = 60;
 
     public static IReadOnlyList<int> Speeds { get; } = [0, 1, 10, 60, 600, 3600, 21600, 86400];
 
@@ -28,13 +27,16 @@ public sealed class GameClock(FarmSimulation simulation)
         get;
         set
         {
-            if (value != 0) _speedBeforePause = value;
+            if (value != 0) RunningSpeed = value;
             field = value;
         }
     } = 60;
 
+    /// <summary>The speed while the game runs: the one before the pause when it is paused.</summary>
+    public int RunningSpeed { get; private set; } = 60;
+
     /// <summary>Pauses, or goes back to the speed before the pause.</summary>
-    public void TogglePause() => Speed = Speed == 0 ? _speedBeforePause : 0;
+    public void TogglePause() => Speed = Speed == 0 ? RunningSpeed : 0;
 
     /// <summary>The time the last advance took.</summary>
     public double LastAdvanceMs { get; private set; }
