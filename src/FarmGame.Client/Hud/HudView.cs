@@ -48,7 +48,7 @@ public sealed partial class HudView : CanvasLayer
         _farmyardOrders = new FarmyardOrders(_spotOrders);
         var copyOrders = new CopyOrders(simulation, orders) { MouseFilter = Control.MouseFilterEnum.Ignore };
         var dropOrders = new DropOrders(simulation, orders, _spotOrders, _farmyardOrders, new JobChoices(simulation, _spotOrders), copyOrders);
-        _drag = new OrderDrag(simulation, dropOrders, TargetsAt, SpotAt);
+        _drag = new OrderDrag(simulation, dropOrders, TargetsAt, SpotAt, ScreenAt);
         var menu = new VehicleMenu(simulation, orders, _spotOrders, _farmyardOrders) { MouseFilter = Control.MouseFilterEnum.Ignore };
         Windows = new InfoWindows(simulation, orders, _spotOrders, Selection, _planning, menu, _drag, surface.Heights, vehicles.Models, [legend, readout]);
         Labels = new MapLabels(simulation, vehicles, Windows, Selection, orders, surface, fields, fieldMiddles);
@@ -118,6 +118,8 @@ public sealed partial class HudView : CanvasLayer
         Windows.TargetsAt(screen) ?? (IsOnMap(screen) ? Pointer.TargetsAt(screen) : _plan.Visible && _plan.Timeline.TargetAt(screen) is { } target ? [target] : []);
 
     private (double X, double Y)? SpotAt(Vector2 screen) => Windows.TargetsAt(screen) is null && IsOnMap(screen) ? Pointer.MapPixelAt(screen) : null;
+
+    private Vector2? ScreenAt(double xPx, double yPx) => Pointer.ScreenAt(xPx, yPx);
 
     private bool IsOnMap(Vector2 screen) => screen.Y < _bottom.GlobalPosition.Y && !Array.Exists(_covers, c => c.IsVisibleInTree() && c.GetGlobalRect().HasPoint(screen));
 

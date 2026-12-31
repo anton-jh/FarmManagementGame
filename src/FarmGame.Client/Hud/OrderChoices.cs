@@ -6,6 +6,9 @@ public sealed record OrderChoices(OrderTiming? Timing, IReadOnlyList<RingOption>
 {
     public static OrderChoices None { get; } = new(null, []);
 
+    /// <summary>What the options are about, if a menu asks even when there is only one.</summary>
+    public string? Asks { get; init; }
+
     /// <summary>All options that can be chosen.</summary>
     public IReadOnlyList<OrderOption> Possible { get; } = Ring.Select(r => r.Option).Concat(Jobs?.Rows.SelectMany(r => r.Cells) ?? []).Where(o => o.Problem is null).ToList();
 

@@ -11,9 +11,9 @@ namespace FarmGame.Client.Hud;
 
 /// <summary>
 /// The mouse buttons on the map. A click selects the vehicle or implement under it, or opens the window of the farmyard
-/// or field, and a double click opens the window of a machine. What a click is on is marked. Holding the button while an overlay is on opens a round window onto the real ground.
-/// Vehicles and implements can be dragged, and fields too while planning. A right click on a vehicle opens its menu,
-/// and anywhere else it sends the selected vehicle there; dragging with that button moves the map.
+/// or field, and a double click opens the window of a machine. What a click is on is marked. Holding the button while an
+/// overlay is on opens a round window onto the real ground. Vehicles, implements and fields can be dragged. A right
+/// click on a vehicle opens its menu, and anywhere else it sends the selected vehicle there; dragging with that button moves the map.
 /// </summary>
 public sealed partial class MapPointer : Control
 {
@@ -89,7 +89,7 @@ public sealed partial class MapPointer : Control
     /// <summary>Call each frame once the camera and vehicles are in place.</summary>
     public void UpdateHovered() => Hovered = _drag.InHand switch
     {
-        GrabbedField grabbed => grabbed.Field.Pixels,
+        GrabbedField grabbed => _drag.Target as FieldPixels ?? grabbed.Field.Pixels,
         GrabbedJob grabbed => grabbed.Job.Field.Pixels,
         not null => _drag.Target is PlanSpot ? null : _drag.Target,
         null => (PinnedHover ?? PointerOnMap()) is { } at ? TargetAt(at) : null,
@@ -116,7 +116,8 @@ public sealed partial class MapPointer : Control
             var target = TargetAt(button.Position);
             _isMachinePressed = target is Vehicle or FarmImplement;
             if (_isMachinePressed) _drag.Press(target!, button.Position);
-            else if (_planning.IsOpen && target is FieldPixels field && MapPixelAt(button.Position) is var (x, y)) _drag.Press(new GrabbedField(_simulation.Field(field.Field.Id)!, x, y), button.Position);
+            else if (target is FieldPixels pixels && _simulation.Field(pixels.Field.Id)! is var field && (_planning.IsOpen || JobCopy.IsPossibleFrom(_simulation, field)) && MapPixelAt(button.Position) is var (x, y))
+                _drag.Press(new GrabbedField(field, x, y), button.Position);
         }
         else if (_heldSeconds is { } held)
         {
@@ -194,6 +195,9 @@ public sealed partial class MapPointer : Control
 
     /// <summary>The spot on the map at a screen position, in map pixels.</summary>
     public (double X, double Y)? MapPixelAt(Vector2 at) => _camera.MapPointAt(at) is { } ground ? (ground.X / _surface.MetresPerPixel, ground.Z / _surface.MetresPerPixel) : null;
+
+    /// <summary>Where on the screen a spot on the map is, in map pixels, or null if it is behind the camera.</summary>
+    public Vector2? ScreenAt(double xPx, double yPx) => _surface.At(xPx, yPx) is var at && !_camera.IsPositionBehind(at) ? _camera.UnprojectPosition(at) : null;
 
     private FarmyardArea? FarmyardUnder(Vector2 at) => MapPixelAt(at) is var (x, y) ? _simulation.FarmyardAt(x, y) : null;
 

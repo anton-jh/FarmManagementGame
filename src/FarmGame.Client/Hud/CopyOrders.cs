@@ -15,13 +15,15 @@ public sealed partial class CopyOrders(FarmSimulation simulation, PlayerOrders o
         var copy = new JobCopy(simulation, from, to);
         if (copy.Problem is not null) return OrderChoices.None;
         var last = to.Jobs.Count;
-        if (last == 0) return OrderChoices.Just(Option("Copy jobs", CopyStart.AfterEarlier));
+        var jobs = copy.Jobs.Count == 1 ? "Copy 1 job" : $"Copy {copy.Jobs.Count} jobs";
+        var asks = $"{jobs} to {to}";
+        if (last == 0) return new OrderChoices(OrderTiming.Last, [new RingOption(RingPlace.Right, MenuIcon.Copy, jobs, Option(asks, CopyStart.AfterEarlier))]) { Asks = asks };
         return new OrderChoices(OrderTiming.Last, [new RingOption(RingPlace.Left, MenuIcon.Clear, "Replace all jobs", Option("Remove all jobs there, then copy", CopyStart.Replace), LosesWork: true)],
             new JobGrid(JobGrid.ColumnsOf(to, simulation),
             [
                 RowOf(JobAction.Follow, $"Copy jobs, follows job {last}", CopyStart.Following),
                 RowOf(JobAction.After, $"Copy jobs when job {last} is done", CopyStart.AfterEarlier),
-            ], copy.Jobs.Count));
+            ], copy.Jobs.Count)) { Asks = asks };
 
         JobRow RowOf(JobAction action, string text, CopyStart start) =>
             new(action, Enumerable.Range(1, last).Select(job => Option(text, start) with { Problem = job < last ? "Copied jobs come after all others." : null }).ToList());

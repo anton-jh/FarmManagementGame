@@ -5,7 +5,7 @@ using Godot;
 namespace FarmGame.Client.Hud;
 
 /// <summary>What a picture in a menu of orders stands for.</summary>
-public enum MenuIcon { Spot, Farmyard, Empty, Attach, Detach, Swap, Leave, Wait, Park, Clear, Remove, Continue, Tillage, Seeding, Harvesting }
+public enum MenuIcon { Spot, Farmyard, Empty, Attach, Detach, Swap, Leave, Wait, Park, Clear, Remove, Copy, Continue, Tillage, Seeding, Harvesting }
 
 /// <summary>The pictures in menus of orders. They are white, so that whatever shows one gives it its colour.</summary>
 public static class MenuIcons
@@ -30,6 +30,7 @@ public static class MenuIcons
         (MenuIcon.Park, "<rect x='1.5' y='1.5' width='13' height='13' rx='2'/><path d='M6 12 V4.2 H8.6 C10 4.2 11 5.1 11 6.4 C11 7.7 10 8.6 8.6 8.6 H6'/>"),
         (MenuIcon.Clear, "<path d='M1.5 3.5 H14.5 M1.5 8 H8 M1.5 12.5 H8 M10.3 8.8 L14.7 13.2 M14.7 8.8 L10.3 13.2'/>"),
         (MenuIcon.Remove, "<path d='M3.5 3.5 L12.5 12.5 M12.5 3.5 L3.5 12.5'/>"),
+        (MenuIcon.Copy, "<rect x='5.5' y='5.5' width='9' height='9' rx='1.5'/><path d='M10.5 5.5 V3 C10.5 2.2 9.8 1.5 9 1.5 H3 C2.2 1.5 1.5 2.2 1.5 3 V9 C1.5 9.8 2.2 10.5 3 10.5 H5.5'/>"),
         (MenuIcon.Continue, "<path d='M1.5 8 H13.5 M9 3.5 L13.5 8 L9 12.5'/>"),
         (MenuIcon.Tillage, "<path d='M1 3.5 H15 M3.5 3.5 V9.5 L1.8 13 M8 3.5 V9.5 L6.3 13 M12.5 3.5 V9.5 L10.8 13'/>"),
         (MenuIcon.Seeding, "<path d='M2 2 H14 L11 7 H5 Z'/><g fill='white' stroke='none'><circle cx='8' cy='10' r='1.3'/><circle cx='4.5' cy='13.4' r='1.3'/><circle cx='11.5' cy='13.4' r='1.3'/></g>"),

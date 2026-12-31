@@ -63,11 +63,8 @@ public sealed record PlanSpot(Vehicle Vehicle, VehicleStep? Before, long? WaitUn
 /// <summary>A step picked up from a vehicle's queue.</summary>
 public sealed record PlannedStep(Vehicle Vehicle, VehicleStep Step);
 
-/// <summary>A field picked up at a spot, in map pixels.</summary>
+/// <summary>A field picked up at a spot, in map pixels, to be planned for a vehicle or to have its jobs copied to another field.</summary>
 public sealed record GrabbedField(FarmField Field, double XPx, double YPx);
-
-/// <summary>All jobs of a field, to be copied to another one.</summary>
-public sealed record GrabbedFieldJobs(FarmField Field);
 
 /// <summary>What a vehicle can do about a job.</summary>
 public enum JobRole { Work, Support, WaitFor }

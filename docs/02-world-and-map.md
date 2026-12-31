@@ -202,9 +202,11 @@ An overlay is information the player turns on: ground cover or height. More foll
   - The legend of an overlay is in the bottom left corner.
   - Windows stay above the card and the bottom panel, unless the player moves them there. One with more than fits there scrolls.
 - **Field window:** what is on the field, its jobs, which can be reordered and removed, and the vehicles for them.
-  - **Copy jobs to…** takes the field's jobs in hand (decided, 2026-12-30). The next click on another field copies them there (07, Copying jobs), and Esc puts them back.
-  - If that field has jobs, a menu asks what happens to them.
-  - A dialog comes first if jobs would be lost, vehicles would have other implements, or something can't be copied. It lists these.
+- **Copying a field's jobs** (decided, 2026-12-31): the field is dragged to another one on the map (07, Copying jobs). Its window says so.
+  - A line joins the two, and the tag beside the cursor says what would be copied where.
+  - A menu always asks, also if there is only one choice, so that a drag by accident copies nothing. If the other field has jobs, it asks what happens to them.
+  - A field without jobs to copy can only be dragged in the planning view.
+  - A dialog comes next if jobs would be lost, vehicles would have other implements, or something can't be copied. It lists these.
 - **Farmyard window:** shows the vehicles parked there and the implements kept there as two grids of cards, each with a picture (decided, 2026-12-28).
   - A vehicle's picture includes what is attached to it. Its card also says what it is doing.
   - Clicking a card selects that vehicle or implement, and a double click opens its window.
@@ -275,7 +277,7 @@ An overlay is information the player turns on: ground cover or height. More foll
   - **An implement to a vehicle, or a vehicle to an implement,** attaches it. If another vehicle has it, that one detaches it on the spot first, unless the order is for later (07, Implements).
   - **An attached implement to a field** is left at that spot, and to a farmyard it is detached there. With Shift, that needs the vehicle to still have it at the end of its queue.
   - **Right-clicking** a field, a farmyard or an implement on the map does the same as dragging the selected vehicle there, with the same keys (decided, 2026-12-29). In the planning view, the order goes to the end of its queue.
-  - What it is over is marked if something can be done there. If there is only one thing to do, it is done at once. Otherwise a menu asks.
+  - What it is over is marked if something can be done there. If there is only one thing to do, it is done at once, apart from copying jobs. Otherwise a menu asks.
   - Ctrl and Shift keep the machine in hand for the next place. Esc puts it back.
   - If something else would stay attached, the vehicle can also detach everything in the farmyard before it attaches the implement.
   - A drag that starts on a machine wins over the round window that shows the real ground.

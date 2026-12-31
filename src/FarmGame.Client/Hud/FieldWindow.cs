@@ -7,15 +7,15 @@ using Godot;
 
 namespace FarmGame.Client.Hud;
 
-/// <summary>What is on a field, what grows there, and its jobs, which the player reorders, removes or copies here, and the vehicles for them.</summary>
-public sealed partial class FieldWindow(FieldPixels subject, FarmSimulation simulation, PlayerOrders orders, HeightField heights, OrderDrag drag) : InfoWindow(subject.Field.Name)
+/// <summary>What is on a field, what grows there, and its jobs, which the player reorders or removes here, and the vehicles for them.</summary>
+public sealed partial class FieldWindow(FieldPixels subject, FarmSimulation simulation, PlayerOrders orders, HeightField heights) : InfoWindow(subject.Field.Name)
 {
     private readonly FarmField _field = simulation.Field(subject.Field.Id)!;
     private readonly int[] _covers = new int[Enum.GetValues<GroundCover>().Length];
     private InfoRows _cover = null!;
     private QueueRows<JobId> _jobs = null!;
     private Label _noJobs = null!;
-    private Button _copy = null!;
+    private Label _copyHint = null!;
     private InfoRows _vehicles = null!;
 
     public override void _ExitTree() => orders.Given -= RefreshAfterCommand;
@@ -35,9 +35,7 @@ public sealed partial class FieldWindow(FieldPixels subject, FarmSimulation simu
         _jobs = new QueueRows<JobId>(Move, job => orders.Give(new RemoveJob(_field.Pixels.Field.Id, job)));
         AddContent(_jobs.Control);
         AddContent(_noJobs = new Label { Text = "None", ThemeTypeVariation = HudTheme.Muted });
-        _copy = new Button { Text = "Copy jobs to…", TooltipText = "Then click a field. The same vehicles do the work there last", FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
-        _copy.Pressed += () => drag.Take(new GrabbedFieldJobs(_field));
-        AddContent(_copy);
+        AddContent(_copyHint = new Label { Text = "Drag this field to another to copy its jobs", ThemeTypeVariation = HudTheme.Muted });
         _vehicles = AddSection("Vehicles");
         orders.Given += RefreshAfterCommand;
     }
@@ -54,7 +52,7 @@ public sealed partial class FieldWindow(FieldPixels subject, FarmSimulation simu
         _cover.End();
 
         _noJobs.Visible = _field.Jobs.Count == 0;
-        _copy.Disabled = !JobCopy.IsPossibleFrom(simulation, _field);
+        _copyHint.Visible = JobCopy.IsPossibleFrom(simulation, _field);
         var abandoned = simulation.AbandonedJobs().ToList();
         _jobs.Show(_field.Jobs.Count, i =>
         {

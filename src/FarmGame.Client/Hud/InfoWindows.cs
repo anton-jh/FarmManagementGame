@@ -65,7 +65,7 @@ public sealed partial class InfoWindows : Control
 
     public InfoWindow Open(FarmImplement implement) => Open(implement, () => new ImplementWindow(implement, _simulation, _orders));
 
-    public InfoWindow Open(FieldPixels field) => Open(field, () => new FieldWindow(field, _simulation, _orders, _heights, _drag));
+    public InfoWindow Open(FieldPixels field) => Open(field, () => new FieldWindow(field, _simulation, _orders, _heights));
 
     public InfoWindow Open(FarmyardArea farmyard) => Open(farmyard, () => new FarmyardWindow(farmyard, _simulation, _orders, _models, this, _selection, _menu, _drag));
 
