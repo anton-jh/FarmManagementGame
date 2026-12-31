@@ -16,6 +16,18 @@ public enum ImplementKind
     [JsonStringEnumMemberName("trailer")] Trailer,
 }
 
+/// <summary>What an implement looks like. It has no effect on what it does.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<ImplementShape>))]
+public enum ImplementShape
+{
+    [JsonStringEnumMemberName("cultivator")] Cultivator,
+    [JsonStringEnumMemberName("frontCultivator")] FrontCultivator,
+    [JsonStringEnumMemberName("powerHarrow")] PowerHarrow,
+    [JsonStringEnumMemberName("seedDrill")] SeedDrill,
+    [JsonStringEnumMemberName("header")] Header,
+    [JsonStringEnumMemberName("trailer")] Trailer,
+}
+
 /// <summary>A kind of coupling that holds one implement.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<MountPoint>))]
 public enum MountPoint
@@ -46,7 +58,7 @@ public sealed record GroundWork(
 /// <param name="Tank">What a trailer holds. Null for anything else.</param>
 /// <param name="Offers">Mounting points it has itself, for an implement right behind it.</param>
 public sealed record ImplementType(
-    ImplementTypeId Id, string Name, ImplementKind Kind, ValueList<MountPoint> Fits, double ChangeSeconds, GroundWork? Work = null, TankConfig? Tank = null, ValueList<MountPoint>? Offers = null)
+    ImplementTypeId Id, string Name, ImplementKind Kind, ImplementShape Shape, ValueList<MountPoint> Fits, double ChangeSeconds, GroundWork? Work = null, TankConfig? Tank = null, ValueList<MountPoint>? Offers = null)
 {
     /// <param name="number">Counted from 1 among the implements of this type.</param>
     public Implement Create(int number) => new(new ImplementId($"{Id}-{number}"), $"{Name} {number}", this);

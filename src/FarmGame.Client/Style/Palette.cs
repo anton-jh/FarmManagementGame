@@ -22,11 +22,18 @@ public static class Palette
     public static readonly Color BarnWall = new("9a4238");
     public static readonly Color BarnRoof = new("6a6f74");
     public static readonly Color Silo = new("c4c8c8");
-    public static readonly Color VehicleBody = new("d8502f");
-    public static readonly Color VehicleDark = new("33383d");
-    public static readonly Color VehicleGlass = new("a9cfdb");
-    public static readonly Color VehicleMetal = new("c2c6c8");
-    public static readonly Color ImplementBody = new("2f6f9f");
+    public static readonly Color VehicleBody = new("8f2f26");
+    public static readonly Color ImplementBody = new("2f6489");
+    public static readonly Color MachineDark = new("2c3033");
+    public static readonly Color MachineFrame = new("3d4246");
+    public static readonly Color MachineSteel = new("8f9598");
+    public static readonly Color MachineGlass = new("35454d");
+    public static readonly Color WheelRim = new("c9cbc8");
+    public static readonly Color Tyre = new("1f2123");
+    public static readonly Color TyreTread = new("2b2d2f");
+    public static readonly Color Headlight = new("e8e6da");
+    public static readonly Color TailLight = new("a02a22");
+    public static readonly Color Beacon = new("d98a1f");
 
     public static Color Ground(GroundCover cover) => cover switch
     {

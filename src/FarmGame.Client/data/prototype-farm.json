@@ -11,6 +11,7 @@
   },
   // What ripe crop gives, and its density. Grain is counted by mass.
   "grain": { "yieldKgPerHa": 8000, "kgPerCubicMetre": 750 },
+  // "shape" is what an implement looks like: cultivator, frontCultivator, powerHarrow, seedDrill, header or trailer.
   // "fits" says which mounting points an implement can be attached to, "offers" which ones it has itself for another
   // implement behind it. "passesOver" is ground it has no use for but can be driven over.
   // "minSpeedKmPerHour" is how slowly it can work when it has to wait for the job before.
@@ -18,27 +19,27 @@
   // A trailer has a "tank" instead of "work".
   "implementTypes": [
     {
-      "id": "cultivator", "name": "Cultivator", "kind": "tillage", "fits": ["hitch"], "changeSeconds": 300,
+      "id": "cultivator", "name": "Cultivator", "kind": "tillage", "shape": "cultivator", "fits": ["hitch"], "changeSeconds": 300,
       "work": { "workingWidthMetres": 6, "speedKmPerHour": 10, "minSpeedKmPerHour": 5, "turnSeconds": 18, "worksOn": ["stubble", "cultivated", "drilled", "youngCrop", "ripeCrop"], "leaves": "cultivated" }
     },
     {
-      "id": "drill", "name": "Seed drill", "kind": "seeding", "fits": ["rearThreePoint"], "changeSeconds": 300,
+      "id": "drill", "name": "Seed drill", "kind": "seeding", "shape": "seedDrill", "fits": ["rearThreePoint"], "changeSeconds": 300,
       "work": { "workingWidthMetres": 6, "speedKmPerHour": 10, "minSpeedKmPerHour": 5, "turnSeconds": 18, "worksOn": ["stubble", "cultivated"], "leaves": "drilled" }
     },
     {
-      "id": "harrow", "name": "Power harrow", "kind": "tillage", "fits": ["rearThreePoint"], "changeSeconds": 300, "offers": ["rearThreePoint"],
+      "id": "harrow", "name": "Power harrow", "kind": "tillage", "shape": "powerHarrow", "fits": ["rearThreePoint"], "changeSeconds": 300, "offers": ["rearThreePoint"],
       "work": { "workingWidthMetres": 6, "speedKmPerHour": 8, "minSpeedKmPerHour": 4, "turnSeconds": 18, "worksOn": ["stubble", "cultivated", "drilled", "youngCrop", "ripeCrop"], "leaves": "cultivated" }
     },
     {
-      "id": "frontCultivator", "name": "Front cultivator", "kind": "tillage", "fits": ["frontThreePoint"], "changeSeconds": 300,
+      "id": "frontCultivator", "name": "Front cultivator", "kind": "tillage", "shape": "frontCultivator", "fits": ["frontThreePoint"], "changeSeconds": 300,
       "work": { "workingWidthMetres": 6, "speedKmPerHour": 10, "minSpeedKmPerHour": 5, "turnSeconds": 18, "worksOn": ["stubble", "cultivated", "drilled", "youngCrop", "ripeCrop"], "leaves": "cultivated" }
     },
     {
-      "id": "header", "name": "Header", "kind": "harvesting", "fits": ["header"], "changeSeconds": 300,
+      "id": "header", "name": "Header", "kind": "harvesting", "shape": "header", "fits": ["header"], "changeSeconds": 300,
       "work": { "workingWidthMetres": 9, "speedKmPerHour": 6, "minSpeedKmPerHour": 3, "turnSeconds": 25, "worksOn": ["ripeCrop"], "leaves": "stubble", "passesOver": ["stubble"] }
     },
     {
-      "id": "trailer", "name": "Trailer", "kind": "trailer", "fits": ["hitch"], "changeSeconds": 30,
+      "id": "trailer", "name": "Trailer", "kind": "trailer", "shape": "trailer", "fits": ["hitch"], "changeSeconds": 30,
       "tank": { "capacityLitres": 26000, "capacityKg": 18000, "unloadKgPerSecond": 100 }
     }
   ],

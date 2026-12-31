@@ -74,6 +74,7 @@ public sealed record PrototypeConfig(
             if (ImplementTypes.Count(i => i.Name == implement.Name) > 1) return $"there are two implement types called '{implement.Name}'.";
             if ((implement.Work is null) != (implement.Kind == ImplementKind.Trailer)) return $"'{implement.Id}' must have 'work', unless it is a 'trailer'.";
             if ((implement.Tank is not null) != (implement.Kind == ImplementKind.Trailer)) return $"'{implement.Id}' must have a 'tank' if it is a 'trailer', and only then.";
+            if ((implement.Shape == ImplementShape.Trailer) != (implement.Kind == ImplementKind.Trailer)) return $"'{implement.Id}' must have the 'shape' of a 'trailer' if it is one, and only then.";
             if (implement.Tank is { } load && ProblemWith(load, implement.Id.Value) is { } problem) return problem;
             if (implement.Work is { } work)
             {

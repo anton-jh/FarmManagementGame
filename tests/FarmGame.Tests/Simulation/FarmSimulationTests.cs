@@ -270,6 +270,7 @@ public sealed class FarmSimulationTests
     [InlineData("\"tank\": { \"capacityLitres\": 12500", "\"tanks\": { \"capacityLitres\": 12500", "farm.json: 'combine' has a header mounting point and needs a 'tank'.")]
     [InlineData("\"tank\": { \"capacityLitres\": 26000", "\"tanks\": { \"capacityLitres\": 26000", "farm.json: 'trailer' must have a 'tank' if it is a 'trailer', and only then.")]
     [InlineData("\"kind\": \"trailer\"", "\"kind\": \"tillage\"", "farm.json: 'trailer' must have 'work', unless it is a 'trailer'.")]
+    [InlineData("\"shape\": \"trailer\"", "\"shape\": \"header\"", "farm.json: 'trailer' must have the 'shape' of a 'trailer' if it is one, and only then.")]
     [InlineData("\"capacityKg\": 18000", "\"capacityKg\": 0", "farm.json: 'trailer' must have a tank with a positive 'capacityKg', got 0.")]
     [InlineData("\"besideMetres\": 6", "\"besideMetres\": 2", "farm.json: 'support' must have 'besideMetres' of more than half the widest header, got 2.")]
     [InlineData("\"behindMetres\": 16", "\"behindMetres\": 0", "farm.json: 'support' must have a positive 'behindMetres', got 0.")]

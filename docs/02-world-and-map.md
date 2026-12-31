@@ -167,7 +167,10 @@ The editor is part of the game app. The main menu opens it on an existing map, o
 - Clean, stylised and somewhat abstract: a representation of the real world, not a copy of it.
 - The map lies in plain grey surroundings with faint contour lines, which carry on from the heights at its edge and even out further away. They are decoration, not land.
 - Ground colours blend between pixels, so the pixel grid doesn't show.
-- Vehicles and implements are simple 3D icons, drawn at their true size at every zoom (decided, 2026-12-28).
+- Vehicles and implements look like scale models: real proportions, rounded edges, satin paint and the fittings that make them recognisable, but no dirt or wear (decided, 2026-12-31).
+  - They are drawn at their true size at every zoom (decided, 2026-12-28).
+  - Vehicles are oxide red and implements blue (decided, 2026-12-31).
+  - Each kind of implement has its own shape, which its config names. It has no effect on the simulation.
 - The land has hills.
 - A farmyard is a gravel area. What is parked there (07, Farmyards) isn't drawn (decided, 2026-12-28).
 - The ground's fine detail (soil texture, rows, patches, grassy field edges, headlands) is drawn from noise and the field's shape. It doesn't show simulation state; only the ground cover does.
