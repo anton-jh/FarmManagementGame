@@ -220,8 +220,14 @@ An overlay is information the player turns on: ground cover or height. More foll
   - What is in a farmyard has no outline, also while something is dragged to its card.
   - The outline is equally wide on screen at any zoom, and never too small to see.
 - **Labels:**
-  - Vehicles have one with what they are doing and, while they work, when they are done. Those that wait in line to unload have one too (07, Unloading in turn).
-  - Implements left on fields have a small one with their name.
+  - Vehicles have a small one with their picture, including what is attached, their number, and an icon for what they are doing (decided, 2026-12-31). Those that wait in line to unload have one too (07, Unloading in turn).
+    - The icon is amber for work and grey for a wait that ends by itself. It is a warning sign in the alert colour if the player has to do something.
+    - The label of a hovered or selected vehicle also has its name, what it is doing in words and, while it works, when it is done. A hovered one covers other labels instead of pushing them away.
+    - Close up, where the vehicle is larger on screen than its picture, the label has no picture.
+  - Implements left on fields have a smaller one with only their picture. Their name is there while they are hovered or selected, and instead of the picture close up.
+  - **Labels of machines move calmly** (decided, 2026-12-31): they follow the machine's position averaged over a short real time, which is longer at high game speeds. At high speed, a label stays over the area being worked instead of jumping along with the vehicle.
+    - The line goes to the machine itself, and fades out when that is too fast on screen to follow.
+    - A label glides to another place around its machine, and fades when the machine leaves or enters a farmyard.
   - A farmyard has one with its name and how many vehicles are parked there. What is parked has none.
   - A field has its number in its middle, right on the map without a box (decided, 2026-12-29).
     - A ring around the number shows how far a job in progress is. It fills clockwise from the bottom. Each job in progress has its own ring, the first one innermost.

@@ -223,21 +223,35 @@ public static class HudText
             WorkWarning.ChangesNothing => "Changes nothing",
             _ => throw new ArgumentOutOfRangeException(nameof(entry), warning, null),
         },
-        { Step: SupportJob, Reason: WaitReason.NoImplement } => "No trailer",
-        { Reason: WaitReason.NoImplement } => "No implement",
-        { Reason: WaitReason.ImplementsChanged } => "Planned with other implements",
-        { Reason: WaitReason.OnRoad } => "Can't detach on a road",
-        { Reason: WaitReason.NoMountingPoint } => "Nowhere to attach it",
-        { Reason: WaitReason.MountingPointTaken } => "Mounting point taken",
-        { Reason: WaitReason.TankFull } => "Tank full",
-        { Reason: WaitReason.Blocked, EndMs: null } => "Blocked",
-        { Reason: WaitReason.GroundNotReady } => "Field isn't ready",
-        { Reason: WaitReason.ImplementInUse, EndMs: null } => "Implement in use",
-        { Reason: WaitReason.OtherWorkFirst, EndMs: null } => "Job before isn't done",
-        { Reason: WaitReason.TrailerComing, EndMs: null } => "No trailer comes",
-        { Reason: WaitReason.JobNotDone or WaitReason.TrailerNotFull or WaitReason.NothingToCollect or WaitReason.Collecting, EndMs: null } => "Never ends",
+        _ => Problem(entry.Step, entry.Reason, neverEnds: entry.EndMs is null),
+    };
+
+    /// <summary>What the player should do something about when a vehicle waits, or null if it only has to wait.</summary>
+    private static string? Problem(VehicleStep? step, WaitReason? reason, bool neverEnds) => reason switch
+    {
+        WaitReason.NoImplement when step is SupportJob => "No trailer",
+        WaitReason.NoImplement => "No implement",
+        WaitReason.ImplementsChanged => "Planned with other implements",
+        WaitReason.OnRoad => "Can't detach on a road",
+        WaitReason.NoMountingPoint => "Nowhere to attach it",
+        WaitReason.MountingPointTaken => "Mounting point taken",
+        WaitReason.TankFull => "Tank full",
+        WaitReason.Blocked when neverEnds => "Blocked",
+        WaitReason.GroundNotReady => "Field isn't ready",
+        WaitReason.ImplementInUse when neverEnds => "Implement in use",
+        WaitReason.OtherWorkFirst when neverEnds => "Job before isn't done",
+        WaitReason.TrailerComing when neverEnds => "No trailer comes",
+        WaitReason.JobNotDone or WaitReason.TrailerNotFull or WaitReason.NothingToCollect or WaitReason.Collecting when neverEnds => "Never ends",
         _ => null,
     };
+
+    /// <summary>Whether a vehicle stands still and won't go on unless the player does something about it, as far as is known.</summary>
+    public static bool IsStuck(Vehicle vehicle, PlayerOrders orders)
+    {
+        if (vehicle.Activity is not Standing { Reason: { } reason, Step: var step }) return false;
+        var wait = orders.IsForecastCurrent ? orders.Forecast!.Of(vehicle.Id).FirstOrDefault(e => e.Kind == ForecastKind.Wait && e.Step?.Id == step?.Id && e.Reason == reason) : null;
+        return Problem(step, reason, neverEnds: wait is { EndMs: null }) is not null;
+    }
 
     /// <summary>What the simulation wants the player to know.</summary>
     public static string Describe(Alert alert, FarmSimulation simulation)

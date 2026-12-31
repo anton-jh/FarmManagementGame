@@ -4,10 +4,10 @@ using Godot;
 
 namespace FarmGame.Client.Hud;
 
-/// <summary>What a picture in a menu of orders stands for.</summary>
-public enum MenuIcon { Spot, Farmyard, Empty, Attach, Detach, Swap, Leave, Wait, Park, Clear, Remove, Copy, Continue, Tillage, Seeding, Harvesting }
+/// <summary>What a picture in a menu of orders or a label on the map stands for.</summary>
+public enum MenuIcon { Spot, Farmyard, Empty, Attach, Detach, Swap, Leave, Wait, Park, Clear, Remove, Copy, Continue, Tillage, Seeding, Harvesting, Drive, Idle, Problem }
 
-/// <summary>The pictures in menus of orders. They are white, so that whatever shows one gives it its colour.</summary>
+/// <summary>The pictures in menus of orders and labels. They are white, so that whatever shows one gives it its colour.</summary>
 public static class MenuIcons
 {
     public const int SmallSizePx = 14;
@@ -35,6 +35,9 @@ public static class MenuIcons
         (MenuIcon.Tillage, "<path d='M1 3.5 H15 M3.5 3.5 V9.5 L1.8 13 M8 3.5 V9.5 L6.3 13 M12.5 3.5 V9.5 L10.8 13'/>"),
         (MenuIcon.Seeding, "<path d='M2 2 H14 L11 7 H5 Z'/><g fill='white' stroke='none'><circle cx='8' cy='10' r='1.3'/><circle cx='4.5' cy='13.4' r='1.3'/><circle cx='11.5' cy='13.4' r='1.3'/></g>"),
         (MenuIcon.Harvesting, "<path d='M8 15.2 V1.5 M8 6 L4.6 2.9 M8 6 L11.4 2.9 M8 9.6 L4.6 6.5 M8 9.6 L11.4 6.5 M8 13.2 L4.6 10.1 M8 13.2 L11.4 10.1'/>"),
+        (MenuIcon.Drive, "<circle cx='8' cy='8' r='6.6'/><path d='M1.6 7.6 H14.4 M8 7.6 V14.4'/>"),
+        (MenuIcon.Idle, "<path d='M5 3 V13 M11 3 V13'/>"),
+        (MenuIcon.Problem, "<path d='M8 1.8 L15 14 H1 Z M8 6.4 V9.6 M8 11.8 V11.9'/>"),
     ];
 
     public static void AddTo(Theme theme)

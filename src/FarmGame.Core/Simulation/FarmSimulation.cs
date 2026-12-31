@@ -256,19 +256,19 @@ public sealed class FarmSimulation
     private void AddVehicle(VehicleType type, IEnumerable<(Implement Implement, MountPoint Point)> attached)
     {
         var mounted = attached.Aggregate(new MountedImplements(type.MountPoints), (sofar, a) => sofar.With(a.Implement, new MountPlace(a.Point)));
-        _vehicles.Add(new Vehicle(this, NextVehicle, NameOfNext(type), type, mounted, YardPose, TravelGraph.Yard, TankOf(type, 0)));
+        _vehicles.Add(new Vehicle(this, NextVehicle, NumberOfNext(type), type, mounted, YardPose, TravelGraph.Yard, TankOf(type, 0)));
     }
 
     private void Restore(VehicleState state)
     {
         if (TypeOf(state.Type) is not { } type) throw new InvalidDataException($"The game has no vehicle type '{state.Type}'.");
         if (type.Tank is null != state.TankGrams is null) throw new InvalidDataException($"The game's '{state.Type}' has a tank and the farm's hasn't, or the other way round.");
-        _vehicles.Add(new Vehicle(this, NextVehicle, NameOfNext(type), type, state, TankOf(type, state.TankGrams ?? 0)));
+        _vehicles.Add(new Vehicle(this, NextVehicle, NumberOfNext(type), type, state, TankOf(type, state.TankGrams ?? 0)));
     }
 
     private VehicleId NextVehicle => new(_vehicles.Count + 1);
 
-    private string NameOfNext(VehicleType type) => $"{type.Name} {_vehicles.Count(v => v.Type.Id == type.Id) + 1}";
+    private int NumberOfNext(VehicleType type) => _vehicles.Count(v => v.Type.Id == type.Id) + 1;
 
     private VehicleTank? TankOf(VehicleType type, long grams) => type.Tank is { } tank ? new VehicleTank(new GrainContainer(tank.CapacityGrams(_config.Grain), grams), tank.UnloadGramsPerSecond) : null;
 

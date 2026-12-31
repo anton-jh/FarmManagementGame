@@ -101,7 +101,7 @@ public sealed partial class FarmView : Node3D
         _hud.Pointer.UpdateHovered();
         _marks.Show(_hud.Windows.FrontPlace as FieldPixels, _hud.Selection.Vehicle, _simulation.NowMs, _camera.ViewHeightMetres, _overlay.Shown != Overlay.None);
         _hoverMark.Show(_hud.Pointer.Hovered, _hud.Pointer.DropTiming, _camera.ViewHeightMetres / _hud.Pointer.Size.Y);
-        _hud.ShowLabels();
+        _hud.ShowLabels(delta);
         RenderingServer.GlobalShaderParameterSet(OverlayParameter, (int)_overlay.Shown);
         RenderingServer.GlobalShaderParameterSet(LensParameter, lens);
         _sun.DirectionalShadowMaxDistance = _camera.Distance * 1.5f;

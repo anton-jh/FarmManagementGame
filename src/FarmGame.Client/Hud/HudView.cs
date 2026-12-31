@@ -93,7 +93,7 @@ public sealed partial class HudView : CanvasLayer
     private MapLabels Labels { get; }
 
     /// <summary>Call each frame once the camera and vehicles are in place.</summary>
-    public void ShowLabels() => Labels.Show(_camera, _bottom.GlobalPosition.Y, Pointer.Hovered, Pointer.DropTiming);
+    public void ShowLabels(double realSeconds) => Labels.Show(_camera, _bottom.GlobalPosition.Y, Pointer.Hovered, Pointer.DropTiming, _clock.Speed, (float)realSeconds);
 
     public override void _UnhandledKeyInput(InputEvent @event)
     {

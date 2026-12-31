@@ -37,11 +37,12 @@ public sealed class Vehicle : IEventHandler
     /// <summary>Whether the player sent it to where it stands.</summary>
     private bool _isAtChosenSpot;
 
-    internal Vehicle(FarmSimulation farm, VehicleId id, string name, VehicleType type, MountedImplements mounted, VehiclePose pose, Place place, VehicleTank? tank)
+    internal Vehicle(FarmSimulation farm, VehicleId id, int number, VehicleType type, MountedImplements mounted, VehiclePose pose, Place place, VehicleTank? tank)
     {
         _farm = farm;
         Id = id;
-        Name = name;
+        Number = number;
+        Name = $"{type.Name} {number}";
         Type = type;
         Mounted = mounted;
         _speeds = new DrivingSpeeds(type.RoadSpeedKmPerHour, type.FieldSpeedKmPerHour);
@@ -57,8 +58,8 @@ public sealed class Vehicle : IEventHandler
 
     /// <summary>The farm's fields and implements have to be there already.</summary>
     /// <exception cref="InvalidDataException">The state isn't possible on this farm.</exception>
-    internal Vehicle(FarmSimulation farm, VehicleId id, string name, VehicleType type, VehicleState state, VehicleTank? tank)
-        : this(farm, id, name, type, Mount(farm, id, type, state.Mounted), state.Pose, state.Place, tank)
+    internal Vehicle(FarmSimulation farm, VehicleId id, int number, VehicleType type, VehicleState state, VehicleTank? tank)
+        : this(farm, id, number, type, Mount(farm, id, type, state.Mounted), state.Pose, state.Place, tank)
     {
         if (!_pose.IsPossible || !farm.TravelGraph.Has(_place)) throw new InvalidDataException($"The place of {id} isn't possible.");
         foreach (var step in state.Steps) farm.Check(step);
@@ -124,6 +125,9 @@ public sealed class Vehicle : IEventHandler
     }
 
     public VehicleId Id { get; }
+
+    /// <summary>Counted from 1 among the vehicles of its type.</summary>
+    public int Number { get; }
 
     public string Name { get; }
 

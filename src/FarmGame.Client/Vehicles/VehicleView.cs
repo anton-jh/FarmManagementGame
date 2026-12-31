@@ -129,6 +129,9 @@ public sealed partial class VehicleView : Node3D
         return _surface.At(middle.X, middle.Y);
     }
 
+    /// <summary>How long a vehicle with everything attached to it is, or an implement that stands by itself, or how wide if that is more.</summary>
+    public float LengthOf(object vehicleOrImplement) => ShapeOf(vehicleOrImplement).GetLongestAxisSize();
+
     /// <summary>The middle of its shape in map pixels. Shapes are as wide to the left as to the right.</summary>
     private Vector2 MiddlePx(object vehicleOrImplement, Aabb shape)
     {
