@@ -145,7 +145,7 @@ W(layer, a, b) = 0.08 + 0.92 × smooth step of the layer's wetness from a to b
 ## 4. Fit for work
 
 - **By moisture:** each job has a wetness limit, such as about 0.95 for a spring seedbed and 0.98 for autumn drilling.
-- **By weather:** no more than a little rain on the day, and calm air for spraying.
+- **By weather:** no more than a little rain on the day, and calm air for spraying. Threshing and collecting hay also want the dew gone (08, §3.1).
 - A field is fit when a certain share of its area is (07).
 - The player may ignore this. The preview shows the damage (11).
 

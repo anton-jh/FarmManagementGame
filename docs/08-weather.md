@@ -1,6 +1,6 @@
 # Weather
 
-**Status: Considered (written 2026-12-29, for review).** Overview in 04-farming-model.
+**Status: Considered (written 2026-12-29, for review),** except for the points marked decided in §3.1. Overview in 04-farming-model.
 
 The weather is what the player plans around. It needs seasons with character, because day-to-day noise averages out over a season.
 
@@ -46,13 +46,26 @@ Random draws use lookup tables, not `Log` and `Cos` (determinism rules in CLAUDE
 
 ## 3. Values worked out from the weather
 
-Farm-wide, one value per day, kept in a table. Pixels look them up, so nothing is worked out twice.
+Farm-wide, kept in a table: one value per day, or per hour where it says so. Pixels look them up, so nothing is worked out twice.
 
 - **Evaporation:** `0.65 × f(temperature) × sunlight ÷ 2.45`, in mm (Makkink's formula). It gives about 580 mm a year, which hasn't been checked against a source.
 - **Temperature sums:** the running sum of degrees above 0 °C, above 5 °C, and above 8 °C for maize. A crop's growth stage is the difference between two entries (10, §3).
 - **Frost nights:** nights that freeze wet ground and thaw again.
 - **Drying power, by the hour:** for ground, grain and cut grass.
-- **Fit for spraying:** calm and dry for long enough.
+- **Dew, by the hour:** water on the plants (§3.1).
+- **Fit for spraying:** calm, and without rain for long enough. Dew doesn't count (decided, 2026-12-31).
+
+### 3.1 Dew
+
+Dew makes grain and cut grass damp at night and in the morning (decided, 2026-12-31). Darkness itself has no effect on work for now, and dew never blocks a job.
+
+- **One value for the whole farm,** in mm of water on the plants. It follows from the weather alone, with no random draw of its own and nothing stored per pixel.
+- **It forms** between sunset and sunrise, in hours without rain and above 0 °C. It forms faster the calmer the air is, and the further the temperature is below the day's mean. Dry days have the colder nights (§2), so they tend to bring more dew.
+- **At most 0.3 mm.** This is a starting point for tuning, without a source.
+- **It dries off** after sunrise by the hourly drying power: early on a sunny, windy morning, late on a dull, calm one.
+- **A night is unbroken.** Dew carries over midnight.
+- **It comes from the air and returns to it.** It never enters the soil water.
+- **It affects** grain moisture (10, §7.3) and cut grass (10, §11). It doesn't affect soil, traffic, growth or leaf disease.
 
 ## 4. Forecast
 
@@ -65,5 +78,5 @@ Farm-wide, one value per day, kept in a table. Pixels look them up, so nothing i
 
 - The forecast is the coming weather plus an error that grows with the number of days ahead. The error comes from stable keys (seed, day, days ahead) and shrinks steadily as the day comes closer.
 - **It never leaks the truth.** The timeline runs a copy of the simulation on the forecast, not on the coming weather. This is already decided in 07.
-- Each field has a line for **when it will be fit for work**: drying to the right moisture, and the next dry window.
+- Each field has a line for **when it will be fit for work**: drying to the right moisture, and the next dry window. For grain and cut grass, the window includes dew, worked out from the forecast weather.
 - Later, the player could buy a better forecast.

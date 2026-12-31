@@ -47,7 +47,7 @@ Each field gets one daily step, at midnight (decided, 2026-12-31). It closes the
 7. Crops that fall over (10, §7.2), and the season record (10, §2.4)
 
 - Field work changes the ground when it happens, in pieces (03).
-- Between two daily steps, the water in the seedbed and topsoil follows today's weather (decided, 2026-12-31). It is worked out when needed and stored only by the next step (09, §2.1). Everything else changes only in the step or through field work.
+- Between two daily steps, the water in the seedbed and topsoil follows today's weather (decided, 2026-12-31). It is worked out when needed and stored only by the next step (09, §2.1). The moisture of cut grass lying on the ground also follows the weather (decided, 2026-12-31; 10, §11). Everything else changes only in the step or through field work.
 - Ground outside the fields isn't simulated.
 
 ## Core variables
@@ -125,7 +125,7 @@ In outline only. Each must pass the same tests as the core before it is added.
 | Sulphur, magnesium, trace elements | Same answer as nitrogen: buy a product |
 | Water flowing between pixels | Ties every pixel to its neighbours. A fixed wetness map from the heights does the job |
 | Tillers and ears one by one | Leaf area and room for grain cover their effect |
-| Fungi, bacteria, humidity, CO₂, salinity | No lever, or it doesn't vary here |
+| Fungi, bacteria, humidity, CO₂, salinity | No lever, or it doesn't vary here. Dew follows from temperature, wind and sun instead of humidity (08, §3.1) |
 | Combine settings, wear of each part, birds and deer | Busywork, or loss without an answer |
 
 ## Acceptance tests

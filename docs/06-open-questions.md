@@ -42,7 +42,7 @@ Rough scale, from the estimate in 09, §5 (63 bytes per field pixel always, 115 
 
 Decided (2026-12-23): drawing or inspecting a pixel never changes it (01-architecture). A view that needs current values computes them on a copy.
 
-Decided (2026-12-31): one step a day for every field pixel, at midnight for all fields, with the computing spread over the following frames (03, The daily step), plus field work when it happens. Between steps, seedbed and topsoil water follow the day's weather (09, §2.1). The cost is measured in 09, §5.
+Decided (2026-12-31): one step a day for every field pixel, at midnight for all fields, with the computing spread over the following frames (03, The daily step), plus field work when it happens. Between steps, seedbed and topsoil water follow the day's weather (09, §2.1), and so does the moisture of cut grass on the ground (10, §11). The cost is measured in 09, §5.
 
 Nothing remains open here.
 
@@ -91,7 +91,9 @@ Decided (2026-12-27): how the player plans jobs, and how vehicles queue, share, 
 
 ## 9. Weather
 
-Specified for review in 08-weather. Snow, wind and hourly weather haven't been tried.
+Decided (2026-12-31): dew makes grain and cut grass damp, and doesn't count as wet for spraying (08, §3.1). The rest is specified for review in 08-weather. What remains open:
+
+- **Snow, wind, hourly weather and dew** haven't been tried. Dew needs hourly wind, and there is no rule for making that yet.
 
 ## 10. Undersown crops
 

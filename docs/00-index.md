@@ -19,7 +19,7 @@ The reference point is Farming Simulator, as a baseline to beat on agronomic and
 | 05-roadmap | Current status, the implementation phases, eventual simulation scope |
 | 06-open-questions | Unresolved design-level questions |
 | 07-vehicles-and-jobs | Vehicles, implements, how the player plans jobs, driving, vehicles working together, the timeline as a forecast |
-| 08-weather | Climate of southern Sweden, how daily weather is made, and the forecast |
+| 08-weather | Climate of southern Sweden, how daily weather is made, dew, and the forecast |
 | 09-soil | Soil state for each pixel, the daily step, field work, traffic, storage and cost |
 | 10-crops | One model for cereals, maize, leys, root crops and weeds: sharing light, water and nitrogen, growth, disease, undersowing, cutting and harvest |
 | 11-showing-the-player | What the player can see and measure, the job preview, expected yield, the season's story and *What if* |

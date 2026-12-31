@@ -25,9 +25,10 @@ The model is only as good as what the player can learn from it. Every variable m
 | Undersown crop | Green below the stubble | Plants per m² at the spot | – |
 | Clover | Flowers and leaves | Share at the spot, roughly | – |
 | Roots | – | Depth at the spot | – |
-| Ripeness | Colour | Hand sample: grain moisture. For maize also how dry the whole crop is | Moisture meter on the combine |
+| Dew | Wet, glistening crops and cut grass | – | – |
+| Ripeness | Colour | Hand sample: grain moisture now, with any dew. For maize also how dry the whole crop is | Moisture meter on the combine |
 | Tubers | – | Size and weight at the spot | – |
-| Cut grass | Lying in rows, green to grey | Dry enough or not | Feed value test |
+| Cut grass | Lying in rows, green to grey | Dry enough or not, now | Feed value test |
 
 - **Looking is free** and always available.
 - **The spade test** is free but covers one spot, so it takes attention. It answers in words.
@@ -49,6 +50,7 @@ The model is only as good as what the player can learn from it. Every variable m
 - **Expected yield:** a range for every growing crop.
   - The width comes from the weather still to come, using random futures that fit the forecast.
   - It counts only work already done, so it can't be used to search for a plan.
+- **For ripe grain and cut grass:** the next dry window, such as *dry from about 11 to 20* (08, §4).
 - **For a ley:** what stands now, its feed value today, and how both will change over the next days.
 - **For maize:** how far it has ripened compared with a normal year, and what the forecast does to that. In autumn it shows both ways to harvest: dry matter now if chopped, and grain and its moisture if threshed.
 - **For potatoes:** the next rain in the forecast next to the days of spray protection left.

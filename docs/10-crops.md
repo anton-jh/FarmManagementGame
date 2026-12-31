@@ -1,6 +1,6 @@
 # Crops
 
-**Status: Considered (written 2026-12-29, for review),** except for two decided points: yield has no ceiling (§2), and sick ground is in the core (§10.3). Overview in 04-farming-model.
+**Status: Considered (written 2026-12-29, for review),** except for these decided points: yield has no ceiling (§2), sick ground is in the core (§10.3), and those marked decided in §7.3 and §11. Overview in 04-farming-model.
 
 The numbers are starting points for tuning (12). `clamp` and `ramp` are defined in 09. Leaf area is m² of leaf per m² of ground.
 
@@ -229,7 +229,8 @@ Wheat only for now. They are what makes one spring different from the next. Pota
 
 ### 7.3 Ripeness and straw
 
-- **Grain moisture** is worked out, not stored. It falls after ripeness and rises again with rain and night dew. Most days have a dry window from late morning to evening.
+- **Grain moisture** is worked out, not stored. It falls after ripeness and rises again with rain and night dew (decided, 2026-12-31), until the dew has dried off (08, §3.1). So most days should have a dry window from late morning to evening. It follows from the weather and is never a fixed time.
+- **Damp grain** can still be threshed. It costs more drying.
 - **Waiting** costs grain that falls out. **Hurrying** costs drying.
 - **Straw** is chopped, or left in rows to bale. Chopped, it returns its nitrogen and organic matter. Baled, it is income, and the undersown crop gets light.
 
@@ -372,6 +373,8 @@ The crop with the highest income, the highest cost and the most to look after.
 - **Grain** is cut and threshed in one pass. Losses are about 3%, more when overripe or driven fast.
 - **Grass and straw** lie on the ground before they are collected. Each pixel then holds an amount, its moisture and its feed value.
   - It dries with sun and wind and gets wet again from rain and dew. Raking speeds up drying.
+  - **Within the day (decided, 2026-12-31),** the moisture of cut grass is the stored value plus the rain since then, minus the drying since then. It is worked out when needed and stored only by the daily step or by field work, such as mowing and raking. Suggested: the same for straw.
+  - **Dew** lies on top of that and must dry off before the grass itself dries further (08, §3.1). So it costs drying hours, but no feed value.
   - Rain on cut grass costs dry matter and feed value.
   - **Silage** needs about a day of drying, **hay** several dry days in a row. That makes hay a bet on the forecast.
   - What lies too long smothers the plants below (§8).

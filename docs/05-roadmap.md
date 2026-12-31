@@ -74,7 +74,7 @@ These replace the four phases of the first soil spec. Each one is playable, and 
 | Phase | Adds | Unlocks tests |
 |---|---|---|
 | 1. **One crop, explained** | Weather and forecast, soil water, tilth, compaction, winter wheat, the season's story, spade test, job preview | 3, 4, 6, 23 |
-| 2. **Reasons to choose** | Nitrogen and how much each field releases, pH and lime, residue, weeds, leaf disease, falling over, spring barley, grain moisture, cost | 1, 2, 5, 15–17 |
+| 2. **Reasons to choose** | Nitrogen and how much each field releases, pH and lime, residue, weeds, leaf disease, falling over, spring barley, grain moisture and dew, cost | 1, 2, 5, 15–17 |
 | 3. **Grass** | Undersowing, leys, catch crops, mowing, drying and collecting | 7–11, 14 |
 | 4. **Row crops** | Sugar beet, maize and potatoes: lifting, chopping, blight, sick ground, heaps | 12, 13, 18–22 |
 | 5. **Later variables** | A few at a time (04, Later variables) | – |
