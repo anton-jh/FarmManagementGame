@@ -4,7 +4,7 @@ namespace FarmGame.Client.Light;
 
 /// <summary>The light on the whole map: one light from the sky, and the light that comes from everywhere.</summary>
 /// <param name="HeightDegrees">How high the light stands above the horizon.</param>
-/// <param name="YawDegrees">0 shines away from the camera, positive to the left.</param>
+/// <param name="YawDegrees">0 shines towards the top of the map, positive to the left.</param>
 /// <param name="LampLight">How strongly lamps show, from 0 to 1.</param>
 public readonly record struct LightState(float HeightDegrees, float YawDegrees, Color Colour, float Energy, Color AmbientColour, float AmbientEnergy, float LampLight)
 {

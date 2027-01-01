@@ -78,7 +78,7 @@ public sealed partial class FarmView : Node3D
 
         var yard = simulation.Farmyards[0].Position;
         var lookAt = options.At is { } at ? surface.At(at.X, at.Y) : _vehicle is not null ? _vehicles.MiddleOf(_vehicle) : surface.At(yard.X, yard.Y);
-        _camera.JumpTo(lookAt, (options.ViewHeightMetres ?? StartViewHeightMetres) * _camera.Distance / _camera.ViewHeightMetres);
+        _camera.JumpTo(lookAt, (options.ViewHeightMetres ?? StartViewHeightMetres) * _camera.Distance / _camera.ViewHeightMetres, options.Direction ?? ViewDirection.Start);
 
         if (options.OpenField is { } number && map.Fields.Fields.FirstOrDefault(f => f.Field.Id.Value == number) is { } field) _hud.Windows.Open(field).IsPinned = true;
         if (options.OpenVehicle is { } index && index < simulation.Vehicles.Count)
@@ -99,7 +99,7 @@ public sealed partial class FarmView : Node3D
         _tiles.Update();
         var lens = _hud.Pointer.Lens;
         _crops.Show(_camera.Distance, _overlay.Shown == Overlay.None || lens.Z > 0);
-        _light.Show(_simulation.DateAt(_simulation.NowMs), _clock.RunningSpeed, isNeutral: _overlay.Shown != Overlay.None, shadowMetres: _camera.Distance * 1.5f, delta);
+        _light.Show(_simulation.DateAt(_simulation.NowMs), _clock.RunningSpeed, isNeutral: _overlay.Shown != Overlay.None, shadowMetres: _camera.SeenMetres, delta);
         _scenery.ShowLamps(_light.LampLight);
         _vehicles.Update(_light.LampLight, _clock.RunningSpeed);
         _hud.Pointer.UpdateHovered();
@@ -118,6 +118,9 @@ public sealed partial class FarmView : Node3D
         {
             case Key.M:
                 _camera.ShowWholeMap();
+                break;
+            case Key.Backspace:
+                _camera.ResetDirection();
                 break;
             case Key.F when _simulation.Vehicles.Count > 0:
                 var vehicles = MachineOrder.Vehicles(_simulation);

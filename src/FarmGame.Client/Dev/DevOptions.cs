@@ -1,4 +1,5 @@
 using System.Globalization;
+using FarmGame.Client.Camera;
 using FarmGame.Client.Overlays;
 using Godot;
 
@@ -10,6 +11,7 @@ namespace FarmGame.Client.Dev;
 /// <param name="CapturePath">Saves a picture of the first settled view here, then quits.</param>
 /// <param name="ConfigPath">A prototype farm config to use instead of the game's.</param>
 /// <param name="FillQueues">Gives every vehicle this many fields to work before the game starts.</param>
+/// <param name="Direction">Which way to look, as <c>yaw,pitch</c> in degrees.</param>
 /// <param name="At">The map pixel to look at, as <c>x,y</c>, instead of a vehicle.</param>
 /// <param name="Lens">Keeps the round window onto the ground open at this screen position, as <c>x,y</c>.</param>
 /// <param name="Hover">Marks what is at this screen position, as <c>x,y</c>, as if the pointer were there.</param>
@@ -19,10 +21,10 @@ namespace FarmGame.Client.Dev;
 /// <param name="OpenFarmyard">Opens the window of the farmyard with this number.</param>
 /// <param name="BenchmarkSeconds">Measures frames for this long, prints the result, then quits. 0 for a normal run.</param>
 public sealed record DevOptions(
-    string? MapPath, string? SavePath, string? CapturePath, string? ConfigPath, double BenchmarkSeconds, double Hours, int FillQueues, float? ViewHeightMetres, Vector2? At, int? Vehicle, Overlay Overlay, int? Speed, Vector2? Lens, Vector2? Hover, string? Input, int? OpenField, int? OpenVehicle, int? OpenFarmyard)
+    string? MapPath, string? SavePath, string? CapturePath, string? ConfigPath, double BenchmarkSeconds, double Hours, int FillQueues, float? ViewHeightMetres, ViewDirection? Direction, Vector2? At, int? Vehicle, Overlay Overlay, int? Speed, Vector2? Lens, Vector2? Hover, string? Input, int? OpenField, int? OpenVehicle, int? OpenFarmyard)
 {
     /// <summary>For a normal run.</summary>
-    public static DevOptions None { get; } = new(null, null, null, null, 0, 0, 0, null, null, null, Overlay.None, null, null, null, null, null, null, null);
+    public static DevOptions None { get; } = new(null, null, null, null, 0, 0, 0, null, null, null, null, Overlay.None, null, null, null, null, null, null, null);
 
     /// <summary>Whether the game quits once it has done what the options ask for.</summary>
     public bool QuitsByItself => CapturePath is not null || BenchmarkSeconds > 0;
@@ -45,6 +47,7 @@ public sealed record DevOptions(
                 "--hours" => options with { Hours = Number(value) },
                 "--fill-queues" => options with { FillQueues = (int)Number(value) },
                 "--view" => options with { ViewHeightMetres = (float)Number(value) },
+                "--direction" => options with { Direction = DirectionOf(Point(value)) },
                 "--at" => options with { At = Point(value) },
                 "--vehicle" => options with { Vehicle = (int)Number(value) },
                 "--overlay" => options with { Overlay = Enum.Parse<Overlay>(value) },
@@ -67,6 +70,8 @@ public sealed record DevOptions(
         if (parts.Length != 2) throw new FormatException($"'{value}' isn't a position such as 100,200.");
         return new Vector2((float)Number(parts[0]), (float)Number(parts[1]));
     }
+
+    private static ViewDirection DirectionOf(Vector2 yawAndPitch) => new(yawAndPitch.X, yawAndPitch.Y);
 
     private static double Number(string value) => double.Parse(value, CultureInfo.InvariantCulture);
 }

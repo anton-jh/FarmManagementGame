@@ -97,7 +97,7 @@ public sealed partial class SceneryView : Node3D
         return shape.ToNode();
     }
 
-    /// <summary>A row of windows along both of a barn's long walls, and a lamp on the one that faces the camera.</summary>
+    /// <summary>A row of windows along both of a barn's long walls, and a lamp on the one towards the bottom or right of the map.</summary>
     private void Windows(ShapeBuilder shape, Vector3 centre, Vector2 size, float height)
     {
         var (along, outward, length, depth) = size.X >= size.Y ? (Vector3.Right, Vector3.Back, size.X, size.Y) : (Vector3.Back, Vector3.Right, size.Y, size.X);

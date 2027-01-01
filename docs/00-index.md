@@ -1,6 +1,6 @@
 # Farm Management Game — Documentation Index
 
-A 3D farming management/tycoon game written in C# on Godot, seen from a fixed direction. The farm is a real simulated system, not a set of UI values:
+A 3D farming management/tycoon game written in C# on Godot. The farm is a real simulated system, not a set of UI values:
 
 - a large, spatially detailed world (possibly based on satellite-style imagery), with all spatial state stored per pixel
 - a simulation that runs at anything from real time up to about 1 in-game day per real second

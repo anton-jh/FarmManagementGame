@@ -34,7 +34,9 @@ It opens with the main menu, in windowed full screen: a window without borders t
 | Input | Action |
 |---|---|
 | WASD / arrow keys | Pan (hold Shift to pan faster) |
-| Right- or middle-drag | Pan |
+| Right-drag | Pan |
+| Middle-drag | Turn the view sideways, and tilt it up or down |
+| Backspace | Turn back to the starting direction |
 | Mouse wheel | Zoom at the cursor; over the timeline, change how much time it shows |
 | Right-drag, or drag the row of times, in the planning view | Look further ahead |
 | Right-drag up or down in the timeline or the planning view | See the vehicles there is no room for |
@@ -70,11 +72,12 @@ Options go after `--`, for example `dotnet run --project src/FarmGame.Client -- 
 | `--hours <h>` | Advances the simulation this far before showing it |
 | `--speed <n>` | Starting speed in simulated seconds per second; 0 is paused |
 | `--view <metres>` | How much ground the view shows from top to bottom |
+| `--direction <yaw,pitch>` | Which way the view looks, in degrees. It starts at 30,48; the pitch goes from 25 to 85 |
 | `--at <x,y>`, `--vehicle <n>` | Looks at a map pixel, or at a vehicle counted from 0 |
 | `--overlay <name>` | `None`, `GroundCover` or `Height` |
 | `--lens <x,y>` | Keeps the round window onto the ground open at this screen position (needs an overlay) |
 | `--hover <x,y>` | Marks what is at this screen position, as if the pointer were there |
-| `--input "<steps>"` | Clicks, points and presses keys before the picture is taken, to show menus. The steps are separated by spaces: `left:x,y` and `right:x,y` click, `double:x,y` clicks twice, `drag:x,y` and `drop:x,y` press and let go of the left button, `point:x,y` moves the pointer, `hold:Shift` and `release:Shift` do that with a key |
+| `--input "<steps>"` | Clicks, points and presses keys before the picture is taken, to show menus. The steps are separated by spaces: `left:x,y` and `right:x,y` click, `double:x,y` clicks twice, `drag:x,y` and `drop:x,y` press and let go of the left button, `turn:x,y` drags that far with the middle button, `point:x,y` moves the pointer, `hold:Shift` and `release:Shift` do that with a key |
 | `--open-field <number>`, `--open-farmyard <number>`, `--open-vehicle <n>` | Opens the window of a field, of a farmyard, or of a vehicle counted from 0, and pins it |
 | `--capture <file.png>` | Saves a picture, then quits |
 | `--benchmark <seconds>` | Measures frame times without vsync, prints them, then quits |

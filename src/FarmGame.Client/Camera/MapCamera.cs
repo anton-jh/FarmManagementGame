@@ -4,26 +4,27 @@ using Godot;
 namespace FarmGame.Client.Camera;
 
 /// <summary>
-/// The view over the map: slight perspective from a fixed direction. It moves over the ground and closer or further,
-/// never so close that single map pixels get large.
+/// The view over the map: slight perspective. It moves over the ground, turns around what it looks at, and goes closer or
+/// further, never so close that single map pixels get large.
 /// </summary>
 public sealed partial class MapCamera : Camera3D
 {
     private const float FieldOfViewDegrees = 25;
-    private const float YawDegrees = 30;
-    private const float PitchDegrees = 48;
 
     /// <summary>The least ground shown from top to bottom of the view: 8 screen pixels per metre in a 1080-pixel window.</summary>
     private const float MinViewHeightMetres = 135;
     private const float ZoomStep = 1.15f;
     private const float PanViewsPerSecond = 0.9f;
+    private const float TurnDegreesPerPx = 0.25f;
     private const float Smoothing = 14;
 
     private readonly MapSurface _surface;
     private readonly float _maxDistance;
     private Vector3 _target;
     private float _targetDistance;
+    private ViewDirection _targetDirection;
     private Vector3 _focus;
+    private ViewDirection _direction;
 
     public MapCamera(MapSurface surface)
     {
@@ -31,10 +32,9 @@ public sealed partial class MapCamera : Camera3D
         // Before everything placed by where the camera is this frame.
         ProcessPriority = -1;
         Fov = FieldOfViewDegrees;
-        Rotation = new Vector3(Mathf.DegToRad(-PitchDegrees), Mathf.DegToRad(YawDegrees), 0);
         var size = (float)Math.Max(surface.World.WidthMetres, surface.World.HeightMetres);
         _maxDistance = Math.Max(MinDistance, size * 1.5f / ViewHeightPerDistance);
-        JumpTo(surface.At(surface.World.WidthPx / 2.0, surface.World.HeightPx / 2.0), _maxDistance);
+        JumpTo(surface.At(surface.World.WidthPx / 2.0, surface.World.HeightPx / 2.0), _maxDistance, ViewDirection.Start);
     }
 
     private static float ViewHeightPerDistance { get; } = 2 * Mathf.Tan(Mathf.DegToRad(FieldOfViewDegrees) / 2);
@@ -46,13 +46,24 @@ public sealed partial class MapCamera : Camera3D
     /// <summary>How much the view shows from top to bottom at the point it looks at, seen straight on.</summary>
     public float ViewHeightMetres => Distance * ViewHeightPerDistance;
 
+    /// <summary>How far away the furthest ground in view is, with room for hills.</summary>
+    public float SeenMetres
+    {
+        get
+        {
+            float pitch = Mathf.DegToRad(_direction.PitchDegrees), halfView = Mathf.DegToRad(FieldOfViewDegrees) / 2;
+            return 1.2f * Distance * Mathf.Sin(pitch) / Mathf.Sin(pitch - halfView);
+        }
+    }
+
     /// <summary>Whether it is about as close as it gets.</summary>
     public bool IsClosest => ViewHeightMetres < 1.4f * MinViewHeightMetres;
 
-    public void JumpTo(Vector3 focus, float distance)
+    public void JumpTo(Vector3 focus, float distance, ViewDirection direction)
     {
         GlideTo(focus, distance);
-        (_focus, Distance) = (_target, _targetDistance);
+        _targetDirection = direction;
+        (_focus, Distance, _direction) = (_target, _targetDistance, _targetDirection);
         Place();
     }
 
@@ -64,6 +75,9 @@ public sealed partial class MapCamera : Camera3D
 
     public void ShowWholeMap() => GlideTo(_surface.At(_surface.World.WidthPx / 2.0, _surface.World.HeightPx / 2.0), _maxDistance);
 
+    /// <summary>Turns back to the direction a farm opens in.</summary>
+    public void ResetDirection() => _targetDirection = ViewDirection.Start.NearestTo(_direction);
+
     public override void _UnhandledInput(InputEvent @event)
     {
         switch (@event)
@@ -74,7 +88,10 @@ public sealed partial class MapCamera : Camera3D
             case InputEventMouseButton { ButtonIndex: MouseButton.WheelDown, Pressed: true } wheel:
                 ZoomAt(wheel.Position, ZoomStep);
                 break;
-            case InputEventMouseMotion motion when (motion.ButtonMask & (MouseButtonMask.Right | MouseButtonMask.Middle)) != 0:
+            case InputEventMouseMotion motion when (motion.ButtonMask & MouseButtonMask.Middle) != 0:
+                _targetDirection = _targetDirection.Turned(-motion.Relative.X * TurnDegreesPerPx, motion.Relative.Y * TurnDegreesPerPx);
+                break;
+            case InputEventMouseMotion motion when (motion.ButtonMask & MouseButtonMask.Right) != 0:
                 _target = OnMap(_target + GroundAt(motion.Position - motion.Relative) - GroundAt(motion.Position));
                 break;
         }
@@ -90,12 +107,13 @@ public sealed partial class MapCamera : Camera3D
         if (move != Vector2.Zero)
         {
             var step = move.Normalized() * _targetDistance * ViewHeightPerDistance * PanViewsPerSecond * (float)delta * (Input.IsPhysicalKeyPressed(Key.Shift) ? 2.5f : 1);
-            _target = OnMap(_target + new Vector3(step.X, 0, step.Y).Rotated(Vector3.Up, Mathf.DegToRad(YawDegrees)));
+            _target = OnMap(_target + new Vector3(step.X, 0, step.Y).Rotated(Vector3.Up, Mathf.DegToRad(_direction.YawDegrees)));
         }
 
         var share = 1 - Mathf.Exp(-Smoothing * (float)delta);
         _focus = _focus.Lerp(_target, share);
         Distance = Mathf.Lerp(Distance, _targetDistance, share);
+        _direction = _direction.Lerp(_targetDirection, share);
         Place();
     }
 
@@ -154,6 +172,7 @@ public sealed partial class MapCamera : Camera3D
 
     private void Place()
     {
+        Rotation = _direction.Rotation;
         Position = _focus + Basis.Z * Distance;
         Near = Distance * 0.3f;
         Far = Distance * 2.5f + 500;

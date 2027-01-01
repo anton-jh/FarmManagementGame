@@ -177,7 +177,7 @@ The editor is part of the game app. The main menu opens it on an existing map, o
 - **Day and night** (decided, 2026-12-31) are only a look. They have no effect on work.
   - Night is a change of colour more than of brightness: cool moonlight with soft shadows, in which the ground stays easy to read. Dawn and dusk are warm, with long shadows.
   - Day length follows the date at Lund's latitude (08). The clock shows solar time, so the sun is highest at 12:00 all year.
-  - The light swings within an arc that suits the camera instead of following the real sun, and the moon continues it without a jump.
+  - The light swings within an arc that suits the direction the camera starts in, instead of following the real sun, and the moon continues it without a jump. It stays fixed to the map when the camera turns (decided, 2027-01-01).
   - The faster the days go by, the less they show: fully up to 10 min/s, weakly at 1 h/s, and not at all from 6 h/s. Instead, the map keeps the look of the last moment that showed fully, or of when the farm was opened. Slowing down fades to the real time of day.
   - Pausing doesn't change the look.
   - With an overlay on, the whole map is in plain daylight, also in the round window.
@@ -318,7 +318,10 @@ An overlay is information the player turns on: ground cover or height. More foll
 
 ## Camera and level of detail
 
-- The camera looks from a fixed direction with slight perspective. It pans and zooms but doesn't turn (decided, 2026-12-26).
+- The camera has slight perspective. It pans, zooms, turns and tilts (decided, 2027-01-01).
+  - Dragging with the middle mouse button turns it all the way round and tilts it, around the ground in the middle of the view.
+  - It tilts from 25° to 85° downward, so the horizon never shows.
+  - Backspace turns it back to the direction a farm opens in.
 - The closest zoom keeps a map pixel small on screen: about 8 screen pixels for 1 m in a window 1080 pixels high.
 - Standing crops are drawn as clumps, one per map pixel. They sink into the ground as the camera moves away, where the ground's colour shows the crop.
 

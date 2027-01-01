@@ -4,7 +4,7 @@ namespace FarmGame.Client.Light;
 
 /// <summary>
 /// The light at each time of the year. Sunrise and sunset follow the date; the rest is chosen for looks, so that the
-/// shadows suit the camera and the nights stay readable. The clock shows solar time: the sun is highest at 12:00.
+/// shadows suit the direction the camera starts in and the nights stay readable. The clock shows solar time: the sun is highest at 12:00.
 /// </summary>
 public static class Daylight
 {
@@ -13,7 +13,7 @@ public static class Daylight
 
     private const float AxialTiltDegrees = 23.44f;
 
-    /// <summary>How far to each side the light swings. It never comes from behind the map.</summary>
+    /// <summary>How far to each side the light swings. Seen from the starting direction, it never comes from behind the map.</summary>
     private const float WidestYawDegrees = 60;
 
     private const float LowestLightDegrees = 16;
