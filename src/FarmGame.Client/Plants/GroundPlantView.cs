@@ -4,14 +4,14 @@ using FarmGame.Core.Ground;
 using FarmGame.Core.Maps;
 using Godot;
 
-namespace FarmGame.Client.Crops;
+namespace FarmGame.Client.Plants;
 
 /// <summary>
-/// Standing crops: a plant of two crossing faces on each map pixel, in patches that share their meshes. The shader reads
-/// each pixel's cover from the ground textures, so nothing is rebuilt when crops grow or are cut. Further from the camera
-/// there are fewer plants, and then they sink into the ground, whose own colour shows the crop.
+/// Standing crops and grass: a plant of two crossing faces on each map pixel, in patches that share their meshes. The
+/// shader reads each pixel's cover from the ground textures, so nothing is rebuilt when crops grow or are cut. Further
+/// from the camera there are fewer plants, and then they sink into the ground, whose own colour shows them.
 /// </summary>
-public sealed partial class CropView : Node3D
+public sealed partial class GroundPlantView : Node3D
 {
     private const int PatchSizePx = 64;
 
@@ -24,19 +24,24 @@ public sealed partial class CropView : Node3D
     /// <summary>Distances from the camera over which the last plants sink into the ground.</summary>
     private static readonly Vector2 SinkingMetres = new(1000, 1500);
 
+    /// <summary>The same for grass, which is too short to see from as far away.</summary>
+    private static readonly Vector2 GrassThinningMetres = new(200, 350), GrassSinkingMetres = new(350, 550);
+
     /// <summary>How far plants reach outside their patch, and above the ground.</summary>
     private const float PlantReachMetres = 2;
 
-    public CropView(MapSurface surface, GroundLayer ground, GroundTiles tiles, FieldLayer fields)
+    public GroundPlantView(MapSurface surface, GroundLayer ground, GroundTiles tiles, FieldLayer fields)
     {
-        var shader = GD.Load<Shader>("res://Crops/crops.gdshader");
-        var pictures = PlantPictures.Create();
+        var shader = GD.Load<Shader>("res://Plants/ground_plants.gdshader");
+        var pictures = GroundPlantPictures.Create();
         var patchNoise = NoiseTextures.Patches();
         var lasting = LastingPlants();
         ArrayMesh all = PatchMesh(surface.MetresPerPixel, lasting, onlyLasting: false), thinned = PatchMesh(surface.MetresPerPixel, lasting, onlyLasting: true);
 
         var materials = new Dictionary<(int, int), ShaderMaterial>();
-        foreach (var (column, row) in FieldPatches(fields))
+        var farmed = FieldPatches(fields);
+        for (var row = 0; row * PatchSizePx < ground.HeightPx; row++)
+        for (var column = 0; column * PatchSizePx < ground.WidthPx; column++)
         {
             var tile = (Column: column * PatchSizePx / GroundLayer.TileSizePx, Row: row * PatchSizePx / GroundLayer.TileSizePx);
             if (!materials.TryGetValue(tile, out var material))
@@ -47,7 +52,8 @@ public sealed partial class CropView : Node3D
                 material.SetShaderParameter("heights", surface.HeightTexture);
                 material.SetShaderParameter("patch_noise", patchNoise);
                 material.SetShaderParameter("pictures", pictures);
-                material.SetShaderParameter("pictures_per_crop", PlantPictures.PerCrop);
+                material.SetShaderParameter("pictures_per_kind", GroundPlantPictures.PerKind);
+                material.SetShaderParameter("grass_base", Palette.Ground(GroundCover.Unfarmed));
                 material.SetShaderParameter("young_colour", Palette.Ground(GroundCover.YoungCrop));
                 material.SetShaderParameter("ripe_colour", Palette.Ground(GroundCover.RipeCrop));
                 material.SetShaderParameter("tile_corner_px", new Vector2I(tile.Column, tile.Row) * GroundLayer.TileSizePx);
@@ -55,13 +61,16 @@ public sealed partial class CropView : Node3D
                 material.SetShaderParameter("height_spacing_px", (float)surface.Heights.SpacingPx);
                 material.SetShaderParameter("thinning_metres", ThinningMetres);
                 material.SetShaderParameter("sinking_metres", SinkingMetres);
+                material.SetShaderParameter("grass_thinning_metres", GrassThinningMetres);
+                material.SetShaderParameter("grass_sinking_metres", GrassSinkingMetres);
             }
 
             // Godot measures to the middle of the box, so the meshes change once the whole patch is past the distance.
             var box = PatchBox(surface, column, row);
             var halfSize = box.Size.Length() / 2;
-            AddPatch(all, 0, ThinningMetres.Y + halfSize);
-            AddPatch(thinned, ThinningMetres.Y + halfSize, SinkingMetres.Y + halfSize);
+            var (thinnedFrom, sunkFrom) = farmed.Contains((column, row)) ? (ThinningMetres.Y, SinkingMetres.Y) : (GrassThinningMetres.Y, GrassSinkingMetres.Y);
+            AddPatch(all, 0, thinnedFrom + halfSize);
+            AddPatch(thinned, thinnedFrom + halfSize, sunkFrom + halfSize);
 
             void AddPatch(ArrayMesh mesh, float fromMetres, float toMetres) => AddChild(new MeshInstance3D
             {
@@ -76,10 +85,10 @@ public sealed partial class CropView : Node3D
         }
     }
 
-    /// <summary>The patches with at least one field pixel, in a fixed order.</summary>
-    private static IEnumerable<(int Column, int Row)> FieldPatches(FieldLayer fields)
+    /// <summary>The patches with at least one field pixel.</summary>
+    private static HashSet<(int Column, int Row)> FieldPatches(FieldLayer fields)
     {
-        var patches = new SortedSet<(int, int)>();
+        var patches = new HashSet<(int, int)>();
         foreach (var field in fields.Fields)
         {
             var pixels = field.Pixels;

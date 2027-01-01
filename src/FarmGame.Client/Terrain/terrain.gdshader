@@ -3,7 +3,7 @@ render_mode diffuse_burley, specular_disabled;
 
 #include "res://Overlays/overlay.gdshaderinc"
 #include "res://Overlays/contours.gdshaderinc"
-#include "res://Crops/crop_colour.gdshaderinc"
+#include "res://Plants/plant_colour.gdshaderinc"
 
 const int GROUND_COVER = 1;
 
@@ -69,9 +69,7 @@ vec3 natural(ivec2 cell, Noise n) {
 	int cover = cover_at(cell);
 	vec3 colour = cover_colours[cover];
 	if (cover == UNFARMED) {
-		// Lusher and drier stretches of grass.
-		colour = mix(colour * vec3(0.84, 0.93, 0.82), colour * vec3(1.2, 1.08, 1.02), smoothstep(0.25, 0.75, n.broad * 0.6 + n.patches * 0.4));
-		return colour * (0.86 + 0.28 * mix(n.grain, n.fine, 0.4));
+		return grass_colour(colour, n.broad, n.patches) * (0.86 + 0.28 * mix(n.grain, n.fine, 0.4));
 	}
 	vec3 field = texelFetch(fields, texel(cell), 0).rgb;
 	float edge_px = field.b * 255.0 / 4.0;
@@ -119,7 +117,7 @@ void vertex() {
 void fragment() {
 	// Blend neighbouring pixels along a slightly uneven line so the grid doesn't show.
 	Noise n;
-	n.broad = texture(patch_noise, world.xz / 1900.0).r;
+	n.broad = texture(patch_noise, broad_place(world.xz)).r;
 	n.patches = texture(patch_noise, patch_place(world.xz)).r;
 	n.grain = texture(grain_noise, world.xz / 41.0).r;
 	n.fine = texture(grain_noise, world.xz / 13.0 + 0.61).r;

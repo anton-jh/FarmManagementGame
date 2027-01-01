@@ -28,7 +28,8 @@ public sealed class GroundTiles
     private int _next;
 
     /// <param name="fieldEdges">From <see cref="FieldEdges.Distances"/>.</param>
-    public GroundTiles(GroundLayer ground, FieldLayer fields, byte[] fieldEdges)
+    /// <param name="bareGround">From <see cref="BareGround.Mark"/>.</param>
+    public GroundTiles(GroundLayer ground, FieldLayer fields, byte[] fieldEdges, byte[] bareGround)
     {
         _ground = ground;
         _covers = new ImageTexture[ground.TileColumns * ground.TileRows];
@@ -39,7 +40,7 @@ public sealed class GroundTiles
         var shades = new byte[directions.Length];
         foreach (var field in fields.Fields) Mark(field, directions, shades);
 
-        byte[][] channels = [directions, shades, fieldEdges];
+        byte[][] channels = [directions, shades, fieldEdges, bareGround];
         var mixed = new byte[Side * Side * channels.Length];
         for (var i = 0; i < _covers.Length; i++)
         {
@@ -48,7 +49,7 @@ public sealed class GroundTiles
                 CopyTile(i, channels[channel], _buffer);
                 for (var p = 0; p < _buffer.Length; p++) mixed[p * channels.Length + channel] = _buffer[p];
             }
-            _fields[i] = ImageTexture.CreateFromImage(Image.CreateFromData(Side, Side, false, Image.Format.Rgb8, mixed));
+            _fields[i] = ImageTexture.CreateFromImage(Image.CreateFromData(Side, Side, false, Image.Format.Rgba8, mixed));
 
             FillCovers(i);
             _covers[i] = ImageTexture.CreateFromImage(_image);
@@ -58,7 +59,7 @@ public sealed class GroundTiles
     /// <summary>Red holds each pixel's <see cref="GroundCover"/>.</summary>
     public ImageTexture Covers(int column, int row) => _covers[row * _ground.TileColumns + column];
 
-    /// <summary>Red holds the field's work direction as a share of a half turn; green a shade that sets fields apart; blue the distance from its edge (<see cref="FieldEdges"/>).</summary>
+    /// <summary>Red holds the field's work direction as a share of a half turn; green a shade that sets fields apart; blue the distance from its edge (<see cref="FieldEdges"/>); alpha where no grass grows (<see cref="BareGround"/>).</summary>
     public ImageTexture Fields(int column, int row) => _fields[row * _ground.TileColumns + column];
 
     /// <summary>How many tiles the last update sent.</summary>

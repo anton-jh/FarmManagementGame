@@ -324,6 +324,8 @@ An overlay is information the player turns on: ground cover or height. More foll
   - Backspace turns it back to the direction a farm opens in.
 - The closest zoom shows 50 m from top to bottom: about 20 screen pixels for 1 m in a window 1080 pixels high.
 - Standing crops are drawn as plants, one per map pixel: two upright pictures that cross, each plant turned and shaped a little differently. Further from the camera there are fewer and wider plants. Then they sink into the ground, whose colour shows the crop (decided, 2027-01-01).
+- Grass is drawn the same way on unfarmed ground, but only closer to the camera. It is kept off roads, water, farmyards and buildings (decided, 2027-01-01).
+- Trees and hedges are covered in small pictures of leafy twigs around a darker core. Further from the camera the twigs draw back into the core, and far away each tree is a single simple shape. A hedge is one uneven row along its boundary (decided, 2027-01-01).
 
 The player moves around a large map while the simulation keeps running underneath. The renderer asks "what part of the world is visible?" and draws only that part.
 

@@ -17,7 +17,7 @@ public sealed record NewFarm(string MapPath) : FarmSource;
 public sealed record SavedFarm(string Path, SaveName? Name) : FarmSource;
 
 /// <summary>A farm ready to be shown, with what is worked out from its map for that.</summary>
-public sealed record LoadedFarm(OpenFarm Farm, FarmSource Source, byte[] FieldEdges, IReadOnlyList<PixelPoint> FieldMiddles)
+public sealed record LoadedFarm(OpenFarm Farm, FarmSource Source, byte[] FieldEdges, byte[] BareGround, IReadOnlyList<PixelPoint> FieldMiddles)
 {
     /// <summary>Takes a while.</summary>
     /// <param name="config">The game's rules, as JSON.</param>
@@ -36,7 +36,9 @@ public sealed record LoadedFarm(OpenFarm Farm, FarmSource Source, byte[] FieldEd
         DevQueues.Fill(farm.Simulation, options.FillQueues);
         farm.Simulation.AdvanceTo(farm.Simulation.NowMs + (long)(options.Hours * 3_600_000));
         var edges = Terrain.FieldEdges.Distances(farm.Map.Fields);
-        return new LoadedFarm(farm, source, edges, Terrain.FieldEdges.Middles(farm.Map.Fields, edges));
+        var world = farm.Simulation.World;
+        var bare = Terrain.BareGround.Mark(farm.Map, world.WidthPx, world.HeightPx, world.MetresPerPixel);
+        return new LoadedFarm(farm, source, edges, bare, Terrain.FieldEdges.Middles(farm.Map.Fields, edges));
     }
 
     private static OpenFarm Start(string mapPath, PrototypeConfig rules)

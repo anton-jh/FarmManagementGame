@@ -1,3 +1,4 @@
+using FarmGame.Client.Plants;
 using FarmGame.Client.Shapes;
 using FarmGame.Client.Style;
 using FarmGame.Client.Terrain;
@@ -12,7 +13,7 @@ public sealed partial class SceneryView : Node3D
 {
     /// <summary>Roads have no width on the map (02, Map files); this is only how they are drawn.</summary>
     private const float RoadWidthMetres = 6;
-    private const float ShoulderWidthMetres = 9;
+    internal const float ShoulderWidthMetres = 9;
     private const float RoadLiftMetres = 0.25f;
     private const float BridgeLiftMetres = 1.2f;
     private const float BridgeRampMetres = 25;

@@ -1,5 +1,4 @@
 using FarmGame.Client.Camera;
-using FarmGame.Client.Crops;
 using FarmGame.Client.Dev;
 using FarmGame.Client.Hud;
 using FarmGame.Client.Light;
@@ -7,6 +6,7 @@ using FarmGame.Client.Marks;
 using FarmGame.Client.Menus;
 using FarmGame.Client.Orders;
 using FarmGame.Client.Overlays;
+using FarmGame.Client.Plants;
 using FarmGame.Client.Saves;
 using FarmGame.Client.Scenery;
 using FarmGame.Client.Style;
@@ -33,7 +33,7 @@ public sealed partial class FarmView : Node3D
     private readonly OverlayChoice _overlay;
     private readonly GroundTiles _tiles;
     private readonly SceneryView _scenery;
-    private readonly CropView _crops;
+    private readonly GroundPlantView _groundPlants;
     private readonly VehicleView _vehicles;
     private readonly MapMarks _marks;
     private readonly HoverMark _hoverMark;
@@ -59,9 +59,9 @@ public sealed partial class FarmView : Node3D
         // The player gets time to look around in a farm from another day.
         if (options.Speed is { } speed) _clock.Speed = speed;
         else if (save is not null) _clock.TogglePause();
-        _tiles = new GroundTiles(simulation.Ground, map.Fields, loaded.FieldEdges);
+        _tiles = new GroundTiles(simulation.Ground, map.Fields, loaded.FieldEdges, loaded.BareGround);
         _scenery = new SceneryView(surface, map);
-        _crops = new CropView(surface, simulation.Ground, _tiles, map.Fields);
+        _groundPlants = new GroundPlantView(surface, simulation.Ground, _tiles, map.Fields);
         _vehicles = new VehicleView(simulation, surface);
         _marks = new MapMarks(simulation, surface, map.Fields);
         _hoverMark = new HoverMark(surface, _vehicles);
@@ -73,7 +73,7 @@ public sealed partial class FarmView : Node3D
         _vehicle = options.Vehicle is { } wanted ? simulation.Vehicles.ElementAtOrDefault(wanted) : null;
 
         foreach (var node in (ReadOnlySpan<Node>)
-                 [_light, new TerrainView(surface, simulation.Ground, _tiles, heightScale), new Backdrop(surface, heightScale), _scenery, _crops, _vehicles, _marks, _hoverMark, _camera, orders, _hud, saver, Menu])
+                 [_light, new TerrainView(surface, simulation.Ground, _tiles, heightScale), new Backdrop(surface, heightScale), _scenery, _groundPlants, _vehicles, _marks, _hoverMark, _camera, orders, _hud, saver, Menu])
             AddChild(node);
 
         var yard = simulation.Farmyards[0].Position;
@@ -99,7 +99,7 @@ public sealed partial class FarmView : Node3D
         _tiles.Update();
         var lens = _hud.Pointer.Lens;
         // An overlay without the round window covers all of the real ground, and the crops with it.
-        _crops.Visible = _overlay.Shown == Overlay.None || lens.Z > 0;
+        _groundPlants.Visible = _overlay.Shown == Overlay.None || lens.Z > 0;
         _light.Show(_simulation.DateAt(_simulation.NowMs), _clock.RunningSpeed, isNeutral: _overlay.Shown != Overlay.None, shadowMetres: _camera.ShadowMetres, delta);
         _scenery.ShowLamps(_light.LampLight);
         _vehicles.Update(_light.LampLight, _clock.RunningSpeed);
