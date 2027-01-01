@@ -221,6 +221,71 @@ public sealed class SupportTests
         Assert.Contains("Standing NothingToCollect", seen);
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void The_forecast_shows_a_harvest_as_one_entry_with_its_pauses(int combines)
+    {
+        var farm = Supported(combines, 1);
+        var forecast = Forecast.Run(farm.Copy());
+        var changes = new List<(Vehicle Vehicle, long AtMs, bool IsWorking)>();
+        farm.ActivityBegan = v => changes.Add((v, farm.NowMs, v.Activity is Working));
+        AdvanceUntil(farm, () => farm.Vehicles.All(v => v.Steps.Count == 0));
+        foreach (var combine in farm.Vehicles.Take(combines))
+        {
+            var work = Assert.Single(forecast.Of(combine.Id), e => e.Kind == ForecastKind.Work);
+            Assert.DoesNotContain(forecast.Of(combine.Id), e => e.Step == work.Step && e.Kind is ForecastKind.Wait or ForecastKind.Empty);
+            Assert.True(work.Pauses.Count(p => p.Kind == ForecastKind.Empty) > 1);
+
+            // Between the pauses, and only there, it works.
+            bool IsWorkingAt(long ms) => changes.Last(c => c.Vehicle == combine && c.AtMs <= ms).IsWorking;
+            Assert.True(IsWorkingAt(work.StartMs));
+            foreach (var (_, atMs, isWorking) in changes.Where(c => c.Vehicle == combine && c.AtMs >= work.StartMs && c.AtMs < work.EndMs))
+                Assert.Equal(IsWorkingAt(atMs), !work.Pauses.Any(p => p.StartMs <= atMs && atMs < p.EndMs));
+        }
+        if (combines > 1) Assert.Contains(farm.Vehicles.Take(combines).SelectMany(v => forecast.WithPauses(v.Id)), e => e is { Kind: ForecastKind.Wait, Reason: WaitReason.TrailerComing, EndMs: not null });
+    }
+
+    [Fact]
+    public void A_harvest_keeps_its_start_in_the_forecast_through_its_pauses()
+    {
+        var farm = Supported(2, 1);
+        var combine = farm.Vehicles[0];
+        AdvanceUntil(farm, () => combine.Activity is Working);
+        var startMs = combine.Activity.StartMs;
+        AdvanceUntil(farm, () => combine.Activity is Standing { Reason: WaitReason.TrailerComing });
+        AssertStarted();
+        AdvanceUntil(farm, () => combine.Activity is Emptying);
+        AssertStarted();
+        AdvanceUntil(farm, () => combine.Activity is Working);
+        AssertStarted();
+
+        void AssertStarted()
+        {
+            foreach (var same in new[] { farm, SaveTestFarms.Reloaded(Map(), farm) })
+            {
+                var entry = Forecast.Run(same.Copy()).Of(Combine)[0];
+                Assert.Equal((ForecastKind.Work, startMs), (entry.Kind, entry.StartMs));
+                Assert.True(entry.EndMs > farm.NowMs);
+            }
+        }
+    }
+
+    [Fact]
+    public void A_harvest_that_never_goes_on_ends_with_a_wait_of_its_own()
+    {
+        var farm = new FarmSimulation(Map(), LargerConfig);
+        Do(farm, new AddJob(Combine, Ripe));
+        var entries = Forecast.Run(farm.Copy()).Of(Combine);
+        Assert.Equal([ForecastKind.Drive, ForecastKind.Work, ForecastKind.Wait], entries.Select(e => e.Kind));
+        Assert.Empty(entries[1].Pauses);
+        Assert.Equal((WaitReason.TankFull, null, entries[1].EndMs!.Value), (entries[2].Reason!.Value, entries[2].EndMs, entries[2].StartMs));
+
+        // Also when it stands there already.
+        AdvanceUntil(farm, () => farm.Vehicles[0].Activity is Standing);
+        Assert.Equal([(ForecastKind.Work, entries[1].StartMs), (ForecastKind.Wait, entries[2].StartMs)], Forecast.Run(farm.Copy()).Of(Combine).Select(e => (e.Kind, e.StartMs)));
+    }
+
     [Fact]
     public void The_forecast_shows_support_as_one_entry_from_its_start()
     {

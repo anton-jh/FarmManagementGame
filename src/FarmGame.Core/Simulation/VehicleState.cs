@@ -13,10 +13,11 @@ namespace FarmGame.Core.Simulation;
 /// <param name="Activity">What it does for its first step, or without one if it has none.</param>
 /// <param name="Meets">The combine it is on its way to or stands at on a support job.</param>
 /// <param name="SupportSinceMs">When it started with its support job. 0 if it has none.</param>
+/// <param name="WorkStartedMs">When it started to work on a field for its first step, or null if it hasn't.</param>
 /// <param name="UnloadsBy">Its way to the farmyard while it goes there to unload, waits for that or unloads.</param>
 internal sealed record VehicleState(
     VehicleTypeId Type, VehiclePose Pose, Place Place, bool IsAtChosenSpot, long? TankGrams, ValueList<MountedState> Mounted, ValueList<VehicleStep> Steps,
-    ActivityState Activity, long? NextEventMs, VehicleId? Meets, long SupportSinceMs, RouteState? UnloadsBy);
+    ActivityState Activity, long? NextEventMs, VehicleId? Meets, long SupportSinceMs, long? WorkStartedMs, RouteState? UnloadsBy);
 
 internal sealed record MountedState(ImplementId Implement, MountPlace Place);
 

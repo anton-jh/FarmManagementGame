@@ -17,7 +17,7 @@ How the player gets field work done: vehicles, implements, jobs and the timeline
 - **Attaching and detaching** take a fixed time, in the farmyard and on a field alike. It belongs to the implement and is set in the config: 30 seconds for a trailer, 5 minutes for anything else (decided, 2026-12-28). Driving to the implement comes on top.
 - **Self-propelled machines,** such as combines, are the same kind of vehicle and are planned the same way.
 - **The timeline is a forecast,** not a guarantee. What actually happens is still deterministic.
-- **Waiting is an entry in the timeline,** like any other work. Only short stops that belong to the work, such as emptying into a trailer, count as part of it (Forecast).
+- **Waiting is an entry in the timeline,** like any other work. Pauses in the middle of a job belong to the job's entry (Forecast; decided, 2027-01-01).
 - **Field-level conditions,** such as "dry enough", are met when a certain share of the field's area meets them.
 
 ## Farmyards (decided, 2026-12-28)
@@ -264,8 +264,10 @@ Anything standing still on a field blocks work. Anything driving through doesn't
 - Attaching or detaching in the farmyard is an entry of its own.
 - Waiting in line to unload is one entry, with the moving up. On a support step, it is part of that step's entry.
 - A support step is one entry in the timeline, from its start to its end.
-- Driving to a trailer on the field, emptying into it and driving back are part of a combine's work in the timeline. Waiting for a trailer or being blocked is an entry of its own.
-- Stops of a following vehicle between two strips are part of its work in the timeline. A stop that the forecast never sees ending is an entry of its own, with a warning.
+- **A vehicle's work on a job is one entry** (decided, 2027-01-01), from its first strip there until it has finished its last one and emptied its tank, if it can. The drive to the field and the one away from it are entries of their own.
+  - The entry lists its pauses: emptying into a trailer on the field, with the way there and back, waiting for a trailer or for other work, being blocked, and driving to another part of the field.
+  - Pauses that were over before the forecast was made aren't listed.
+  - A stop that the forecast never sees ending is an entry of its own, with a warning.
 
 ## Autonomous vehicles (considered, 2026-12-27)
 

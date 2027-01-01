@@ -12,13 +12,17 @@ public enum ForecastKind
     ChangeImplement,
 }
 
-/// <summary>Something a vehicle will do. Emptying into trailers on the field is part of the work, and so are stops between two strips of a job that follows another, unless the forecast doesn't see them end.</summary>
+/// <summary>Something a vehicle will do. Its work on a job is one entry, from its first strip there until it has finished its last and emptied its tank, if it can.</summary>
 /// <param name="Step">The step it is for, or null if its queue is empty by then.</param>
 /// <param name="Reason">What it waits for, if it waits.</param>
 /// <param name="Warning">What is probably wrong with the work, if it works.</param>
 /// <param name="EndMs">Null if it isn't over as far ahead as the forecast looks.</param>
 /// <param name="After">How the vehicle is when it is over, or at the end of the forecast.</param>
-public sealed record ForecastEntry(ForecastKind Kind, VehicleStep? Step, WaitReason? Reason, WorkWarning? Warning, long StartMs, long? EndMs, ForecastState After);
+public sealed record ForecastEntry(ForecastKind Kind, VehicleStep? Step, WaitReason? Reason, WorkWarning? Warning, long StartMs, long? EndMs, ForecastState After)
+{
+    /// <summary>What interrupts the work, in time order: emptying into a trailer on the field, with the way there and back, waits, and drives to another part of the field. Those that were over before the forecast was made aren't known.</summary>
+    public IReadOnlyList<ForecastEntry> Pauses { get; init; } = [];
+}
 
 /// <summary>How a vehicle is at some time.</summary>
 /// <param name="GrainGrams">In its tank and on its trailers.</param>
@@ -52,6 +56,9 @@ public sealed class Forecast
     /// <summary>What the vehicle will do, in time order, starting with what it is doing now. Standing without a step isn't listed. Nothing for a vehicle that came to the farm later.</summary>
     public IReadOnlyList<ForecastEntry> Of(VehicleId vehicle) => _entries.GetValueOrDefault(vehicle) ?? (IReadOnlyList<ForecastEntry>)[];
 
+    /// <summary>What the vehicle will do, with each pause listed after the work it interrupts.</summary>
+    public IEnumerable<ForecastEntry> WithPauses(VehicleId vehicle) => Of(vehicle).SelectMany(e => e.Pauses.Prepend(e));
+
     /// <summary>The waits without an end in sight that begin next after a time, all at the same moment. Empty if there are none.</summary>
     public IReadOnlyList<(VehicleId Vehicle, ForecastEntry Wait)> NextEndlessWaits(long afterMs)
     {
@@ -71,6 +78,10 @@ public sealed class Forecast
         var entries = copy.Vehicles.ToDictionary(v => v.Id, _ => new List<ForecastEntry>());
         var current = copy.Vehicles.ToDictionary(v => v.Id, v => v.Activity);
         var supportedSince = copy.Vehicles.Where(v => v.Activity.Step is SupportJob).ToDictionary(v => (v.Id, v.Activity.Step), v => v.Support.StartMs);
+        // Work that has started already is shown from its start, also if the vehicle has stopped just now.
+        foreach (var vehicle in copy.Vehicles)
+            if (vehicle.FieldWork.StartedMs is { } startedMs && startedMs < vehicle.Activity.StartMs)
+                entries[vehicle.Id].Add(new ForecastEntry(ForecastKind.Work, vehicle.Activity.Step, null, vehicle.Activity.Pass?.Warning, startedMs, vehicle.Activity.StartMs, atStart[vehicle.Id]));
         copy.ActivityBegan = vehicle =>
         {
             Finish(vehicle.Id, copy.NowMs);
@@ -95,32 +106,55 @@ public sealed class Forecast
                 // All of a support job is one entry, unless nothing comes of it.
                 Standing { Step: SupportJob, Reason: var waitsFor } when endedMs is null || waitsFor == WaitReason.NoImplement => ForecastKind.Wait,
                 { Step: SupportJob } => ForecastKind.Support,
-                // On the way back to a strip that it had to leave, the work has already started.
-                Driving { ToTrailer: not null } or Emptying { Into: not null } => ForecastKind.Work,
-                Driving { Pass: { } pass } when pass.StartMs < activity.StartMs => ForecastKind.Work,
+                Driving { ToTrailer: not null } => ForecastKind.Empty,
+                // On the way back to a strip that it had to leave for a trailer.
+                Driving { Pass: { } pass } when pass.StartMs < activity.StartMs => ForecastKind.Empty,
                 Driving => ForecastKind.Drive,
                 Working => ForecastKind.Work,
                 Emptying => ForecastKind.Empty,
                 ChangingImplement => ForecastKind.ChangeImplement,
-                Standing { Pass: not null, Reason: WaitReason.OtherWorkFirst } when endedMs is not null => ForecastKind.Work,
                 Standing or InLine => ForecastKind.Wait,
                 _ => throw new InvalidOperationException($"Unknown activity {activity.GetType().Name}."),
             };
             // A wait for a time ends then, even if that is further ahead than the forecast looks.
             endedMs ??= (activity as Standing)?.Step is WaitUntil until ? until.UntilMs : null;
-            var work = kind == ForecastKind.Work ? activity.Pass : null;
-            var after = copy.Vehicle(vehicle).StateNow();
-            // The way to a field and then to the first strip there are one drive, and the work before and after a stop is one.
-            if (kind != ForecastKind.Wait && entries[vehicle] is [.., var last] && last.Kind == kind && last.Step == activity.Step)
-            {
-                entries[vehicle][^1] = last with { Warning = work?.Warning ?? last.Warning, EndMs = endedMs, After = after };
-                return;
-            }
             var reason = kind == ForecastKind.Wait ? (activity as Standing)?.Reason ?? WaitReason.NotItsTurn : (WaitReason?)null;
-            var beganMs = work?.WorkingSinceMs ?? activity.StartMs;
             // What it has done on a support job before the forecast belongs to the same entry.
-            if (kind == ForecastKind.Support && supportedSince.Remove((vehicle, activity.Step), out var sinceMs)) beganMs = sinceMs;
-            entries[vehicle].Add(new ForecastEntry(kind, activity.Step, reason, work?.Warning, beganMs, endedMs, after));
+            var beganMs = kind == ForecastKind.Support && supportedSince.Remove((vehicle, activity.Step), out var sinceMs) ? sinceMs : activity.StartMs;
+            var warning = kind == ForecastKind.Work ? activity.Pass!.Warning : null;
+            var entry = new ForecastEntry(kind, activity.Step, reason, warning, beganMs, endedMs, copy.Vehicle(vehicle).StateNow());
+            if (entry is { Step: WorkField, Kind: ForecastKind.Work or ForecastKind.Empty }) AddWork(entries[vehicle], entry);
+            else Append(entries[vehicle], entry);
         }
+    }
+
+    /// <summary>Adds work on a job or emptying for it. Whatever the vehicle has done since it last worked on the same job was a pause.</summary>
+    private static void AddWork(List<ForecastEntry> entries, ForecastEntry entry)
+    {
+        var at = entries.FindLastIndex(e => e.Kind == ForecastKind.Work && e.Step == entry.Step);
+        if (at < 0)
+        {
+            at = entries.Count;
+            entries.Add(entry with { Kind = ForecastKind.Work });
+        }
+        var work = entries[at];
+        var since = entries[(at + 1)..];
+        if (entry.Kind == ForecastKind.Empty) since.Add(entry);
+        if (since.Count > 0)
+        {
+            var pauses = work.Pauses.ToList();
+            foreach (var pause in since) Append(pauses, pause);
+            work = work with { Pauses = pauses };
+        }
+        entries.RemoveRange(at + 1, entries.Count - at - 1);
+        entries[at] = work with { Warning = entry.Warning ?? work.Warning, EndMs = entry.EndMs, After = entry.After };
+    }
+
+    /// <summary>Adds an entry, or makes the last one longer if it goes on with the same. The way to a field and then to the first strip there are one drive, for example.</summary>
+    private static void Append(List<ForecastEntry> entries, ForecastEntry entry)
+    {
+        if (entry.Kind != ForecastKind.Wait && entries is [.., var last] && last.Kind == entry.Kind && last.Step == entry.Step && last.EndMs == entry.StartMs)
+            entries[^1] = last with { EndMs = entry.EndMs, After = entry.After };
+        else entries.Add(entry);
     }
 }

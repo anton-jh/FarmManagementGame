@@ -17,7 +17,7 @@ internal enum StopCause
 /// <param name="Turn">The way to the strip from the one before, or null for the first strip.</param>
 /// <param name="Covers">How many pixels of each cover there were in the strips it claimed, indexed by cover.</param>
 internal sealed record FieldPassState(
-    VehicleId Vehicle, JobId Job, ValueList<ImplementId> Implements, StripState Strip, TurnState? Turn, long StartMs, long StripStartMs, long WorkingSinceMs,
+    VehicleId Vehicle, JobId Job, ValueList<ImplementId> Implements, StripState Strip, TurnState? Turn, long StartMs, long StripStartMs,
     int NextPiece, int StopPiece, StopCause StopsFor, double DrivingKmPerHour, long GramsPerPixel, ValueList<int> Covers);
 
 /// <summary>
@@ -61,8 +61,8 @@ public sealed class FieldPass
     internal FieldPass(FieldPassState state, FieldJob job, WorkingImplements implements, FieldLines lines, GroundLayer ground)
         : this(job, state.Vehicle, implements, Strip.From(state.Strip, lines), state.StartMs, state.DrivingKmPerHour, state.GramsPerPixel, ground, [.. state.Covers])
     {
-        (_turn, _stripStartMs, _nextPiece, _stopPiece, WorkingSinceMs, StopsFor) =
-            (state.Turn is { } turn ? new Turn(turn) : null, state.StripStartMs, state.NextPiece, state.StopPiece, state.WorkingSinceMs, state.StopsFor);
+        (_turn, _stripStartMs, _nextPiece, _stopPiece, StopsFor) =
+            (state.Turn is { } turn ? new Turn(turn) : null, state.StripStartMs, state.NextPiece, state.StopPiece, state.StopsFor);
         if (_nextPiece < 0 || _stopPiece < _nextPiece || _stopPiece > _strip.PieceCount) throw new InvalidDataException("A vehicle is further than its strip goes.");
         if (!(_drivingKmPerHour > 0) || !double.IsFinite(_drivingKmPerHour) || _gramsPerPixel is < 0 or > MostGramsPerPixel) throw new InvalidDataException("A vehicle's work has an impossible speed or yield.");
         if (_covers.Length != Enum.GetValues<GroundCover>().Length) throw new InvalidDataException("A vehicle's work has another number of ground covers than there are.");
@@ -77,12 +77,12 @@ public sealed class FieldPass
         _gramsPerPixel = gramsPerPixel;
         _ground = ground;
         _covers = covers;
-        (_strip, _stripStartMs, StartMs, WorkingSinceMs) = (strip, startMs, startMs, startMs);
+        (_strip, _stripStartMs, StartMs) = (strip, startMs, startMs);
         _stopPiece = strip.PieceCount;
     }
 
     internal FieldPassState ToState() => new(
-        Vehicle, Job.Id, Implements.Ids, _strip.ToState(), _turn?.ToState(), StartMs, _stripStartMs, WorkingSinceMs, _nextPiece, _stopPiece, StopsFor, _drivingKmPerHour, _gramsPerPixel, [.. _covers]);
+        Vehicle, Job.Id, Implements.Ids, _strip.ToState(), _turn?.ToState(), StartMs, _stripStartMs, _nextPiece, _stopPiece, StopsFor, _drivingKmPerHour, _gramsPerPixel, [.. _covers]);
 
     /// <summary>What a vehicle needs that does this, as things are now.</summary>
     /// <exception cref="InvalidDataException">The vehicle can't have it under way.</exception>
@@ -101,9 +101,6 @@ public sealed class FieldPass
 
     /// <summary>When it gets to its first strip. Stops between strips don't change it.</summary>
     public long StartMs { get; }
-
-    /// <summary>Since when it has worked without a wait on its strip.</summary>
-    internal long WorkingSinceMs { get; set; }
 
     /// <summary>What it will stop for next.</summary>
     internal StopCause StopsFor { get; private set; }
@@ -236,5 +233,5 @@ public sealed class FieldPass
     }
 
     internal IEnumerable<long> StateToHash() =>
-        [Job.Id.Value, Vehicle.Value, StartMs, WorkingSinceMs, _stripStartMs, StopMs, _nextPiece, _strip.Area.AcrossFrom, _strip.Area.AcrossTo, _strip.Area.AlongFrom, _strip.Area.AlongTo];
+        [Job.Id.Value, Vehicle.Value, StartMs, _stripStartMs, StopMs, _nextPiece, _strip.Area.AcrossFrom, _strip.Area.AcrossTo, _strip.Area.AlongFrom, _strip.Area.AlongTo];
 }

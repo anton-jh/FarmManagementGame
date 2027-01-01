@@ -105,7 +105,7 @@ public sealed partial class PlayerOrders : Node
 
     private void WarnOfFirst(Vehicle vehicle, Forecast forecast, Func<ForecastEntry, bool> isWrong)
     {
-        if (forecast.Of(vehicle.Id).FirstOrDefault(isWrong) is { } entry) Warned?.Invoke(vehicle, entry);
+        if (forecast.WithPauses(vehicle.Id).FirstOrDefault(isWrong) is { } entry) Warned?.Invoke(vehicle, entry);
     }
 
     /// <summary>In the work just copied. Waits without an end are problems of their own.</summary>
@@ -113,7 +113,7 @@ public sealed partial class PlayerOrders : Node
     {
         var waits = from copied in _unchecked
                     where copied.IsCopied
-                    from entry in forecast.Of(copied.Vehicle.Id)
+                    from entry in forecast.WithPauses(copied.Vehicle.Id)
                     where entry.Step?.Id == copied.Step && entry is { Kind: ForecastKind.Wait, EndMs: not null }
                     select (copied.Vehicle, Entry: entry, LengthMs: entry.EndMs!.Value - entry.StartMs);
         if (waits.ToList() is { Count: > 0 } all && all.MaxBy(w => w.LengthMs) is var longest && longest.LengthMs >= _simulation.LongWaitMs) WaitsLong?.Invoke(longest.Vehicle, longest.Entry);

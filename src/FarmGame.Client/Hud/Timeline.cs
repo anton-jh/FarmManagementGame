@@ -6,10 +6,10 @@ using Godot;
 namespace FarmGame.Client.Hud;
 
 /// <summary>
-/// What every vehicle will do as things stand (07, Forecast), one row each: work as named bars, drives as thin ones,
-/// waits as empty ones. Time slides past a line that marks now; the mouse wheel changes how much time is shown. A click
-/// on the times offers to skip there. In the
-/// planning view, a second lane shows what is attached, the player can look further ahead, and steps can be dragged.
+/// What every vehicle will do as things stand (07, Forecast), one row each: work as named bars with the pauses marked
+/// along their lower edge, drives as thin bars, other waits as empty ones. Time slides past a line that marks now;
+/// the mouse wheel changes how much time is shown. A click on the times offers to skip there. In the planning view, a
+/// second lane shows what is attached, the player can look further ahead, and steps can be dragged.
 /// </summary>
 public sealed partial class Timeline : Control
 {
@@ -19,6 +19,12 @@ public sealed partial class Timeline : Control
     private const float RowGap = 6;
     private const float BarInset = 3;
     private const float DriveInset = 10;
+
+    /// <summary>Fits below the name on the bar.</summary>
+    private const float PauseHeight = 3;
+
+    /// <summary>How far beside a pause the pointer still finds it, as most are narrow.</summary>
+    private const float PauseReachPx = 2;
     private const float MinTickPx = 90;
     private const float NowShare = 0.12f;
 
@@ -257,6 +263,11 @@ public sealed partial class Timeline : Control
             text = isRunning ? HudTheme.DarkText : HudTheme.Text;
             DrawRect(bar, isRunning ? HudTheme.JobLeft : HudTheme.JobPlanned);
             if (isRunning && now > from) DrawRect(bar with { Size = new Vector2(Math.Min(now, to) - from, bar.Size.Y) }, HudTheme.JobDone);
+            foreach (var pause in entry.Pauses)
+            {
+                if (XAt(pause.StartMs) > to) break;
+                DrawPause(pause, bar);
+            }
             if (entry.Warning is not null) DrawRect(bar, HudTheme.Alert, filled: false);
         }
 
@@ -265,6 +276,30 @@ public sealed partial class Timeline : Control
             ? _simulation.Field(work.Field)!.Pixels.Field.Name
             : HudText.Describe(entry, _simulation);
         WriteInside(font, name, from, to, top, text);
+    }
+
+    /// <summary>Marks a pause as a notch in the lower edge of the work's bar: empty for a wait, filled for a drive, emptying or a wait that needs the player.</summary>
+    private void DrawPause(ForecastEntry pause, Rect2 bar)
+    {
+        var (from, to) = PauseSpan(pause);
+        (from, to) = (Math.Max(from, bar.Position.X), Math.Min(to, bar.End.X));
+        if (to <= from) return;
+        var notch = new Rect2(from, bar.End.Y - PauseHeight, to - from, PauseHeight);
+        DrawRect(notch, HudTheme.Surface with { A = 1 });
+        Color? fill = pause.Kind switch
+        {
+            ForecastKind.Empty => HudTheme.Light,
+            ForecastKind.Drive => HudTheme.Drive,
+            _ => HudText.Problem(pause) is not null ? HudTheme.Alert : null,
+        };
+        if (fill is { } colour) DrawRect(notch.GrowSide(Side.Top, -1), colour);
+    }
+
+    /// <summary>Where a pause is drawn. It is never too narrow to see.</summary>
+    private (float From, float To) PauseSpan(ForecastEntry pause)
+    {
+        var from = XAt(pause.StartMs);
+        return (from, pause.EndMs is { } endMs ? Math.Max(XAt(endMs), from + 1) : Size.X);
     }
 
     /// <summary>A bar that starts behind the vehicles' names keeps its text in sight. Names that don't fit are left out, as a cut-off number would be another field's.</summary>
@@ -379,7 +414,22 @@ public sealed partial class Timeline : Control
             return _periods.ElementAtOrDefault(RowAt(atPosition))?.Find(p => p.StartMs <= ms && !(ms >= p.EndMs))?.Names ?? "";
         }
         if (EntryAt(vehicle, atPosition) is not { } entry) return "";
-        return $"{HudText.Describe(entry, _simulation)}\n{HudText.DateTime(_simulation.DateAt(entry.StartMs))} {(entry.EndMs is { } endMs ? $"to {HudText.When(_simulation.DateAt(endMs), _simulation.DateAt(entry.StartMs))}" : "and no end in sight")}";
+        return PauseAt(entry, atPosition.X) is { } pause ? $"{WithTimes(pause)}\n\n{WithTimes(entry)}" : WithTimes(entry);
+    }
+
+    private string WithTimes(ForecastEntry entry) =>
+        $"{HudText.Describe(entry, _simulation)}\n{HudText.DateTime(_simulation.DateAt(entry.StartMs))} {(entry.EndMs is { } endMs ? $"to {HudText.When(_simulation.DateAt(endMs), _simulation.DateAt(entry.StartMs))}" : "and no end in sight")}";
+
+    /// <summary>The pause in an entry that is drawn closest to a position, or null if there is none within reach.</summary>
+    private ForecastEntry? PauseAt(ForecastEntry entry, float x)
+    {
+        return entry.Pauses.Where(p => DistanceTo(p) <= PauseReachPx).MinBy(DistanceTo);
+
+        float DistanceTo(ForecastEntry pause)
+        {
+            var (from, to) = PauseSpan(pause);
+            return Math.Max(0, Math.Max(from - x, x - to));
+        }
     }
 
     /// <summary>The step at a position in a vehicle's row, or null over its name or where there is none.</summary>

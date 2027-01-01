@@ -211,6 +211,7 @@ public static class HudText
     {
         { Kind: ForecastKind.Work, Step: { } step } => Problem(entry) is { } problem ? $"{Name(step, simulation)}: {problem}" : Name(step, simulation),
         { Kind: ForecastKind.Wait, Step: { } step, Reason: { } reason } => WaitingFor(step, reason, simulation),
+        { Kind: ForecastKind.Empty, Step: WorkField work } => $"Emptying into a trailer on {FieldName(work, simulation)}",
         { Kind: ForecastKind.Empty } => "Emptying at the farmyard",
         { Kind: ForecastKind.ChangeImplement, Step: { } step } => Changing(step, simulation),
         { Kind: ForecastKind.Support, Step: SupportJob support } => $"Supporting {FieldName(support.Field, simulation)}",
@@ -254,7 +255,7 @@ public static class HudText
     public static bool IsStuck(Vehicle vehicle, PlayerOrders orders)
     {
         if (vehicle.Activity is not Standing { Reason: { } reason, Step: var step }) return false;
-        var wait = orders.IsForecastCurrent ? orders.Forecast!.Of(vehicle.Id).FirstOrDefault(e => e.Kind == ForecastKind.Wait && e.Step?.Id == step?.Id && e.Reason == reason) : null;
+        var wait = orders.IsForecastCurrent ? orders.Forecast!.WithPauses(vehicle.Id).FirstOrDefault(e => e.Kind == ForecastKind.Wait && e.Step?.Id == step?.Id && e.Reason == reason) : null;
         return Problem(step, reason, neverEnds: wait is { EndMs: null }) is not null;
     }
 
@@ -307,7 +308,7 @@ public static class HudText
         foreach (var entry in entries)
         {
             if (entry.Step?.Id != step.Id) continue;
-            problem = Problem(entry) ?? problem;
+            problem = Problem(entry) ?? entry.Pauses.Where(p => !(p.EndMs <= simulation.NowMs)).Select(Problem).FirstOrDefault(p => p is not null) ?? problem;
             if (entry is { Kind: ForecastKind.Wait, EndMs: null }) return (problem ?? "Unknown", true);
             if (entry.Kind == ForecastKind.Work && EndlessStop(entries, step) is { } stop)
             {

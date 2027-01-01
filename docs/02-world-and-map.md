@@ -205,6 +205,7 @@ An overlay is information the player turns on: ground cover or height. More foll
   - A click on the timeline's row of times, with either button, opens a menu with the time under the pointer. One item confirms the skip, and another opens the dialog with that time.
   - During a skip, its target, its progress and a stop button take the place of the speeds.
 - **Timeline:** a row per vehicle with its job under way and the planned ones. Now stays in place and time slides past it. It shows up to eight vehicles at once and scrolls to the others.
+  - A job is one bar from start to end. Its pauses are small marks along the lower edge, with different looks for waiting, emptying, driving and waits that need the player. Pointing at one says what it is and how long it takes (decided, 2027-01-01).
   - The row under the pointer is highlighted, with the vehicle's name (decided, 2026-12-29).
 - **Order of machines** (decided, 2026-12-29): vehicles and implements are listed by type, in the config's order, then by number. This holds for the timeline, the farmyard window and the planning view.
 - **Selecting** (decided, 2026-12-31): clicking a vehicle or an implement selects it, on the map, its label, its card in a farmyard or its row in the timeline. It opens no window.

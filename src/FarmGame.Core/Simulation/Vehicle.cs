@@ -65,6 +65,9 @@ public sealed class Vehicle : IEventHandler
         foreach (var step in state.Steps) farm.Check(step);
         _queue = new StepQueue(farm, state.Steps);
         _isAtChosenSpot = state.IsAtChosenSpot;
+        if (state.WorkStartedMs is { } startedMs ? Steps is not [WorkField, ..] || Math.Abs((double)startedMs) > FarmSimulation.MaxMs || startedMs > farm.NowMs : state.Activity is WorkingState)
+            throw new InvalidDataException($"The time when {id} started its work isn't possible.");
+        FieldWork = new FieldWorker(this, farm, state.WorkStartedMs);
         Support = new SupportWorker(this, farm, state.Meets, state.SupportSinceMs);
         Unloading = new UnloadWorker(this, farm, state.UnloadsBy is { } way ? new Approach(new Route(way, farm.TravelGraph), farm.TravelGraph) : null);
         Activity = Restore(state.Activity, state.NextEventMs);
@@ -77,7 +80,7 @@ public sealed class Vehicle : IEventHandler
         if (Activity.Step != Steps.FirstOrDefault()) throw new InvalidOperationException($"{Name} doesn't do its first step.");
         return new VehicleState(
             Type.Id, _pose, _place, _isAtChosenSpot, Tank?.Grams, Mounted.Items.Select(i => new MountedState(i.Implement.Id, i.Place)).ToValueList(), [.. Steps],
-            Activity.ToState(), _farm.Events.NextMs(this), Support.Meets, Support.StartMs, Unloading.Approach?.Route.ToState());
+            Activity.ToState(), _farm.Events.NextMs(this), Support.Meets, Support.StartMs, FieldWork.StartedMs, Unloading.Approach?.Route.ToState());
     }
 
     private static MountedImplements Mount(FarmSimulation farm, VehicleId id, VehicleType type, ValueList<MountedState> mounted)
@@ -295,6 +298,7 @@ public sealed class Vehicle : IEventHandler
         yield return _isAtChosenSpot ? 1 : 0;
         yield return Unloading.IsUnderWay ? 1 : 0;
         yield return (Activity as Standing)?.GrainWaitsSinceMs ?? -1;
+        yield return FieldWork.StartedMs ?? -1;
         foreach (var value in Support.StateToHash()) yield return value;
         yield return BitConverter.DoubleToInt64Bits(pose.XPx);
         yield return BitConverter.DoubleToInt64Bits(pose.YPx);
@@ -344,6 +348,7 @@ public sealed class Vehicle : IEventHandler
 
     internal void StartFirstStep(long nowMs)
     {
+        FieldWork.Reset();
         Support.Reset();
         Unloading.Reset();
         switch (Steps.FirstOrDefault())

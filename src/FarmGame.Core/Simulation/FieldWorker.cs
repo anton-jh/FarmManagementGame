@@ -5,6 +5,14 @@ namespace FarmGame.Core.Simulation;
 /// <summary>How a vehicle does its steps of field work: one claimed strip after another, with the stops in between.</summary>
 internal sealed class FieldWorker(Vehicle vehicle, FarmSimulation farm)
 {
+    internal FieldWorker(Vehicle vehicle, FarmSimulation farm, long? startedMs) : this(vehicle, farm) => StartedMs = startedMs;
+
+    /// <summary>When it started to work on its first strip for the step under way, or null if it hasn't yet.</summary>
+    public long? StartedMs { get; private set; }
+
+    /// <summary>It does something else now.</summary>
+    public void Reset() => StartedMs = null;
+
     /// <summary>How wide it would work a step with what is attached now, or null if nothing would work.</summary>
     public double? WorkingWidthMetres(WorkField work) => WorkingFor(work) is { Count: > 0 } implements ? implements.Min(i => i.Work!.WorkingWidthMetres) : null;
 
@@ -25,7 +33,11 @@ internal sealed class FieldWorker(Vehicle vehicle, FarmSimulation farm)
     }
 
     /// <summary>It has reached its first strip.</summary>
-    public void StartStrip(WorkField work, FieldPass pass, long nowMs) => vehicle.Begin(new Working(nowMs, work, pass), pass.StopMs);
+    public void StartStrip(WorkField work, FieldPass pass, long nowMs)
+    {
+        StartedMs ??= nowMs;
+        vehicle.Begin(new Working(nowMs, work, pass), pass.StopMs);
+    }
 
     /// <summary>It has come to where it stops on its strip, or may find that what it waits for there is over.</summary>
     public void GoOn(WorkField work, FieldPass pass, long nowMs)
@@ -95,14 +107,9 @@ internal sealed class FieldWorker(Vehicle vehicle, FarmSimulation farm)
         {
             var route = vehicle.RouteTo(new FieldSpot(work.Field, pass.StripPose), nowMs);
             pass.GoOnFrom(nowMs + route.DurationMs);
-            EndWait(pass, nowMs);
             vehicle.Drive(work, route, pass, nowMs);
         }
-        else if (pass.CanGoOn)
-        {
-            EndWait(pass, nowMs);
-            StartStrip(work, pass, nowMs);
-        }
+        else if (pass.CanGoOn) StartStrip(work, pass, nowMs);
         else Hold(work, pass, WaitReason.Blocked, nowMs);
     }
 
@@ -122,12 +129,6 @@ internal sealed class FieldWorker(Vehicle vehicle, FarmSimulation farm)
         if (reason == WaitReason.Blocked) vehicle.AlertIfBlockedLong(farm.Trailers.ClearMs(pass, vehicle), work.Field, nowMs);
     }
 
-    /// <summary>What it does next is work again, if it has been waiting on its strip.</summary>
-    private void EndWait(FieldPass pass, long nowMs)
-    {
-        if (vehicle.Activity is Standing) pass.WorkingSinceMs = nowMs;
-    }
-
     /// <summary>
     /// Empties its tank if it can: into a trailer that a support vehicle has brought to it, into one that stands on the
     /// field, or by waiting for a support vehicle. False if there is nobody for its grain, or no grain.
@@ -138,7 +139,6 @@ internal sealed class FieldWorker(Vehicle vehicle, FarmSimulation farm)
         if (farm.Support.TrailerAt(vehicle) is { } trailer)
         {
             vehicle.Stop(nowMs);
-            if (pass is not null) EndWait(pass, nowMs);
             vehicle.EmptyInto(trailer, work, pass, nowMs);
             return true;
         }
@@ -157,7 +157,6 @@ internal sealed class FieldWorker(Vehicle vehicle, FarmSimulation farm)
         if (vehicle.Tank is not { Grams: > 0 }) return false;
         vehicle.Stop(nowMs);
         if (farm.Trailers.NearestFor(vehicle, work, nowMs) is not var (trailer, route)) return false;
-        if (pass is not null) EndWait(pass, nowMs);
         vehicle.Drive(work, route, pass, nowMs, trailer);
         return true;
     }
