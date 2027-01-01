@@ -24,7 +24,9 @@ public sealed partial class SceneLight : Node3D
     {
         ShadowEnabled = true,
         ShadowOpacity = 0.75f,
-        DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal,
+        DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits,
+        DirectionalShadowSplit1 = 0.4f,
+        DirectionalShadowBlendSplits = true,
     };
 
     private readonly Godot.Environment _environment = new()

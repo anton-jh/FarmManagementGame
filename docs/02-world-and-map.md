@@ -250,7 +250,7 @@ An overlay is information the player turns on: ground cover or height. More foll
     - The ring and number of a job with nobody on it are in the alert colour.
     - A blue "+2" beside the number means that two more jobs are queued and haven't started.
     - Zoomed out, only fields with jobs in progress have a label.
-    - At the closest zoom, only jobs with nobody on them are shown.
+    - Close up, only jobs with nobody on them are shown.
     - The label of the field in the middle of the view stays in view.
     - Labels of fields without jobs in progress give way to all others.
 - **Main menu** (2026-12-30): continue the latest save, start a farm on one of the player's maps, or open or delete a save. A map that can't be played is listed with the reason.
@@ -320,10 +320,10 @@ An overlay is information the player turns on: ground cover or height. More foll
 
 - The camera has slight perspective. It pans, zooms, turns and tilts (decided, 2027-01-01).
   - Dragging with the middle mouse button turns it all the way round and tilts it, around the ground in the middle of the view.
-  - It tilts from 25° to 85° downward, so the horizon never shows.
+  - It tilts from 15° to 85° downward, so the horizon never shows. It looks down more steeply by itself where a hill would hide what it looks at.
   - Backspace turns it back to the direction a farm opens in.
-- The closest zoom keeps a map pixel small on screen: about 8 screen pixels for 1 m in a window 1080 pixels high.
-- Standing crops are drawn as clumps, one per map pixel. They sink into the ground as the camera moves away, where the ground's colour shows the crop.
+- The closest zoom shows 50 m from top to bottom: about 20 screen pixels for 1 m in a window 1080 pixels high.
+- Standing crops are drawn as plants, one per map pixel: two upright pictures that cross, each plant turned and shaped a little differently. Further from the camera there are fewer and wider plants. Then they sink into the ground, whose colour shows the crop (decided, 2027-01-01).
 
 The player moves around a large map while the simulation keeps running underneath. The renderer asks "what part of the world is visible?" and draws only that part.
 

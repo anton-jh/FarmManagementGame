@@ -225,7 +225,7 @@ public sealed partial class MapLabels : Control
     }
 
     /// <summary>Close up, only jobs with nobody on them are shown.</summary>
-    private static IReadOnlyList<JobRing> JobsShown(FieldEntry field, MapCamera camera) => camera.IsClosest ? field.AbandonedJobs : field.Jobs;
+    private static IReadOnlyList<JobRing> JobsShown(FieldEntry field, MapCamera camera) => camera.IsCloseUp ? field.AbandonedJobs : field.Jobs;
 
     /// <summary>A field where nothing goes on has a label only in its middle, and only if there is room.</summary>
     /// <param name="isCentral">Whether it is what the camera looks at. Its label then stays in view when its middle doesn't.</param>
@@ -233,7 +233,7 @@ public sealed partial class MapLabels : Control
     {
         var label = field.Label;
         var jobs = JobsShown(field, camera);
-        var isTooSmall = jobs.Count == 0 && (camera.IsClosest || field.SideMetres * PxPerMetre(camera) < QuietFieldPx);
+        var isTooSmall = jobs.Count == 0 && (camera.IsCloseUp || field.SideMetres * PxPerMetre(camera) < QuietFieldPx);
         label.Anchor = camera.UnprojectPosition(field.Middle);
         if (isTooSmall || !isCentral && !area.HasPoint(label.Anchor))
         {

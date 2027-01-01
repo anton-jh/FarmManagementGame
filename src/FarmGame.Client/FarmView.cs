@@ -98,8 +98,9 @@ public sealed partial class FarmView : Node3D
         _clock.Advance(delta);
         _tiles.Update();
         var lens = _hud.Pointer.Lens;
-        _crops.Show(_camera.Distance, _overlay.Shown == Overlay.None || lens.Z > 0);
-        _light.Show(_simulation.DateAt(_simulation.NowMs), _clock.RunningSpeed, isNeutral: _overlay.Shown != Overlay.None, shadowMetres: _camera.SeenMetres, delta);
+        // An overlay without the round window covers all of the real ground, and the crops with it.
+        _crops.Visible = _overlay.Shown == Overlay.None || lens.Z > 0;
+        _light.Show(_simulation.DateAt(_simulation.NowMs), _clock.RunningSpeed, isNeutral: _overlay.Shown != Overlay.None, shadowMetres: _camera.ShadowMetres, delta);
         _scenery.ShowLamps(_light.LampLight);
         _vehicles.Update(_light.LampLight, _clock.RunningSpeed);
         _hud.Pointer.UpdateHovered();

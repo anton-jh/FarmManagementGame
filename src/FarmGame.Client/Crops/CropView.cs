@@ -7,23 +7,33 @@ using Godot;
 namespace FarmGame.Client.Crops;
 
 /// <summary>
-/// Standing crops: one plant clump per map pixel, in patches that all share one set of clumps. The shader reads each
-/// pixel's cover from the ground textures, so nothing is rebuilt when crops grow or are cut. They sink into the ground
-/// as the camera moves away, where the ground's own colour shows the crop.
+/// Standing crops: a plant of two crossing faces on each map pixel, in patches that share their meshes. The shader reads
+/// each pixel's cover from the ground textures, so nothing is rebuilt when crops grow or are cut. Further from the camera
+/// there are fewer plants, and then they sink into the ground, whose own colour shows the crop.
 /// </summary>
 public sealed partial class CropView : Node3D
 {
     private const int PatchSizePx = 64;
-    private const float FullDetailDistance = 1000;
-    private const float NoDetailDistance = 1500;
 
-    private static readonly StringName CropDetail = "crop_detail";
+    /// <summary>One plant is left of each block this wide where there are fewer.</summary>
+    private const int ThinnedBlockPx = 2;
+
+    /// <summary>Distances from the camera over which plants get fewer.</summary>
+    private static readonly Vector2 ThinningMetres = new(600, 900);
+
+    /// <summary>Distances from the camera over which the last plants sink into the ground.</summary>
+    private static readonly Vector2 SinkingMetres = new(1000, 1500);
+
+    /// <summary>How far plants reach outside their patch, and above the ground.</summary>
+    private const float PlantReachMetres = 2;
 
     public CropView(MapSurface surface, GroundLayer ground, GroundTiles tiles, FieldLayer fields)
     {
         var shader = GD.Load<Shader>("res://Crops/crops.gdshader");
-        var clumps = Clumps(surface.MetresPerPixel);
-        var side = PatchSizePx * surface.MetresPerPixel;
+        var pictures = PlantPictures.Create();
+        var patchNoise = NoiseTextures.Patches();
+        var lasting = LastingPlants();
+        ArrayMesh all = PatchMesh(surface.MetresPerPixel, lasting, onlyLasting: false), thinned = PatchMesh(surface.MetresPerPixel, lasting, onlyLasting: true);
 
         var materials = new Dictionary<(int, int), ShaderMaterial>();
         foreach (var (column, row) in FieldPatches(fields))
@@ -35,30 +45,35 @@ public sealed partial class CropView : Node3D
                 material.SetShaderParameter("ground", tiles.Covers(tile.Column, tile.Row));
                 material.SetShaderParameter("fields", tiles.Fields(tile.Column, tile.Row));
                 material.SetShaderParameter("heights", surface.HeightTexture);
+                material.SetShaderParameter("patch_noise", patchNoise);
+                material.SetShaderParameter("pictures", pictures);
+                material.SetShaderParameter("pictures_per_crop", PlantPictures.PerCrop);
                 material.SetShaderParameter("young_colour", Palette.Ground(GroundCover.YoungCrop));
                 material.SetShaderParameter("ripe_colour", Palette.Ground(GroundCover.RipeCrop));
-                material.SetShaderParameter("tile_corner", new Vector2(tile.Column, tile.Row) * GroundLayer.TileSizePx * surface.MetresPerPixel);
+                material.SetShaderParameter("tile_corner_px", new Vector2I(tile.Column, tile.Row) * GroundLayer.TileSizePx);
                 material.SetShaderParameter("metres_per_pixel", surface.MetresPerPixel);
                 material.SetShaderParameter("height_spacing_px", (float)surface.Heights.SpacingPx);
+                material.SetShaderParameter("thinning_metres", ThinningMetres);
+                material.SetShaderParameter("sinking_metres", SinkingMetres);
             }
-            AddChild(new MultiMeshInstance3D
+
+            // Godot measures to the middle of the box, so the meshes change once the whole patch is past the distance.
+            var box = PatchBox(surface, column, row);
+            var halfSize = box.Size.Length() / 2;
+            AddPatch(all, 0, ThinningMetres.Y + halfSize);
+            AddPatch(thinned, ThinningMetres.Y + halfSize, SinkingMetres.Y + halfSize);
+
+            void AddPatch(ArrayMesh mesh, float fromMetres, float toMetres) => AddChild(new MeshInstance3D
             {
-                Multimesh = clumps,
+                Mesh = mesh,
                 MaterialOverride = material,
-                Position = new Vector3(column * side, 0, row * side),
+                Position = new Vector3(column, 0, row) * PatchSizePx * surface.MetresPerPixel,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-                CustomAabb = new Aabb(new Vector3(0, surface.Heights.MinMetres, 0), new Vector3(side, surface.Heights.MaxMetres - surface.Heights.MinMetres + 2, side)),
+                CustomAabb = box,
+                VisibilityRangeBegin = fromMetres,
+                VisibilityRangeEnd = toMetres,
             });
         }
-    }
-
-    /// <summary>Call each frame with the camera's distance.</summary>
-    /// <param name="groundShows">False when an overlay covers all of the real ground, and the crops with it.</param>
-    public void Show(float cameraDistance, bool groundShows)
-    {
-        var detail = groundShows ? 1 - Mathf.SmoothStep(FullDetailDistance, NoDetailDistance, cameraDistance) : 0;
-        Visible = detail > 0;
-        RenderingServer.GlobalShaderParameterSet(CropDetail, detail);
     }
 
     /// <summary>The patches with at least one field pixel, in a fixed order.</summary>
@@ -79,46 +94,65 @@ public sealed partial class CropView : Node3D
         return patches;
     }
 
-    private static MultiMesh Clumps(float metresPerPixel)
+    /// <summary>The room a patch's plants take, from its corner.</summary>
+    private static Aabb PatchBox(MapSurface surface, int column, int row)
     {
-        var clumps = new MultiMesh
+        int left = column * PatchSizePx, top = row * PatchSizePx;
+        float lowest = float.MaxValue, highest = float.MinValue;
+        foreach (var y in TerrainView.GridLines(top, top + PatchSizePx, surface.Heights.SpacingPx))
+        foreach (var x in TerrainView.GridLines(left, left + PatchSizePx, surface.Heights.SpacingPx))
         {
-            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-            Mesh = ClumpMesh(metresPerPixel),
-            InstanceCount = PatchSizePx * PatchSizePx,
-        };
-        var random = new Random(1);
-        for (var i = 0; i < clumps.InstanceCount; i++)
-        {
-            var jitter = new Vector3(random.NextSingle() - 0.5f, 0, random.NextSingle() - 0.5f) * 0.3f;
-            var at = (new Vector3(i % PatchSizePx + 0.5f, 0, i / PatchSizePx + 0.5f) + jitter) * metresPerPixel;
-            clumps.SetInstanceTransform(i, new Transform3D(new Basis(Vector3.Up, random.NextSingle() * Mathf.Tau), at));
+            var height = surface.Heights.HeightAt(x, y);
+            lowest = Math.Min(lowest, height);
+            highest = Math.Max(highest, height);
         }
-        return clumps;
+        var side = PatchSizePx * surface.MetresPerPixel;
+        return new Aabb(new Vector3(0, lowest, 0), new Vector3(side, highest - lowest, side)).Grow(PlantReachMetres);
     }
 
-    /// <summary>A block one metre tall that narrows upwards, without its underside. UV.y is the height.</summary>
-    private static ArrayMesh ClumpMesh(float metresPerPixel)
+    /// <summary>Which of a patch's plants are left where there are fewer: a random one in each block, so they don't stand in rows.</summary>
+    private static bool[] LastingPlants()
     {
-        var tool = new SurfaceTool();
-        tool.Begin(Mesh.PrimitiveType.Triangles);
-        Vector3 Corner(int i, float y) =>
-            new Vector3(i is 0 or 3 ? -1 : 1, 0, i < 2 ? -1 : 1) * (y > 0 ? 0.36f : 0.56f) * metresPerPixel + Vector3.Up * y;
-        void Face(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normal)
+        var lasting = new bool[PatchSizePx * PatchSizePx];
+        var random = new Random(1);
+        for (var y = 0; y < PatchSizePx; y += ThinnedBlockPx)
+        for (var x = 0; x < PatchSizePx; x += ThinnedBlockPx)
+            lasting[(y + random.Next(ThinnedBlockPx)) * PatchSizePx + x + random.Next(ThinnedBlockPx)] = true;
+        return lasting;
+    }
+
+    /// <summary>All of a plant's vertices are in the middle of its map pixel. The shader spreads them out by their UV.</summary>
+    private static ArrayMesh PatchMesh(float metresPerPixel, bool[] lasting, bool onlyLasting)
+    {
+        var vertices = new List<Vector3>();
+        var corners = new List<Vector2>();
+        var faces = new List<Vector2>();
+        var indices = new List<int>();
+        for (var i = 0; i < lasting.Length; i++)
         {
-            foreach (var p in (ReadOnlySpan<Vector3>)[a, b, c, a, c, d])
+            if (onlyLasting && !lasting[i]) continue;
+            var middle = new Vector3(i % PatchSizePx + 0.5f, 0, i / PatchSizePx + 0.5f) * metresPerPixel;
+            for (var face = 0; face < 2; face++)
             {
-                tool.SetNormal(normal);
-                tool.SetUV(new Vector2(0, p.Y));
-                tool.AddVertex(p);
+                var first = vertices.Count;
+                foreach (var corner in (ReadOnlySpan<Vector2>)[new(-0.5f, 0), new(0.5f, 0), new(0.5f, 1), new(-0.5f, 1)])
+                {
+                    vertices.Add(middle);
+                    corners.Add(corner);
+                    faces.Add(new Vector2(face, lasting[i] ? 1 : 0));
+                }
+                foreach (var corner in (ReadOnlySpan<int>)[0, 1, 2, 0, 2, 3]) indices.Add(first + corner);
             }
         }
-        Face(Corner(0, 1), Corner(1, 1), Corner(2, 1), Corner(3, 1), Vector3.Up);
-        for (var i = 0; i < 4; i++)
-        {
-            var j = (i + 1) % 4;
-            Face(Corner(j, 1), Corner(i, 1), Corner(i, 0), Corner(j, 0), (Corner(i, 0) + Corner(j, 0)).Normalized());
-        }
-        return tool.Commit();
+
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray();
+        arrays[(int)Mesh.ArrayType.TexUV] = corners.ToArray();
+        arrays[(int)Mesh.ArrayType.TexUV2] = faces.ToArray();
+        arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
+        var mesh = new ArrayMesh();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        return mesh;
     }
 }

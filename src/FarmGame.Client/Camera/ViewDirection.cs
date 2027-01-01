@@ -7,7 +7,7 @@ namespace FarmGame.Client.Camera;
 /// <param name="pitchDegrees">How far down it looks.</param>
 public readonly struct ViewDirection(float yawDegrees, float pitchDegrees)
 {
-    private const float LowestPitchDegrees = 25;
+    private const float LowestPitchDegrees = 15;
     private const float HighestPitchDegrees = 85;
 
     public static ViewDirection Start { get; } = new(30, 48);

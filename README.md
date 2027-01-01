@@ -72,7 +72,7 @@ Options go after `--`, for example `dotnet run --project src/FarmGame.Client -- 
 | `--hours <h>` | Advances the simulation this far before showing it |
 | `--speed <n>` | Starting speed in simulated seconds per second; 0 is paused |
 | `--view <metres>` | How much ground the view shows from top to bottom |
-| `--direction <yaw,pitch>` | Which way the view looks, in degrees. It starts at 30,48; the pitch goes from 25 to 85 |
+| `--direction <yaw,pitch>` | Which way the view looks, in degrees. It starts at 30,48; the pitch goes from 15 to 85 |
 | `--at <x,y>`, `--vehicle <n>` | Looks at a map pixel, or at a vehicle counted from 0 |
 | `--overlay <name>` | `None`, `GroundCover` or `Height` |
 | `--lens <x,y>` | Keeps the round window onto the ground open at this screen position (needs an overlay) |

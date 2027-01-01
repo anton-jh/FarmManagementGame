@@ -1,51 +1,103 @@
 shader_type spatial;
-render_mode diffuse_burley, specular_disabled;
+render_mode diffuse_burley, specular_disabled, cull_disabled, alpha_to_coverage;
 
 #include "res://Overlays/overlay.gdshaderinc"
+#include "res://Crops/crop_colour.gdshaderinc"
 
 const int YOUNG_CROP = 4;
 const int RIPE_CROP = 5;
 
+const float YOUNG_METRES = 0.4;
+const float RIPE_METRES = 0.95;
+const float WIDTH_PX = 1.3;
+// How much wider the plants get that are left where there are fewer.
+const float THINNED_WIDTH = 1.6;
+
 uniform sampler2D ground : filter_nearest, repeat_disable;
 uniform sampler2D fields : filter_nearest, repeat_disable;
 uniform sampler2D heights : filter_linear, repeat_disable;
+uniform sampler2D patch_noise : filter_linear_mipmap, repeat_enable;
+// Red: brightness, 0.5 for the crop's own colour. Green: opacity. First the young plants, then as many ripe ones.
+uniform sampler2DArray pictures : filter_linear_mipmap, repeat_disable;
+uniform int pictures_per_crop;
 uniform vec3 young_colour : source_color;
 uniform vec3 ripe_colour : source_color;
-// The tile's corner in metres, and the size of a map pixel.
-uniform vec2 tile_corner;
+// The tile's first map pixel, and the size of a map pixel.
+uniform ivec2 tile_corner_px;
 uniform float metres_per_pixel;
 uniform float height_spacing_px;
-
-// 1 when the camera is close enough for standing crops, 0 when only the ground's colour shows them.
-global uniform float crop_detail;
+// Distances from the camera: where plants get fewer, and where the last ones sink into the ground.
+uniform vec2 thinning_metres;
+uniform vec2 sinking_metres;
 
 varying flat vec3 colour;
+varying flat float picture;
+// How much of the pictures' light and dark shows.
+varying flat float contrast;
 
+// Four numbers from 0 to 1 that always belong to this map pixel.
+vec4 random_of(ivec2 cell) {
+	uvec4 v = uvec4(uint(cell.x), uint(cell.y), uint(cell.x) ^ 0x9e3779b9u, uint(cell.y) + 0x7f4a7c15u) * 1664525u + 1013904223u;
+	v += v.yzxy * v.wxyz;
+	v ^= v >> 16u;
+	v += v.yzxy * v.wxyz;
+	return vec4(v >> 8u) / 16777215.0;
+}
+
+float ground_height(vec2 metres) {
+	vec2 grid = metres / (metres_per_pixel * height_spacing_px);
+	return texture(heights, (grid + 0.5) / vec2(textureSize(heights, 0))).r;
+}
+
+// VERTEX is the middle of the plant's map pixel. UV is the corner of the face: -0.5 to 0.5 across, 0 to 1 up.
+// UV2.x is which of the two faces it is, UV2.y whether the plant is left where there are fewer.
 void vertex() {
-	vec3 root = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-	ivec2 texel = ivec2(floor((root.xz - tile_corner) / metres_per_pixel)) + 1;
+	vec2 root = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
+	ivec2 cell = ivec2(floor(root / metres_per_pixel));
+	ivec2 texel = cell - tile_corner_px + 1;
 	int cover = int(texelFetch(ground, texel, 0).r * 255.0 + 0.5);
-	float tall = cover == RIPE_CROP ? 0.95 : (cover == YOUNG_CROP ? 0.4 : 0.0);
-	tall *= crop_detail * (0.85 + 0.3 * fract(sin(dot(root.xz, vec2(12.9898, 78.233))) * 43758.5453));
+	bool is_ripe = cover == RIPE_CROP;
+	vec4 random = random_of(cell);
+	float away = distance(CAMERA_POSITION_WORLD, vec3(root.x, ground_height(root), root.y));
+	float thinned = smoothstep(thinning_metres.x, thinning_metres.y, away);
+	float standing = 1.0 - smoothstep(sinking_metres.x, sinking_metres.y, away);
+	// From above, the dark lower parts would show as lines.
+	contrast = standing * (1.0 - 0.75 * smoothstep(0.8, 1.0, INV_VIEW_MATRIX[2].y));
 
-	vec2 grid = root.xz / (metres_per_pixel * height_spacing_px);
-	float y = texture(heights, (grid + 0.5) / vec2(textureSize(heights, 0))).r;
-	vec3 at = (MODEL_MATRIX * vec4(VERTEX.x, 0.0, VERTEX.z, 1.0)).xyz;
-	at.y = y - 0.05 + VERTEX.y * tall;
+	float size = UV2.y > 0.5 ? 1.0 : 1.0 - thinned;
+	float tall = (is_ripe ? RIPE_METRES : YOUNG_METRES) * (0.85 + 0.3 * random.x) * standing * size;
+	float wide = WIDTH_PX * metres_per_pixel * (0.9 + 0.2 * random.y) * size * mix(1.0, THINNED_WIDTH, thinned);
+	float angle = PI * (random.z + UV2.x * (0.4 + 0.2 * random.w));
+	vec2 along = vec2(cos(angle), sin(angle));
+	vec2 lean = vec2(-along.y, along.x) * (fract(random.w * 7.0 + 0.5 * UV2.x) - 0.5) * 0.4 * tall;
+	vec2 jitter = (fract(random.xy * 13.0) - 0.5) * 0.6 * metres_per_pixel;
+	vec2 at = root + jitter + along * UV.x * wide + lean * UV.y;
+	VERTEX = vec3(at.x, ground_height(at) - 0.03 + UV.y * tall, at.y);
 	// Plants that aren't there shrink to a point, which draws nothing.
-	if (tall < 0.01) {
-		at = vec3(root.x, y - 1.0, root.z);
+	if (cover != RIPE_CROP && cover != YOUNG_CROP || tall < 0.01) {
+		VERTEX = vec3(root.x, -1000.0, root.y);
 	}
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
-	colour = (cover == RIPE_CROP ? ripe_colour : young_colour) * (0.94 + 0.12 * texelFetch(fields, texel, 0).g);
-	NORMAL = normalize(mix(vec3(0.0, 1.0, 0.0), NORMAL, 0.35 * crop_detail));
+	VERTEX = (inverse(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
+
+	float field_shade = texelFetch(fields, texel, 0).g;
+	float patches = textureLod(patch_noise, patch_place(root), 0.0).r;
+	colour = is_ripe ? ripe_crop_colour(ripe_colour, field_shade, patches) : young_crop_colour(young_colour, field_shade, patches);
+	picture = floor(fract(random.w * 31.0 + 0.37 * UV2.x) * float(pictures_per_crop)) + (is_ripe ? float(pictures_per_crop) : 0.0);
+	// Lit like the ground, so a field doesn't change with the way its plants are turned.
+	NORMAL = vec3(0.0, 1.0, 0.0);
+	UV = vec2(UV.x + 0.5, 1.0 - UV.y);
 }
 
 void fragment() {
 	if (overlay_share(FRAGCOORD.xy) > 0.5) {
 		discard;
 	}
-	// On slivers thinner than a screen pixel the height can be read outside the triangle.
-	ALBEDO = colour * mix(1.0, 0.72 + 0.36 * clamp(UV.y, 0.0, 1.0), crop_detail);
+	vec2 plant = texture(pictures, vec3(UV, picture)).rg;
+	ALBEDO = colour * mix(1.0, 2.0 * plant.r, contrast);
+	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	ROUGHNESS = 1.0;
+	ALPHA = plant.g;
+	ALPHA_SCISSOR_THRESHOLD = 0.4;
+	ALPHA_ANTIALIASING_EDGE = 0.3;
+	ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(pictures, 0).xy);
 }

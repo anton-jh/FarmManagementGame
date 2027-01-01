@@ -5,14 +5,24 @@ namespace FarmGame.Client.Camera;
 
 /// <summary>
 /// The view over the map: slight perspective. It moves over the ground, turns around what it looks at, and goes closer or
-/// further, never so close that single map pixels get large.
+/// further.
 /// </summary>
 public sealed partial class MapCamera : Camera3D
 {
     private const float FieldOfViewDegrees = 25;
 
-    /// <summary>The least ground shown from top to bottom of the view: 8 screen pixels per metre in a 1080-pixel window.</summary>
-    private const float MinViewHeightMetres = 135;
+    /// <summary>The least ground shown from top to bottom of the view: about 20 screen pixels per metre in a 1080-pixel window.</summary>
+    private const float MinViewHeightMetres = 50;
+    private const float CloseUpViewHeightMetres = 190;
+
+    /// <summary>Shadows reach this many times as far as what the camera looks at. Spread further, they would get coarse.</summary>
+    private const float MaxShadowDistances = 4;
+
+    /// <summary>How much steeper than the steepest ground in between the camera looks at its focus.</summary>
+    private const float HillClearance = 0.05f;
+
+    /// <summary>The furthest a drag moves the view for each pixel, as a multiple of a pixel's size in the middle of the view.</summary>
+    private const float MaxDragPxPerPx = 6;
     private const float ZoomStep = 1.15f;
     private const float PanViewsPerSecond = 0.9f;
     private const float TurnDegreesPerPx = 0.25f;
@@ -46,18 +56,11 @@ public sealed partial class MapCamera : Camera3D
     /// <summary>How much the view shows from top to bottom at the point it looks at, seen straight on.</summary>
     public float ViewHeightMetres => Distance * ViewHeightPerDistance;
 
-    /// <summary>How far away the furthest ground in view is, with room for hills.</summary>
-    public float SeenMetres
-    {
-        get
-        {
-            float pitch = Mathf.DegToRad(_direction.PitchDegrees), halfView = Mathf.DegToRad(FieldOfViewDegrees) / 2;
-            return 1.2f * Distance * Mathf.Sin(pitch) / Mathf.Sin(pitch - halfView);
-        }
-    }
+    /// <summary>How far from the camera shadows are needed.</summary>
+    public float ShadowMetres => Math.Min(Far, Distance * MaxShadowDistances);
 
-    /// <summary>Whether it is about as close as it gets.</summary>
-    public bool IsClosest => ViewHeightMetres < 1.4f * MinViewHeightMetres;
+    /// <summary>Whether vehicles are large on screen, so that labels can leave more to the map itself.</summary>
+    public bool IsCloseUp => ViewHeightMetres < CloseUpViewHeightMetres;
 
     public void JumpTo(Vector3 focus, float distance, ViewDirection direction)
     {
@@ -92,7 +95,9 @@ public sealed partial class MapCamera : Camera3D
                 _targetDirection = _targetDirection.Turned(-motion.Relative.X * TurnDegreesPerPx, motion.Relative.Y * TurnDegreesPerPx);
                 break;
             case InputEventMouseMotion motion when (motion.ButtonMask & MouseButtonMask.Right) != 0:
-                _target = OnMap(_target + GroundAt(motion.Position - motion.Relative) - GroundAt(motion.Position));
+                // Near the top of a low view a pixel covers a long stretch of ground.
+                var furthest = motion.Relative.Length() * MaxDragPxPerPx * ViewHeightMetres / GetViewport().GetVisibleRect().Size.Y;
+                _target = OnMap(_target + (GroundAt(motion.Position - motion.Relative) - GroundAt(motion.Position)).LimitLength(furthest));
                 break;
         }
     }
@@ -172,9 +177,27 @@ public sealed partial class MapCamera : Camera3D
 
     private void Place()
     {
-        Rotation = _direction.Rotation;
+        var direction = OverHills(_direction);
+        Rotation = direction.Rotation;
         Position = _focus + Basis.Z * Distance;
-        Near = Distance * 0.3f;
-        Far = Distance * 2.5f + 500;
+        Near = Distance * 0.1f;
+        // As far as the view's upper edge can see before it meets the lowest ground.
+        Far = (Position.Y - _surface.Heights.MinMetres + 10) / Mathf.Sin(Mathf.DegToRad(direction.PitchDegrees - FieldOfViewDegrees / 2));
+    }
+
+    /// <summary>Looks down more steeply where a hill would hide the focus or reach up to the camera.</summary>
+    private ViewDirection OverHills(ViewDirection direction)
+    {
+        const int steps = 64;
+        var back = Vector3.Back.Rotated(Vector3.Up, Mathf.DegToRad(direction.YawDegrees));
+        var steepest = 0f;
+        for (var i = 1; i <= steps; i++)
+        {
+            var away = Distance * i / steps;
+            var at = _focus + back * away;
+            steepest = Math.Max(steepest, (_surface.HeightAt(at.X, at.Z) - _focus.Y) / away);
+        }
+        var clear = Mathf.RadToDeg(Mathf.Atan(steepest + HillClearance));
+        return new ViewDirection(direction.YawDegrees, Math.Max(direction.PitchDegrees, clear));
     }
 }

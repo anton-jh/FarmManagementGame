@@ -3,6 +3,7 @@ render_mode diffuse_burley, specular_disabled;
 
 #include "res://Overlays/overlay.gdshaderinc"
 #include "res://Overlays/contours.gdshaderinc"
+#include "res://Crops/crop_colour.gdshaderinc"
 
 const int GROUND_COVER = 1;
 
@@ -76,7 +77,14 @@ vec3 natural(ivec2 cell, Noise n) {
 	float edge_px = field.b * 255.0 / 4.0;
 	// Where vehicles turn, rows are less clear and the ground is a little darker.
 	float inside = smoothstep(8.0, 14.0, edge_px + 5.0 * (n.patches - 0.5));
-	colour *= (0.92 + 0.16 * field.g) * mix(0.95, 1.0, inside);
+	if (cover == YOUNG_CROP) {
+		colour = young_crop_colour(colour, field.g, n.patches);
+	} else if (cover == RIPE_CROP) {
+		colour = ripe_crop_colour(colour, field.g, n.patches);
+	} else {
+		colour *= 0.92 + 0.16 * field.g;
+	}
+	colour *= mix(0.95, 1.0, inside);
 	float lines = mix(0.35, 1.0, inside);
 	if (cover == CULTIVATED) {
 		colour *= 0.86 + 0.28 * n.patches;
@@ -92,11 +100,9 @@ vec3 natural(ivec2 cell, Noise n) {
 		colour *= 0.84 + 0.32 * mix(n.grain, n.fine, 0.6);
 		colour *= 1.0 + lines * (0.06 * rows(world.xz, field.r, 18.0) + 0.05 * rows(world.xz, field.r, 9.0) + 0.05 * rows(world.xz, field.r, 0.8));
 	} else if (cover == YOUNG_CROP) {
-		colour = mix(colour, colour * vec3(1.22, 1.02, 0.9), smoothstep(0.5, 0.85, n.patches));
 		colour *= 0.9 + 0.2 * mix(n.grain, n.fine, 0.5);
 		colour *= 1.0 + lines * (0.07 * rows(world.xz, field.r, 1.0) + 0.03 * rows(world.xz, field.r, 24.0));
 	} else {
-		colour *= 0.88 + 0.24 * n.patches;
 		colour *= 0.9 + 0.2 * mix(n.grain, n.fine, 0.5);
 		colour *= 1.0 + 0.025 * rows(world.xz, field.r, 24.0);
 	}
@@ -114,7 +120,7 @@ void fragment() {
 	// Blend neighbouring pixels along a slightly uneven line so the grid doesn't show.
 	Noise n;
 	n.broad = texture(patch_noise, world.xz / 1900.0).r;
-	n.patches = texture(patch_noise, world.xz / 460.0 + 0.37).r;
+	n.patches = texture(patch_noise, patch_place(world.xz)).r;
 	n.grain = texture(grain_noise, world.xz / 41.0).r;
 	n.fine = texture(grain_noise, world.xz / 13.0 + 0.61).r;
 	vec2 uneven = 1.3 * (vec2(n.grain, texture(grain_noise, world.xz / 41.0 + 0.43).r) - 0.5);
