@@ -14,6 +14,7 @@ namespace FarmGame.Client.Hud;
 /// <summary>Everything drawn over the map, and the keys for it.</summary>
 public sealed partial class HudView : CanvasLayer
 {
+    private readonly FarmSimulation _simulation;
     private readonly GameClock _clock;
     private readonly OverlayChoice _overlay;
     private readonly MapCamera _camera;
@@ -25,6 +26,9 @@ public sealed partial class HudView : CanvasLayer
     private readonly FarmyardOrders _farmyardOrders;
     private readonly Planning _planning;
 
+    /// <summary>Holds everything, dialogs too, as it has the theme.</summary>
+    private readonly Control _root = new() { Theme = HudTheme.Create(), MouseFilter = Control.MouseFilterEnum.Ignore };
+
     /// <summary>What covers the map apart from the windows and the bottom panel. Nothing can be dropped through it.</summary>
     private readonly Control[] _covers;
 
@@ -32,15 +36,15 @@ public sealed partial class HudView : CanvasLayer
     public HudView(
         FarmSimulation simulation, PlayerOrders orders, GameClock clock, OverlayChoice overlay, HeightScale heightScale, GroundTiles tiles, MapCamera camera, VehicleView vehicles, MapSurface surface, FieldLayer fields, IReadOnlyList<PixelPoint> fieldMiddles, Action openMenu, Vector2? pinnedLens, Vector2? pinnedHover)
     {
+        _simulation = simulation;
         _clock = clock;
         _overlay = overlay;
         _camera = camera;
         _openMenu = openMenu;
         _planning = new Planning(Selection);
 
-        var root = new Control { Theme = HudTheme.Create(), MouseFilter = Control.MouseFilterEnum.Ignore };
-        root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        AddChild(root);
+        _root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        AddChild(_root);
 
         var legend = new OverlayWindow(overlay, heightScale);
         var readout = new DebugReadout(clock, tiles, camera) { Position = Vector2.One * HudTheme.Gap };
@@ -53,13 +57,13 @@ public sealed partial class HudView : CanvasLayer
         Windows = new InfoWindows(simulation, orders, _spotOrders, Selection, _planning, menu, _drag, surface.Heights, vehicles.Models, [legend, readout]);
         Labels = new MapLabels(simulation, vehicles, Windows, Selection, orders, surface, fields, fieldMiddles);
         Pointer = new MapPointer(simulation, fields, overlay, surface, camera, vehicles, Labels, Windows, Selection, _planning, menu, _drag) { PinnedLens = pinnedLens, PinnedHover = pinnedHover };
-        AddLayer(root, Pointer);
-        AddLayer(root, Labels);
+        AddLayer(_root, Pointer);
+        AddLayer(_root, Labels);
 
         // The windows and the legend get what the bottom panel leaves, whatever its height.
         var stack = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         stack.AddThemeConstantOverride("separation", 0);
-        AddLayer(root, stack);
+        AddLayer(_root, stack);
         var aboveBottom = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
         stack.AddChild(aboveBottom);
         var card = new SelectionCard(simulation, orders, Selection, _planning, Windows);
@@ -67,21 +71,23 @@ public sealed partial class HudView : CanvasLayer
         AddInCorner(aboveBottom, card, Control.SizeFlags.ShrinkEnd);
         AddLayer(aboveBottom, Windows);
         AddInCorner(aboveBottom, legend, Control.SizeFlags.ShrinkBegin);
-        _plan = new PlanView(simulation, _planning, new Timeline(simulation, orders, Windows, Selection, menu, _drag, _planning), new PlanPanel(simulation, orders, _planning, vehicles.Models, fields));
-        _bottom = new BottomPanel(simulation, clock, overlay, _plan, _planning, openMenu);
+        _plan = new PlanView(simulation, _planning, new Timeline(simulation, orders, Windows, Selection, menu, _drag, _planning, clock), new PlanPanel(simulation, orders, _planning, vehicles.Models, fields));
+        _bottom = new BottomPanel(simulation, clock, overlay, _plan, _planning, openMenu, () => SkipDialog.Open(_root, simulation, clock));
         stack.AddChild(_bottom);
 
         var top = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         top.SetAnchorsPreset(Control.LayoutPreset.TopWide);
         top.OffsetTop = HudTheme.Gap;
-        top.AddChild(new Notice(simulation, orders));
-        root.AddChild(top);
+        top.AddChild(new Notice(simulation, orders, clock));
+        _root.AddChild(top);
 
-        root.AddChild(readout);
-        root.AddChild(menu);
-        root.AddChild(_spotOrders);
-        root.AddChild(copyOrders);
-        AddLayer(root, _drag);
+        _root.AddChild(readout);
+        _root.AddChild(menu);
+        _root.AddChild(_spotOrders);
+        _root.AddChild(copyOrders);
+        AddLayer(_root, _drag);
+
+        clock.SkipEnded += SelectCause;
     }
 
     public Selection Selection { get; } = new();
@@ -93,17 +99,26 @@ public sealed partial class HudView : CanvasLayer
     private MapLabels Labels { get; }
 
     /// <summary>Call each frame once the camera and vehicles are in place.</summary>
-    public void ShowLabels(double realSeconds) => Labels.Show(_camera, _bottom.GlobalPosition.Y, Pointer.Hovered, Pointer.DropTiming, _clock.Speed, (float)realSeconds);
+    public void ShowLabels(double realSeconds) => Labels.Show(_camera, _bottom.GlobalPosition.Y, Pointer.Hovered, Pointer.DropTiming, _clock.CurrentSpeed, (float)realSeconds);
+
+    /// <summary>Selects the vehicle that a skip has stopped for.</summary>
+    private void SelectCause(SkipEnd end)
+    {
+        var causes = end.Alerts.Select(a => a.Vehicle).Concat(end.EndlessWaits.Select(w => w.Vehicle)).ToList();
+        if (causes.Count > 0) Selection.Select(_simulation.Vehicles.First(v => v.Id == causes[0]));
+    }
 
     public override void _UnhandledKeyInput(InputEvent @event)
     {
         if (@event is not InputEventKey { Pressed: true, Echo: false } key) return;
         if (key.PhysicalKeycode == Key.Space) _clock.TogglePause();
-        else if (key.PhysicalKeycode is >= Key.Key1 and <= Key.Key7) _clock.Speed = GameClock.Speeds[(int)(key.PhysicalKeycode - Key.Key0)];
+        else if (key.PhysicalKeycode is >= Key.Key1 and <= Key.Key4) _clock.Speed = GameClock.Speeds[(int)(key.PhysicalKeycode - Key.Key0)];
+        else if (key.PhysicalKeycode == Key.T) SkipDialog.Open(_root, _simulation, _clock);
         else if (key.PhysicalKeycode == Key.Home && Selection.Vehicle is { } vehicle) _farmyardOrders.GoTo(_spotOrders.Direct(vehicle));
         else if (key.PhysicalKeycode == Key.P) _planning.IsOpen = !_planning.IsOpen;
         else if (key.PhysicalKeycode == Key.Tab) _overlay.Shown = (Overlay)(((int)_overlay.Shown + 1) % Enum.GetValues<Overlay>().Length);
         else if (key.PhysicalKeycode != Key.Escape) return;
+        else if (_clock.Skip is not null) _clock.Speed = 0;
         else if (Windows.Front is null && Selection.Machine is null) _openMenu();
         else
         {

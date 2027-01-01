@@ -4,7 +4,7 @@ These are design-level questions the material raises but doesn't answer.
 
 ## 1. Simulating across the whole speed range
 
-Decided (2026-12-23), all in 03-simulation-time: the game runs at anything from real time up to a maximum of about 1 in-game day per real second, the result is the same at every speed, a field pass is calculated as a path with known timing, and moving vehicles are never checked against each other.
+Decided (2026-12-23), all in 03-simulation-time: the result is the same at every speed, a field pass is calculated as a path with known timing, and moving vehicles are never checked against each other.
 
 Decided (2026-12-27): a discrete-event clock (03, Clock model). It answers several questions that were open here:
 
@@ -13,12 +13,13 @@ Decided (2026-12-27): a discrete-event clock (03, Clock model). It answers sever
 - **Changes while a pass is under way:** the cause is an event, and the machine re-plans from its current position.
 - **Soil-dependent speed (possible later addition):** the vehicle slows down in heavy or wet soil. Under the clock model the timing of a strip's pieces would be worked out from the soil ahead when the strip starts. Until then, timing comes from vehicle and implement data alone.
 
+Decided (2027-01-01), also in 03: fixed speeds up to 600×, a skip to a chosen time for anything faster, and every alert pauses the game.
+
 What remains open:
 
-- **Speed control:** fixed steps or a continuous setting? Under the clock model both give the same result, so it's a UI and multiplayer choice. Steps suggested in discussion: pause, 1×, 10×, 60×, 360×, 3,600×, 86,400×.
-- **Events that lower time acceleration (03):** which events count, and what each does (suggested: notify only, drop to 1×, or pause, set per event type by the player)? Does the game speed up again by itself (suggested: not by default)? Whose events count in multiplayer (question 7)?
+- **Alerts in multiplayer:** whose alerts pause the game or stop a skip (question 7)?
 - **Granularity:** how long is one piece of a pass, the unit whose soil effects are applied together? Suggested starting point: about 1 m of travel, or one pixel row.
-- **Frame budget:** how much of each frame the simulation may use before it falls behind the requested speed. Suggested: about 10 ms.
+- **Frame budget:** how much of each frame the simulation may use before it falls behind the requested speed or a skip's. Suggested: about 10 ms.
 - **Time unit:** suggested: integer milliseconds.
 
 (03-simulation-time)
@@ -57,7 +58,7 @@ Decided (2026-12-29): there is no perfect yield (10, §2), the harvest report is
 - **Leys:** young ones yield too little, and the date of the last cut hardly matters (12, §3).
 - **Undersowing:** the barley's seed rate hardly matters to the next year's ley.
 - **Prices** decide most of what is worth doing with a ley or with maize, when to plough a ley up, and whether potatoes are worth their cost. Those in the prototype are invented.
-- **Computing time** must come down for the highest game speeds (09, §5).
+- **Computing time** must come down for skipping (09, §5).
 
 ## 5. ECS adoption
 
@@ -75,7 +76,7 @@ Multiplayer is a requirement (01-architecture), but how it works isn't decided.
 
 - **What is synchronised:** player commands, with every machine running the same simulation, or simulation state sent from a host? Sending only commands requires bit-identical results on every machine. Sending state has to cope with the per-pixel data sizes in question 2. The clock model in 03 suits sending commands: each command is stamped with a simulation time slightly in the future and enters every machine's event queue.
 - **Session shape:** co-op on one farm, separate farms in one world, or both? How many players?
-- **Time control:** who sets the game speed, anywhere from real time to the maximum (question 1)?
+- **Time control:** who sets the game speed, and who can skip to a time (03)?
 - **Joining and reconnecting:** how does a player get the current world state?
 
 ## 8. Vehicles and jobs

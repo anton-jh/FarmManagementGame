@@ -51,12 +51,14 @@ It opens with the main menu, in windowed full screen: a window without borders t
 | Keys for orders | None: do it now, instead of everything else. Ctrl: do it first, then the rest. Shift: do it last. If work would be lost, a dialog asks, with the same keys and Enter |
 | Hold the left button | With an overlay on, see the real ground around the cursor |
 | Drag a window's title | Move the window, which pins it. A pinned window stays open when another opens |
-| Esc | Close the windows that aren't pinned, and deselect. Twice quickly: close the pinned windows too. With nothing open or selected: open the menu, to save or leave the farm |
+| Esc | Stop a skip. Otherwise, close the windows that aren't pinned, and deselect. Twice quickly: close the pinned windows too. With nothing open or selected: open the menu, to save or leave the farm |
 | Home | Send the selected vehicle to the farmyard. The keys for orders count |
 | M | Show the whole map |
 | F | Go to the next vehicle, or to the farmyard it is parked in |
-| Space | Pause and resume |
-| 1 to 7 | Game speed: 1×, 10×, 1 min/s, 10 min/s, 1 h/s, 6 h/s, 1 day/s |
+| Space | Pause and resume, or stop a skip |
+| 1 to 4 | Game speed: 1×, 10×, 1 min/s, 10 min/s. Stops a skip |
+| T, or "Skip…" beside the speeds | Choose a time to skip to |
+| Click or right click on the timeline's times | Open a menu to skip to that time |
 | Tab | Next overlay: none, ground cover, height |
 
 ## Development options
@@ -70,7 +72,8 @@ Options go after `--`, for example `dotnet run --project src/FarmGame.Client -- 
 | `--config <file>` | Uses this prototype farm instead of `data/prototype-farm.json` |
 | `--fill-queues <n>` | Attaches an implement to every vehicle without one and gives every vehicle that has one up to n fields to work. Without it the farm stands still until the player fills a queue |
 | `--hours <h>` | Advances the simulation this far before showing it |
-| `--speed <n>` | Starting speed in simulated seconds per second; 0 is paused |
+| `--speed <n>` | Starting speed in simulated seconds per second, up to 600; 0 is paused |
+| `--skip <h>` | Starts with a skip this many hours ahead |
 | `--view <metres>` | How much ground the view shows from top to bottom |
 | `--direction <yaw,pitch>` | Which way the view looks, in degrees. It starts at 30,48; the pitch goes from 15 to 85 |
 | `--at <x,y>`, `--vehicle <n>` | Looks at a map pixel, or at a vehicle counted from 0 |
@@ -80,7 +83,7 @@ Options go after `--`, for example `dotnet run --project src/FarmGame.Client -- 
 | `--input "<steps>"` | Clicks, points and presses keys before the picture is taken, to show menus. The steps are separated by spaces: `left:x,y` and `right:x,y` click, `double:x,y` clicks twice, `drag:x,y` and `drop:x,y` press and let go of the left button, `turn:x,y` drags that far with the middle button, `point:x,y` moves the pointer, `hold:Shift` and `release:Shift` do that with a key |
 | `--open-field <number>`, `--open-farmyard <number>`, `--open-vehicle <n>` | Opens the window of a field, of a farmyard, or of a vehicle counted from 0, and pins it |
 | `--capture <file.png>` | Saves a picture, then quits |
-| `--benchmark <seconds>` | Measures frame times without vsync, prints them, then quits |
+| `--benchmark <seconds>` | Measures frame times without vsync and without pausing for alerts, prints them, then quits |
 
 ## Maps
 

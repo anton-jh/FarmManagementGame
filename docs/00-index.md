@@ -3,7 +3,7 @@
 A 3D farming management/tycoon game written in C# on Godot. The farm is a real simulated system, not a set of UI values:
 
 - a large, spatially detailed world (possibly based on satellite-style imagery), with all spatial state stored per pixel
-- a simulation that runs at anything from real time up to about 1 in-game day per real second
+- a simulation that runs at anything from real time up to 600×, and can skip ahead at about 1 in-game day per real second
 - soil modelled as continuous, layered state instead of discrete flags
 
 The reference point is Farming Simulator, as a baseline to beat on agronomic and mechanical realism. The game is presented as a management game, not a first-person sim.
@@ -14,7 +14,7 @@ The reference point is Farming Simulator, as a baseline to beat on agronomic and
 |---|---|
 | 01-architecture | Engine, how the simulation is separated from rendering, layer stack, ECS, headless simulation |
 | 02-world-and-map | Raster world, per-pixel spatial state, field objects vs field masks, map files and content, access rules, playable maps, the map editor, large-world cost, look, overlays, interface, camera and level of detail |
-| 03-simulation-time | Time scale, field passes, no checks between moving vehicles, simulation clock vs render clock, how often each system updates, the event-queue clock model (driving, player commands, interrupting events, cost at high speed) |
+| 03-simulation-time | Time scale, skipping to a time, field passes, no checks between moving vehicles, simulation clock vs render clock, how often each system updates, the event-queue clock model (driving, player commands, interrupting events, cost at high speed) |
 | 04-farming-model | Overview of how weather, soil, crops and field work become yield: what is decided, the core variables, later ones, what is left out, and the acceptance tests |
 | 05-roadmap | Current status, the implementation phases, eventual simulation scope |
 | 06-open-questions | Unresolved design-level questions |

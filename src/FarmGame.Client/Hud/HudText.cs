@@ -38,6 +38,13 @@ public static class HudText
         return hours == 0 ? $"{minutes} min" : minutes == 0 ? $"{hours} h" : $"{hours} h {minutes} min";
     }
 
+    /// <summary>How long something takes, in days and hours if it is a day or more.</summary>
+    public static string LongDuration(long ms)
+    {
+        var (days, hours) = Math.DivRem(ms / 3_600_000, 24);
+        return days == 0 ? Duration(ms) : hours == 0 ? Count((int)days, "day") : $"{Count((int)days, "day")} {hours} h";
+    }
+
     /// <summary>The time alone when it is on the same day as now, otherwise with its date.</summary>
     public static string When(DateTime time, DateTime now) => time.Date == now.Date ? Time(time) : DateTime(time);
 
@@ -61,9 +68,7 @@ public static class HudText
     {
         0 => "Pause",
         < 60 => $"{speed}×",
-        < 3600 => $"{speed / 60} min/s",
-        < 86400 => $"{speed / 3600} h/s",
-        _ => $"{speed / 86400} day/s",
+        _ => $"{speed / 60} min/s",
     };
 
     public static string Name(Overlay overlay) => overlay switch
@@ -256,12 +261,14 @@ public static class HudText
     /// <summary>What the simulation wants the player to know.</summary>
     public static string Describe(Alert alert, FarmSimulation simulation)
     {
-        var where = $"{simulation.Vehicles.First(v => v.Id == alert.Vehicle).Name}, {FieldName(alert.Field, simulation)}";
+        var name = VehicleName(alert.Vehicle, simulation);
+        var where = alert.Field is { } field ? $"{name}, {FieldName(field, simulation)}" : name;
         return alert.Kind switch
         {
             AlertKind.Blocked => $"{where}: something is in the way",
             AlertKind.TankFull => $"{where}: tank full, stopped",
             AlertKind.LeftWithGrain => $"{where}: left with {Tonnes(alert.GrainGrams)} in the tank",
+            AlertKind.NeedsPlayer when alert.Wait is { Step: { } step, Reason: { } reason } => $"{where}: {WaitingFor(step, reason, simulation)}",
             _ => throw new ArgumentOutOfRangeException(nameof(alert), alert.Kind, null),
         };
     }
@@ -362,6 +369,8 @@ public static class HudText
         (SupportJob support, _) => $"Waiting for grain on {FieldName(support.Field, simulation)}",
         _ => throw new ArgumentException($"Nothing to wait for in {step.GetType().Name}.", nameof(step)),
     };
+
+    public static string VehicleName(VehicleId vehicle, FarmSimulation simulation) => simulation.Vehicles.First(v => v.Id == vehicle).Name;
 
     private static string ImplementName(ImplementId implement, FarmSimulation simulation) => simulation.Implement(implement)!.Implement.Name;
 

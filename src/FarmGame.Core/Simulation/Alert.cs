@@ -12,8 +12,13 @@ public enum AlertKind
 
     /// <summary>A combine has finished its work with grain in its tank, and emptying it isn't its next step.</summary>
     LeftWithGrain,
+
+    /// <summary>A vehicle waits for something that only the player can put right.</summary>
+    NeedsPlayer,
 }
 
-/// <summary>Something that happened to a vehicle on a field that the player should know.</summary>
+/// <summary>Something that happened to a vehicle that the player may have to react to.</summary>
+/// <param name="Field">Null if it has nothing to do with a field.</param>
 /// <param name="GrainGrams">What was in its tank then.</param>
-public sealed record Alert(long AtMs, AlertKind Kind, VehicleId Vehicle, FieldId Field, long GrainGrams);
+/// <param name="Wait">What it waits for, if it needs the player for that.</param>
+public sealed record Alert(long AtMs, AlertKind Kind, VehicleId Vehicle, FieldId? Field, long GrainGrams, Standing? Wait = null);

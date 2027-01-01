@@ -46,6 +46,7 @@ internal sealed class EventQueue(long nowMs = 0)
     private readonly Dictionary<IEventHandler, Key> _next = [];
     private long _tickets;
     private int _eventsAtNow;
+    private bool _isStopRequested;
 
     public long NowMs { get; private set; } = nowMs;
 
@@ -64,11 +65,25 @@ internal sealed class EventQueue(long nowMs = 0)
     public void Cancel(IEventHandler handler) => _next.Remove(handler);
 
     /// <summary>Runs every event up to and including <paramref name="ms"/>.</summary>
-    public void AdvanceTo(long ms)
+    public void AdvanceTo(long ms) => Advance(ms, canStop: false);
+
+    /// <summary>
+    /// The same, but if an event requests a stop, time stands still once all events of that moment have run. A command
+    /// given then comes after all of them, as it does when it is replayed.
+    /// </summary>
+    /// <returns>Whether it stopped for that.</returns>
+    public bool AdvanceToStop(long ms) => Advance(ms, canStop: true);
+
+    /// <summary>Called by an event that <see cref="AdvanceToStop"/> is to stop for.</summary>
+    public void RequestStop() => _isStopRequested = true;
+
+    private bool Advance(long ms, bool canStop)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(ms, NowMs);
+        _isStopRequested = false;
         while (_events.TryPeek(out var handler, out var key) && key.TimeMs <= ms)
         {
+            if (canStop && _isStopRequested && key.TimeMs > NowMs) return true;
             _events.Dequeue();
             if (!_next.TryGetValue(handler, out var next) || next.Ticket != key.Ticket) continue;
             _next.Remove(handler);
@@ -77,7 +92,9 @@ internal sealed class EventQueue(long nowMs = 0)
                 throw new InvalidOperationException($"More than {MaxEventsPerInstant} events at {NowMs} ms; the last was for {handler}.");
             handler.Handle(NowMs);
         }
+        if (canStop && _isStopRequested) return true;
         MoveTo(ms);
+        return false;
     }
 
     private void MoveTo(long ms)

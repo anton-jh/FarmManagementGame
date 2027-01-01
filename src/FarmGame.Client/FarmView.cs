@@ -54,11 +54,13 @@ public sealed partial class FarmView : Node3D
         var heightScale = new HeightScale(heights);
         _simulation = simulation;
         _overlay = new OverlayChoice(options.Overlay);
-        _clock = new GameClock(simulation);
+        var orders = new PlayerOrders(simulation);
+        _clock = new GameClock(simulation, orders, pausesForAlerts: options.BenchmarkSeconds == 0);
         var save = loaded.Source as SavedFarm;
         // The player gets time to look around in a farm from another day.
         if (options.Speed is { } speed) _clock.Speed = speed;
         else if (save is not null) _clock.TogglePause();
+        if (options.SkipHours > 0) _clock.StartSkip(simulation.NowMs + (long)(options.SkipHours * 3_600_000));
         _tiles = new GroundTiles(simulation.Ground, map.Fields, loaded.FieldEdges, loaded.BareGround);
         _scenery = new SceneryView(surface, map);
         _groundPlants = new GroundPlantView(surface, simulation.Ground, _tiles, map.Fields);
@@ -66,7 +68,6 @@ public sealed partial class FarmView : Node3D
         _marks = new MapMarks(simulation, surface, map.Fields);
         _hoverMark = new HoverMark(surface, _vehicles);
         _camera = new MapCamera(surface);
-        var orders = new PlayerOrders(simulation);
         var saver = new FarmSaver(loaded.Farm, saves, save?.Name, isFromSave: save is not null);
         Menu = new GameMenu(simulation, saves, saver);
         _hud = new HudView(simulation, orders, _clock, _overlay, heightScale, _tiles, _camera, _vehicles, surface, map.Fields, loaded.FieldMiddles, Menu.Open, options.Lens, options.Hover);
@@ -100,9 +101,9 @@ public sealed partial class FarmView : Node3D
         var lens = _hud.Pointer.Lens;
         // An overlay without the round window covers all of the real ground, and the crops with it.
         _groundPlants.Visible = _overlay.Shown == Overlay.None || lens.Z > 0;
-        _light.Show(_simulation.DateAt(_simulation.NowMs), _clock.RunningSpeed, isNeutral: _overlay.Shown != Overlay.None, shadowMetres: _camera.ShadowMetres, delta);
+        _light.Show(_simulation.DateAt(_simulation.NowMs), isHeld: _clock.Skip is not null, isNeutral: _overlay.Shown != Overlay.None, shadowMetres: _camera.ShadowMetres, delta);
         _scenery.ShowLamps(_light.LampLight);
-        _vehicles.Update(_light.LampLight, _clock.RunningSpeed);
+        _vehicles.Update(_light.LampLight, _clock.RunningSpeed, _clock.Skip is not null);
         _hud.Pointer.UpdateHovered();
         _marks.Show(_hud.Windows.FrontPlace as FieldPixels, _hud.Selection.Vehicle, _simulation.NowMs, _camera.ViewHeightMetres, _overlay.Shown != Overlay.None);
         _hoverMark.Show(_hud.Pointer.Hovered, _hud.Pointer.DropTiming, _camera.ViewHeightMetres / _hud.Pointer.Size.Y);

@@ -168,7 +168,7 @@ Estimated with 1–2 bytes per value:
 - Only field pixels need this. At 1 m, 400 ha take about 250 MB bare and up to about 460 MB while everything grows.
 - **Slow values need room for small steps.** Deep compaction recovers by less than 0.0001 a day. In one byte it would never move, and in two bytes the smallest steps are still lost. Such values need a finer scale, or recovery applied once a month.
 - **Measured with the prototype,** on a 4-core cloud container: about 340–410 ns per pixel per day on one thread, and 140–160 ns on four. That is about 0.6 s per game day for 400 ha, without field work, vehicles or drawing. It stores plain floats (328 bytes per pixel) and nothing in it is optimised.
-- **That is too slow for the highest speed.** At 1 day per second it would take about 60% of four processor cores' time. At 12 hours per second, the speed goal in 05, it would take about 30%.
+- **That is too slow for skipping (03).** At 1 day per second it would take about 60% of four processor cores' time. At 12 hours per second, the speed goal in 05, it would take about 30%.
 - **So speed has to be designed in:** values stored apart by use, no work for plants that aren't there, and tables instead of powers and exponentials. None of this has been measured. Spreading the step over frames (03, The daily step) avoids a freeze at midnight, but doesn't reduce the work.
 - One step a day means that no pixel ever has more than one day to catch up. Frost counts from the midnight after it.
 

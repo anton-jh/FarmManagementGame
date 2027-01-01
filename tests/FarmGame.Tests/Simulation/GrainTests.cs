@@ -58,7 +58,7 @@ public sealed class GrainTests
         Assert.False(pose.IsWorking);
         Assert.False(Assert.Single(farm.Field(Ripe)!.Passes).IsStripFinished);
         var alert = Assert.Single(farm.Alerts);
-        Assert.Equal((combine.Activity.StartMs, AlertKind.TankFull, Combine, Ripe, combine.Tank.Grams), (alert.AtMs, alert.Kind, alert.Vehicle, alert.Field, alert.GrainGrams));
+        Assert.Equal((combine.Activity.StartMs, AlertKind.TankFull, Combine, (FieldId?)Ripe, combine.Tank.Grams), (alert.AtMs, alert.Kind, alert.Vehicle, alert.Field, alert.GrainGrams));
 
         var cut = CutPixels(farm);
         farm.AdvanceTo(farm.NowMs + 5 * HourMs);

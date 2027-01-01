@@ -52,6 +52,17 @@ public sealed class Forecast
     /// <summary>What the vehicle will do, in time order, starting with what it is doing now. Standing without a step isn't listed. Nothing for a vehicle that came to the farm later.</summary>
     public IReadOnlyList<ForecastEntry> Of(VehicleId vehicle) => _entries.GetValueOrDefault(vehicle) ?? (IReadOnlyList<ForecastEntry>)[];
 
+    /// <summary>The waits without an end in sight that begin next after a time, all at the same moment. Empty if there are none.</summary>
+    public IReadOnlyList<(VehicleId Vehicle, ForecastEntry Wait)> NextEndlessWaits(long afterMs)
+    {
+        var waits = (from vehicle in _entries
+                     from entry in vehicle.Value
+                     where entry is { Kind: ForecastKind.Wait, EndMs: null } && entry.StartMs > afterMs
+                     orderby entry.StartMs, vehicle.Key.Value
+                     select (vehicle.Key, entry)).ToList();
+        return waits.TakeWhile(w => w.entry.StartMs == waits[0].entry.StartMs).ToList();
+    }
+
     /// <param name="copy">A copy of the simulation, which is used up.</param>
     public static Forecast Run(FarmSimulation copy, CancellationToken cancellation = default)
     {

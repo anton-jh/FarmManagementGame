@@ -5,7 +5,7 @@ using Godot;
 
 namespace FarmGame.Client.Hud;
 
-/// <summary>Date, game speed and overlays in one row, with the timeline or the planning view below it.</summary>
+/// <summary>Date, game speed or the skip under way, and overlays in one row, with the timeline or the planning view below it.</summary>
 public sealed partial class BottomPanel : PanelContainer
 {
     private readonly FarmSimulation _simulation;
@@ -14,13 +14,15 @@ public sealed partial class BottomPanel : PanelContainer
     private readonly Label _date = new() { ThemeTypeVariation = HudTheme.Title, CustomMinimumSize = new Vector2(170, 0) };
     private readonly Label _behind = new() { Text = "Running behind", ThemeTypeVariation = HudTheme.Muted, Visible = false };
     private readonly Button[] _speeds;
+    private readonly Control _speedChoice;
+    private readonly SkipStatus _skip;
     private readonly Button[] _overlays;
     private readonly Label _stored = new() { ThemeTypeVariation = HudTheme.Muted, TooltipText = "Grain stored at the farmyard", MouseFilter = MouseFilterEnum.Stop };
     private long _shownStoredGrams = -1;
     private long _shownMinute = -1;
     private int _shownSpeed = -1;
 
-    public BottomPanel(FarmSimulation simulation, GameClock clock, OverlayChoice overlay, PlanView plan, Planning planning, Action openMenu)
+    public BottomPanel(FarmSimulation simulation, GameClock clock, OverlayChoice overlay, PlanView plan, Planning planning, Action openMenu, Action openSkip)
     {
         _simulation = simulation;
         _clock = clock;
@@ -30,7 +32,13 @@ public sealed partial class BottomPanel : PanelContainer
         var strip = new HBoxContainer();
         strip.AddChild(_date);
         _speeds = GameClock.Speeds.Select(speed => Toggle(HudText.Speed(speed), () => clock.Speed = speed)).ToArray();
-        strip.AddChild(Group(_speeds));
+        _speedChoice = new HBoxContainer();
+        _speedChoice.AddChild(Group(_speeds));
+        var skip = new Button { Text = "Skip…", TooltipText = "Skip ahead to a time (T)", FocusMode = FocusModeEnum.None };
+        skip.Pressed += openSkip;
+        _speedChoice.AddChild(skip);
+        strip.AddChild(_speedChoice);
+        strip.AddChild(_skip = new SkipStatus(simulation, clock) { Visible = false });
         strip.AddChild(_behind);
         strip.AddChild(_stored);
         strip.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
@@ -87,7 +95,9 @@ public sealed partial class BottomPanel : PanelContainer
             _stored.Text = $"Stored {HudText.Tonnes(_shownStoredGrams)}";
         }
         if (_clock.Speed != _shownSpeed) ShowSpeed();
-        _behind.Visible = _clock.IsBehind;
+        var isSkipping = _clock.Skip is not null;
+        (_speedChoice.Visible, _skip.Visible) = (!isSkipping, isSkipping);
+        _behind.Visible = _clock.IsBehind && !isSkipping;
     }
 
     private void ShowSpeed()

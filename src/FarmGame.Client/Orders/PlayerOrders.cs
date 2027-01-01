@@ -43,6 +43,12 @@ public sealed partial class PlayerOrders : Node
     /// <summary>Whether the forecast belongs to the queues as they are now.</summary>
     public bool IsForecastCurrent => _forecasting is null && Forecast is not null;
 
+    /// <summary>Whether a forecast is being made.</summary>
+    public bool IsForecasting => _forecasting is not null;
+
+    /// <summary>Looks as far ahead again from now on, with the same queues.</summary>
+    public void RenewForecast() => StartForecast();
+
     /// <inheritdoc cref="Give(IReadOnlyList{Command})"/>
     public bool Give(Command command) => Give([command]);
 

@@ -1,6 +1,7 @@
 using System.Globalization;
 using FarmGame.Client.Camera;
 using FarmGame.Client.Overlays;
+using FarmGame.Client.Time;
 using Godot;
 
 namespace FarmGame.Client.Dev;
@@ -19,12 +20,14 @@ namespace FarmGame.Client.Dev;
 /// <param name="OpenField">Opens the window of the field with this number.</param>
 /// <param name="OpenVehicle">Opens the window of the vehicle with this number, counted from 0 like <paramref name="Vehicle"/>.</param>
 /// <param name="OpenFarmyard">Opens the window of the farmyard with this number.</param>
-/// <param name="BenchmarkSeconds">Measures frames for this long, prints the result, then quits. 0 for a normal run.</param>
+/// <param name="Speed">What the clock starts with, in simulated seconds per second. 0 is paused.</param>
+/// <param name="SkipHours">Starts with a skip this far ahead. 0 for none.</param>
+/// <param name="BenchmarkSeconds">Measures frames for this long without pausing for alerts, prints the result, then quits. 0 for a normal run.</param>
 public sealed record DevOptions(
-    string? MapPath, string? SavePath, string? CapturePath, string? ConfigPath, double BenchmarkSeconds, double Hours, int FillQueues, float? ViewHeightMetres, ViewDirection? Direction, Vector2? At, int? Vehicle, Overlay Overlay, int? Speed, Vector2? Lens, Vector2? Hover, string? Input, int? OpenField, int? OpenVehicle, int? OpenFarmyard)
+    string? MapPath, string? SavePath, string? CapturePath, string? ConfigPath, double BenchmarkSeconds, double Hours, int FillQueues, float? ViewHeightMetres, ViewDirection? Direction, Vector2? At, int? Vehicle, Overlay Overlay, int? Speed, Vector2? Lens, Vector2? Hover, string? Input, int? OpenField, int? OpenVehicle, int? OpenFarmyard, double SkipHours)
 {
     /// <summary>For a normal run.</summary>
-    public static DevOptions None { get; } = new(null, null, null, null, 0, 0, 0, null, null, null, null, Overlay.None, null, null, null, null, null, null, null);
+    public static DevOptions None { get; } = new(null, null, null, null, 0, 0, 0, null, null, null, null, Overlay.None, null, null, null, null, null, null, null, 0);
 
     /// <summary>Whether the game quits once it has done what the options ask for.</summary>
     public bool QuitsByItself => CapturePath is not null || BenchmarkSeconds > 0;
@@ -57,7 +60,8 @@ public sealed record DevOptions(
                 "--open-field" => options with { OpenField = (int)Number(value) },
                 "--open-vehicle" => options with { OpenVehicle = (int)Number(value) },
                 "--open-farmyard" => options with { OpenFarmyard = (int)Number(value) },
-                "--speed" => options with { Speed = (int)Number(value) },
+                "--speed" => options with { Speed = SpeedOf(value) },
+                "--skip" => options with { SkipHours = Number(value) },
                 _ => throw new ArgumentException($"Unknown option '{name}'."),
             };
         }
@@ -70,6 +74,9 @@ public sealed record DevOptions(
         if (parts.Length != 2) throw new FormatException($"'{value}' isn't a position such as 100,200.");
         return new Vector2((float)Number(parts[0]), (float)Number(parts[1]));
     }
+
+    private static int SpeedOf(string value) =>
+        Number(value) is >= 0 and <= GameClock.FastestSpeed and var speed ? (int)speed : throw new ArgumentException($"--speed has to be from 0 to {GameClock.FastestSpeed}, not '{value}'. Use --skip for more.");
 
     private static ViewDirection DirectionOf(Vector2 yawAndPitch) => new(yawAndPitch.X, yawAndPitch.Y);
 

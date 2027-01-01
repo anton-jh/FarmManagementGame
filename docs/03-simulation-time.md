@@ -2,12 +2,21 @@
 
 ## Time scale
 
-- **Range (decided, 2026-12-23):** from real time (1×) up to a maximum of about 1 in-game day per real second (about 86,400×), with almost any speed in between.
-- **Steps considered so far:** 60×, 360×, 600×, 3,600×. The exact steps the player gets are open (06, question 1).
+- **Speeds (decided, 2027-01-01):** pause, 1×, 10×, 60× (1 min/s) and 600× (10 min/s).
+- **Anything faster is a skip (decided, 2027-01-01):** it goes to a time the player chooses, at up to 1 in-game day per real second (Skipping, below).
 
-- **Same result at every speed (decided, 2026-12-23):** a day played in real time ends in exactly the same state as the same day at maximum speed. The simulation never uses coarser steps at higher speeds.
+- **Same result at every speed (decided, 2026-12-23):** a day played in real time ends in exactly the same state as the same day skipped. The simulation never uses coarser steps at higher speeds.
 
-- **Important events lower time acceleration (decided, 2026-12-23):** when something happens that players may need to react to (combine full, machine out of fuel), the game drops to a lower speed so they have time to. In real time nothing needs to change. This only affects the clock, never the simulation's result. How it could work is under Clock model, Interrupting events. Details are open (06, question 1).
+- **Important events pause the game (decided, 2027-01-01):** when something happens that the player may need to react to (combine full, something in the way), the game pauses at that moment, at any speed. This only affects the clock, never the simulation's result. How it works is under Clock model, Interrupting events.
+
+## Skipping (decided, 2027-01-01)
+
+- The player chooses a date and time, or clicks a time in the timeline and confirms it in a menu. The game skips there and pauses.
+- It stops early, also paused, at any alert, and where a vehicle begins a wait that has no end in sight, such as for a trailer that never comes. It selects the vehicle and says why.
+- It doesn't stop when a vehicle has finished its orders, or for problems that were there when it started.
+- **Waits without an end** come from the forecast (07), as the simulation itself can't know. The skip stands still until the forecast is ready. It relies on the forecast's first half and then makes a new one, so a wait has to last at least half the forecast's length to count as endless. One that long stops the skip even if it would end later.
+- The player can stop it at any time. The game then stays paused, or goes on at the speed chosen.
+- After a skip, resuming goes back to the speed from before it.
 
 ## Field passes (decided, 2026-12-23)
 
@@ -68,7 +77,7 @@ This points to a **discrete-event or variable-frequency** simulation architectur
 
 ## Clock model (decided, 2026-12-27)
 
-A discrete-event clock. The queue, player commands, driving, cancelling and re-planning are built. Trips have a constant speed on each surface so far, and driving across a field doesn't change its ground yet. Interrupting events and fuel aren't built. Numbers in this section are suggested starting points, not decisions (06, question 1).
+A discrete-event clock. The queue, player commands, driving, cancelling and re-planning are built. Trips have a constant speed on each surface so far, and driving across a field doesn't change its ground yet. Interrupting events are built, apart from fuel and breakdowns. Numbers in this section are suggested starting points, not decisions (06, question 1).
 
 ### Events and time
 
@@ -86,27 +95,28 @@ Each frame, the client asks the simulation to advance to a target time, in slice
 
 ```csharp
 // Simulation:
-public SimEvent? AdvanceTo(long target)
+public bool AdvanceToAlert(long target)
 {
+    isStopRequested = false;
     while (queue.TryPeek(out var e, out var key) && key.Time <= target)
     {
+        if (isStopRequested && key.Time > Now) return true;  // everything at this moment is done
         queue.Dequeue();
         if (e.IsReplaced) continue;
         Now = key.Time;
-        e.Execute(this);
-        if (e.Interrupts) return e;                        // stop exactly here
+        e.Execute(this);                                     // raising an alert requests a stop
     }
+    if (isStopRequested) return true;
     Now = target;
-    return null;
+    return false;
 }
 
 // Client, each frame:
-long target = simulation.Now + (long)(realDtMs * speed);
+long target = Math.Min(simulation.Now + (long)(realDtMs * speed), skip?.Reach ?? long.MaxValue);
 while (simulation.Now < target && !frame.IsOverBudget) // fall behind, never coarsen
 {
-    var hit = simulation.AdvanceTo(Math.Min(target, simulation.Now + slice));
-    if (hit == null) continue;
-    speed = interruptPolicy.SpeedAfter(hit); // 1× or paused
+    if (!simulation.AdvanceToAlert(Math.Min(target, simulation.Now + slice))) continue;
+    Pause();
     break;
 }
 ```
@@ -126,13 +136,13 @@ while (simulation.Now < target && !frame.IsOverBudget) // fall behind, never coa
 
 ### Interrupting events
 
-These are the events that lower time acceleration (Time scale, above).
+These are the events that pause the game (Time scale, above). Each raises an alert: a full tank without a trailer, something in the way for more than a few minutes, leaving a field with grain, and a wait that only the player can end, such as for a missing implement.
 
 - **Predicted, not polled.** For a constant rate (fuel burn while driving), the crossing time is solved when the activity starts and the event is scheduled there. For a rate that varies in space (yield as a combine moves), each pass piece is computed at its start. A machine stops after the last piece whose grain still fits into its tank, and the event is scheduled there. Pieces are never cut in two.
-- **Stopping.** The advance returns right after an interrupting event. Nothing later has been applied, so there's nothing to roll back or rerun.
-- **Slowing on approach.** Interrupts are in the queue ahead of time, so the clock can lower the speed when the next one is less than about 2 real seconds away. The player sees it coming.
+- **Stopping.** The advance returns once all events at the moment of the interrupting one have run. Nothing later has been applied, so there's nothing to roll back or rerun. A command given at the stop comes after everything at that moment, as it does in a replay.
+- **Alerts that a command causes at once** don't pause the game. The player is acting already.
 - **Random events** (breakdowns) roll their randomness when they're scheduled. They're then predictable too, and stay deterministic.
-- **Policy per event type:** notify only, drop to 1×, or pause, configurable by the player. By default the game doesn't speed up again by itself.
+- **Every alert pauses the game.** It doesn't go on by itself, and the reason stays on screen until the player goes on.
 - **Cancelling.** When a plan changes (the player reroutes, a machine stops), its predicted event is replaced by the new plan's.
 
 ### Driving
@@ -156,7 +166,7 @@ Every field takes its daily step of soil and crops (04, The day) at midnight, bu
 - **Computed over the following frames,** field by field, so midnight never freezes the game.
 - **Computed at once where it's needed:** before anything in the simulation reads or changes the field's ground, before the field's next step, and before the state is saved, copied or hashed. Views follow the usual rule: they never trigger it, and compute current values on a copy.
 - **The result is the same whenever it's computed.** The day's weather is fixed by midnight, no pixel depends on its neighbours (04), and nothing touches the field in between.
-- This spreads the work, but doesn't reduce it. At maximum speed it still has to fit (09, §5).
+- This spreads the work, but doesn't reduce it. During a skip it still has to fit (09, §5).
 
 ### Machines working together
 
@@ -168,7 +178,7 @@ The model works only for things that can be predicted. Anything that needs const
 
 ### Cost at high speed
 
-- **The total work in one game day is the same at every speed.** At maximum speed that work has to fit into one real second. The event queue removes per-frame overhead, not that work.
-- **The heaviest expected load** is the per-pixel soil effects of field passes. As a rough figure, one 6 m implement working 10 hours on 0.5 m pixels touches a few million pixels a day. Several machines working at once at maximum speed will saturate the CPU.
-- **Frame budget.** If the advance can't reach its target within the budget (for example 10 ms of a frame), the client stops asking and the next frame continues from `Now`. The effective speed drops; the resolution never does. The UI shows the actual speed next to the requested one. Maximum speed is a ceiling, not a promise: on a busy farm, about 12 in-game hours per real second is probably enough (2026-12-27).
+- **The total work in one game day is the same at every speed.** To skip a day per second, that work has to fit into one real second. The event queue removes per-frame overhead, not that work.
+- **The heaviest expected load** is the per-pixel soil effects of field passes. As a rough figure, one 6 m implement working 10 hours on 0.5 m pixels touches a few million pixels a day. Several machines working at once during a skip will saturate the CPU.
+- **Frame budget.** If the advance can't reach its target within the budget (for example 10 ms of a frame), the client stops asking and the next frame continues from `Now`. The effective speed drops; the resolution never does. The UI says when the game runs behind, and shows how far a skip has come. A skip's day per second is a ceiling, not a promise: on a busy farm, about 12 in-game hours per real second is probably enough (2026-12-27).
 - **Nothing expensive loops over all entities each frame.** An advance ends with a quick check of each worked field for finished pieces. Idle machines, idle fields and untouched soil cost nothing until an event reaches them. The daily step of soil and crops is the exception: it visits every pixel in a field once a day (09, §5).

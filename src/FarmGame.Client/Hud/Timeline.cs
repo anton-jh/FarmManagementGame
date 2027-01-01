@@ -1,4 +1,5 @@
 using FarmGame.Client.Orders;
+using FarmGame.Client.Time;
 using FarmGame.Core.Simulation;
 using Godot;
 
@@ -6,7 +7,8 @@ namespace FarmGame.Client.Hud;
 
 /// <summary>
 /// What every vehicle will do as things stand (07, Forecast), one row each: work as named bars, drives as thin ones,
-/// waits as empty ones. Time slides past a line that marks now; the mouse wheel changes how much time is shown. In the
+/// waits as empty ones. Time slides past a line that marks now; the mouse wheel changes how much time is shown. A click
+/// on the times offers to skip there. In the
 /// planning view, a second lane shows what is attached, the player can look further ahead, and steps can be dragged.
 /// </summary>
 public sealed partial class Timeline : Control
@@ -24,14 +26,20 @@ public sealed partial class Timeline : Control
     private const float MostRows = 8.5f;
     private const int FontSize = 15;
     private const double ZoomStep = 1.25;
-    private const double HourMs = 3_600_000;
+    private const double MinuteMs = 60_000;
+    private const double HourMs = 60 * MinuteMs;
     private const double DayMs = 24 * HourMs;
     private const double MinSpanMs = 6 * HourMs;
 
     /// <summary>Dropping something this close after the last step adds no wait.</summary>
     private const float SnapPx = 40;
 
+    /// <summary>A time to skip to is a round one, in steps at least this wide.</summary>
+    private const float MinSkipStepPx = 4;
+
     private static readonly double[] TickSteps = [HourMs, 3 * HourMs, 6 * HourMs, 12 * HourMs, DayMs, 2 * DayMs, 7 * DayMs, 14 * DayMs];
+
+    private static readonly double[] SkipSteps = [5 * MinuteMs, 15 * MinuteMs, HourMs, 3 * HourMs, 6 * HourMs];
 
     private readonly FarmSimulation _simulation;
     private readonly PlayerOrders _orders;
@@ -40,6 +48,7 @@ public sealed partial class Timeline : Control
     private readonly Selection _selection;
     private readonly Planning _planning;
     private readonly OrderDrag _drag;
+    private readonly GameClock _clock;
     private readonly double _maxSpanMs;
     private readonly List<(long Ms, bool IsMidnight)> _ticks = [];
     private readonly Dictionary<long, string> _tickText = [];
@@ -57,18 +66,19 @@ public sealed partial class Timeline : Control
     /// <summary>Where the right button was pressed, until it is let go, and whether that has become a drag.</summary>
     private (Vector2 At, bool IsDrag)? _rightPress;
 
-    /// <summary>Whether the times were pressed with the left button, which pulls them along.</summary>
-    private bool _isPullingTimes;
+    /// <summary>Where the times were pressed with the left button, until it is let go, and whether that has become a drag, which pulls them along.</summary>
+    private (Vector2 At, bool IsDrag)? _timesPress;
 
     /// <summary>Whether the left button was pressed for the second time of a double click.</summary>
     private bool _isDoubleClick;
     private PlanSpot? _drawnSpot;
+    private long? _drawnSkipMs;
     private long _drawnMs = -1;
     private Vehicle? _drawnSelected;
     private Vehicle? _drawnHovered;
     private Forecast? _drawnForecast;
 
-    public Timeline(FarmSimulation simulation, PlayerOrders orders, InfoWindows windows, Selection selection, VehicleMenu menu, OrderDrag drag, Planning planning)
+    public Timeline(FarmSimulation simulation, PlayerOrders orders, InfoWindows windows, Selection selection, VehicleMenu menu, OrderDrag drag, Planning planning, GameClock clock)
     {
         _simulation = simulation;
         _orders = orders;
@@ -77,6 +87,7 @@ public sealed partial class Timeline : Control
         _menu = menu;
         _drag = drag;
         _planning = planning;
+        _clock = clock;
         _maxSpanMs = Math.Max(MinSpanMs, simulation.ForecastMs);
         ClipContents = true;
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -97,6 +108,9 @@ public sealed partial class Timeline : Control
     /// <summary>The vehicle whose row the pointer is over. An open menu is a window with the focus.</summary>
     private Vehicle? Hovered => Window.GetFocusedWindow() == GetWindow() && GetViewport().GuiGetHoveredControl() == this ? VehicleAt(GetLocalMousePosition()) : null;
 
+    /// <summary>The time that a click on the times would offer to skip to.</summary>
+    private long? HoveredSkipMs => Window.GetFocusedWindow() == GetWindow() && GetViewport().GuiGetHoveredControl() == this ? SkipMsAt(GetLocalMousePosition()) : null;
+
     private float XAt(double ms) => NamesWidth + (float)((ms - StartMs) * PxPerMs);
 
     private double MsAt(float x) => StartMs + (x - NamesWidth) / PxPerMs;
@@ -116,7 +130,7 @@ public sealed partial class Timeline : Control
         if (_vehicles.Count != _simulation.Vehicles.Count) MakeRows();
         // Less than half a pixel can't be seen.
         var hasMoved = _simulation.NowMs != _drawnMs && (_drawnMs < 0 || (_simulation.NowMs - _drawnMs) * PxPerMs >= 0.5);
-        if (!hasMoved && _drawnSelected == _selection.Vehicle && _drawnHovered == Hovered && _drawnForecast == _orders.Forecast && _drawnSpot == _drag.Target as PlanSpot) return;
+        if (!hasMoved && _drawnSelected == _selection.Vehicle && _drawnHovered == Hovered && _drawnForecast == _orders.Forecast && _drawnSpot == _drag.Target as PlanSpot && _drawnSkipMs == HoveredSkipMs) return;
         QueueRedraw();
     }
 
@@ -126,6 +140,7 @@ public sealed partial class Timeline : Control
         _drawnSelected = _selection.Vehicle;
         _drawnHovered = Hovered;
         _drawnSpot = _drag.Target as PlanSpot;
+        _drawnSkipMs = HoveredSkipMs;
         if (_drawnForecast != _orders.Forecast)
         {
             _drawnForecast = _orders.Forecast;
@@ -156,6 +171,7 @@ public sealed partial class Timeline : Control
         var now = XAt(_simulation.NowMs);
         DrawLine(new Vector2(now, 0), new Vector2(now, Size.Y), HudTheme.Light, 2);
 
+        if (_drawnSkipMs is { } skipMs) DrawLine(new Vector2(XAt(skipMs), 0), new Vector2(XAt(skipMs), Size.Y), HudTheme.MutedText);
         if (_drawnSpot is { } spot && _drawnForecast is not null) DrawSpot(spot, _drawnForecast);
 
         // Over the bars, which run out of sight behind the names.
@@ -276,12 +292,14 @@ public sealed partial class Timeline : Control
                 Zoom(ZoomStep, wheel.Position.X);
                 break;
             case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } press when press.Position.Y < RowHeight:
-                _isPullingTimes = true;
+                _timesPress = (press.Position, false);
                 break;
-            case InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Left } when _isPullingTimes:
-                _isPullingTimes = false;
+            case InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Left } release when _timesPress is var (_, wasDrag):
+                _timesPress = null;
+                if (!wasDrag) OfferSkip(release);
                 break;
-            case InputEventMouseMotion motion when _isPullingTimes:
+            case InputEventMouseMotion motion when _timesPress is var (pressedAt, isPulling) && (isPulling || pressedAt.DistanceTo(motion.Position) >= HudTheme.DragStartPx):
+                _timesPress = (pressedAt, true);
                 Look(_aheadMs - motion.Relative.X / PxPerMs, _downPx);
                 break;
             case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click when VehicleAt(click.Position) is { } vehicle:
@@ -294,7 +312,11 @@ public sealed partial class Timeline : Control
                 if (!_planning.IsOpen && _isDoubleClick) _windows.Open(vehicle);
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Right } right:
-                if (!right.Pressed && _rightPress is { IsDrag: false } && VehicleAt(right.Position) is { } clicked) OpenMenu(clicked, right);
+                if (!right.Pressed && _rightPress is { IsDrag: false })
+                {
+                    if (VehicleAt(right.Position) is { } clicked) OpenMenu(clicked, right);
+                    else OfferSkip(right);
+                }
                 _rightPress = right.Pressed ? (right.Position, false) : null;
                 break;
             case InputEventMouseMotion motion when _rightPress is var (at, isDrag) && (isDrag || at.DistanceTo(motion.Position) >= HudTheme.DragStartPx):
@@ -320,8 +342,36 @@ public sealed partial class Timeline : Control
         _menu.OpenPlan(vehicle, step, click.GlobalPosition);
     }
 
+    /// <summary>The time at a place in the row of times, rounded, or null elsewhere and for what is over.</summary>
+    private long? SkipMsAt(Vector2 at)
+    {
+        if (at.Y < 0 || at.Y >= RowHeight || at.X < NamesWidth) return null;
+        var step = Array.Find(SkipSteps, s => s * PxPerMs >= MinSkipStepPx);
+        if (step == 0) step = SkipSteps[^1];
+        var ms = (long)(Math.Round(MsAt(at.X) / step) * step);
+        return ms > _simulation.NowMs ? ms : null;
+    }
+
+    /// <summary>Opens a menu to confirm a skip to the time that was clicked, or to change it first.</summary>
+    private void OfferSkip(InputEventMouseButton click)
+    {
+        if (SkipMsAt(click.Position) is not { } ms) return;
+        HudMenu.Open(this, click.GlobalPosition,
+        [
+            new HudMenuItem($"Skip to {HudText.DateTime(_simulation.DateAt(ms))}", () =>
+            {
+                // The time may be over by now.
+                if (!_clock.StartSkip(ms)) ChooseTime();
+            }),
+            new HudMenuItem("Choose another time…", ChooseTime),
+        ]);
+
+        void ChooseTime() => SkipDialog.Open(this, _simulation, _clock, ms);
+    }
+
     public override string _GetTooltip(Vector2 atPosition)
     {
+        if (SkipMsAt(atPosition) is { } skipMs) return $"Click to skip to {HudText.DateTime(_simulation.DateAt(skipMs))}";
         if (VehicleAt(atPosition) is not { } vehicle || atPosition.X < NamesWidth) return "";
         if (_planning.IsOpen && IsInImplements(atPosition))
         {

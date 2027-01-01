@@ -593,7 +593,9 @@ public sealed class Vehicle : IEventHandler
         // Still waiting for the same thing.
         if (Activity is Standing standing && standing.Step == step && standing.Reason == reason) return;
         long? grainWaitsSinceMs = reason is WaitReason.TankFull or WaitReason.TrailerComing ? (Activity as Standing)?.GrainWaitsSinceMs ?? nowMs : null;
-        Begin(new Standing(nowMs, step, reason, pass) { GrainWaitsSinceMs = grainWaitsSinceMs }, (step as WaitUntil)?.UntilMs);
+        var wait = new Standing(nowMs, step, reason, pass) { GrainWaitsSinceMs = grainWaitsSinceMs };
+        Begin(wait, (step as WaitUntil)?.UntilMs);
+        if (reason is WaitReason.NoImplement or WaitReason.ImplementsChanged or WaitReason.OnRoad or WaitReason.NoMountingPoint or WaitReason.MountingPointTaken) _farm.RaiseNeedsPlayer(this, wait);
     }
 
     /// <summary>Alerts the player if it will be blocked for more than a few minutes or nobody knows how long. Otherwise looks again if it still is by then.</summary>

@@ -93,6 +93,26 @@ public sealed class EventQueueTests
     }
 
     [Fact]
+    public void A_requested_stop_comes_after_all_events_of_that_moment_and_before_later_ones()
+    {
+        var first = Logger("first", EventPhase.Vehicles, 2);
+        _events.Schedule(10, new Handler("stop", new EventOrder(EventPhase.Fields, 0), (_, ms) =>
+        {
+            _events.RequestStop();
+            _events.Schedule(ms, Logger("set off", EventPhase.Vehicles, 1));
+        }));
+        _events.Schedule(10, first);
+        _events.Schedule(11, Logger("later"));
+        Assert.True(_events.AdvanceToStop(100));
+        Assert.Equal([("set off", 10), ("first", 10)], _ran);
+        Assert.Equal(10, _events.NowMs);
+
+        Assert.False(_events.AdvanceToStop(100));
+        Assert.Equal(("later", 11), _ran[^1]);
+        Assert.Equal(100, _events.NowMs);
+    }
+
+    [Fact]
     public void Events_that_never_let_time_pass_are_stopped()
     {
         Handler? handler = null;

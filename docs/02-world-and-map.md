@@ -82,7 +82,7 @@ Per-pixel storage keeps the first three. The fourth is what has to be cut: pixel
 - **Soil and crops:** one step a day for field pixels, at midnight, plus the effects of field work when it happens (04, The day). Measurements are in 09, §5.
 - Ground outside the fields isn't simulated.
 
-This matters most at high time acceleration (see 03-simulation-time).
+This matters most while skipping (03, Skipping).
 
 ## Soil types (decided, 2026-12-29)
 
@@ -178,14 +178,14 @@ The editor is part of the game app. The main menu opens it on an existing map, o
   - Night is a change of colour more than of brightness: cool moonlight with soft shadows, in which the ground stays easy to read. Dawn and dusk are warm, with long shadows.
   - Day length follows the date at Lund's latitude (08). The clock shows solar time, so the sun is highest at 12:00 all year.
   - The light swings within an arc that suits the direction the camera starts in, instead of following the real sun, and the moon continues it without a jump. It stays fixed to the map when the camera turns (decided, 2027-01-01).
-  - The faster the days go by, the less they show: fully up to 10 min/s, weakly at 1 h/s, and not at all from 6 h/s. Instead, the map keeps the look of the last moment that showed fully, or of when the farm was opened. Slowing down fades to the real time of day.
+  - It shows fully at every game speed. During a skip (03) the map keeps the look from before it, and then fades to the real time of day.
   - Pausing doesn't change the look.
   - With an overlay on, the whole map is in plain daylight, also in the round window.
-- **Lamps** (decided, 2026-12-31) come on at dusk. Like the rest of the look, they are held at high speed and hidden under overlays.
+- **Lamps** (decided, 2026-12-31) come on at dusk. They are hidden under overlays.
   - A vehicle's lamps are on while it drives, works, empties or changes implements, and off while it waits, so active machines stand out. What is attached to it follows it. Implements left on fields stay dark.
   - Its headlights light the ground ahead up to 1 min/s and fade out towards 10 min/s, where they would flicker as it turns.
   - Beacons are on only while it drives on a road. They pulse slowly in real time, whatever the game speed.
-  - A vehicle's lamps and beacons fade out between 1 h/s and 6 h/s, where they would flicker as it starts and stops.
+  - A vehicle's lamps and beacons are off during a skip, where they would flicker as it starts and stops.
   - Barns have windows that are lit all night, and a lamp that lights the yard in front of them.
 
 ## Overlays (decided, 2026-12-26)
@@ -201,6 +201,9 @@ An overlay is information the player turns on: ground cover or height. More foll
 ## Interface (decided, 2026-12-26)
 
 - One panel along the bottom: date, game speed and overlays, with the timeline below them. The timeline can be folded away.
+- **Skipping** (decided, 2027-01-01, rules in 03): a button beside the speeds opens a dialog with a date, a time and a few quick choices. Times that are over can't be chosen.
+  - A click on the timeline's row of times, with either button, opens a menu with the time under the pointer. One item confirms the skip, and another opens the dialog with that time.
+  - During a skip, its target, its progress and a stop button take the place of the speeds.
 - **Timeline:** a row per vehicle with its job under way and the planned ones. Now stays in place and time slides past it. It shows up to eight vehicles at once and scrolls to the others.
   - The row under the pointer is highlighted, with the vehicle's name (decided, 2026-12-29).
 - **Order of machines** (decided, 2026-12-29): vehicles and implements are listed by type, in the config's order, then by number. This holds for the timeline, the farmyard window and the planning view.
@@ -241,7 +244,7 @@ An overlay is information the player turns on: ground cover or height. More foll
     - The label of a hovered or selected vehicle also has its name, what it is doing in words and, while it works, when it is done. A hovered one covers other labels instead of pushing them away.
     - Close up, where the vehicle is larger on screen than its picture, the label has no picture.
   - Implements left on fields have a smaller one with only their picture. Their name is there while they are hovered or selected, and instead of the picture close up.
-  - **Labels of machines move calmly** (decided, 2026-12-31): they follow the machine's position averaged over a short real time, which is longer at high game speeds. At high speed, a label stays over the area being worked instead of jumping along with the vehicle.
+  - **Labels of machines move calmly** (decided, 2026-12-31): they follow the machine's position averaged over a short real time, which is longer at high game speeds and during a skip. Then, a label stays over the area being worked instead of jumping along with the vehicle.
     - The line goes to the machine itself, and fades out when that is too fast on screen to follow.
     - A label glides to another place around its machine, and fades when the machine leaves or enters a farmyard.
   - A farmyard has one with its name and how many vehicles are parked there. What is parked has none.

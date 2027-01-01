@@ -207,8 +207,23 @@ public sealed class FarmSimulation
     public void AdvanceTo(long ms)
     {
         Events.AdvanceTo(ms);
-        BringGroundUpToDate(ms);
-        foreach (var vehicle in _vehicles) (vehicle.Activity as Emptying)?.Transfer.BringUpToDate(ms);
+        BringUpToDate();
+    }
+
+    /// <summary>The same, but stops at the moment of the first alert, with everything done that happens at that moment (03, Interrupting events).</summary>
+    /// <returns>Whether it stopped for an alert.</returns>
+    public bool AdvanceToAlert(long ms)
+    {
+        var isStopped = Events.AdvanceToStop(ms);
+        BringUpToDate();
+        return isStopped;
+    }
+
+    /// <summary>What goes on between events, at the end of an advance.</summary>
+    private void BringUpToDate()
+    {
+        BringGroundUpToDate(NowMs);
+        foreach (var vehicle in _vehicles) (vehicle.Activity as Emptying)?.Transfer.BringUpToDate(NowMs);
     }
 
     /// <summary>Applies a command now, or changes nothing and returns why it can't be.</summary>
@@ -417,7 +432,21 @@ public sealed class FarmSimulation
     internal Vehicle Vehicle(VehicleId id) => _vehicles[id.Value - 1];
 
     /// <summary>Tells the player about a vehicle on a field.</summary>
-    internal void Raise(AlertKind kind, Vehicle vehicle, FieldId field) => _alerts.Add(new Alert(NowMs, kind, vehicle.Id, field, vehicle.Tank?.Grams ?? 0));
+    internal void Raise(AlertKind kind, Vehicle vehicle, FieldId field) => Raise(new Alert(NowMs, kind, vehicle.Id, field, vehicle.Tank?.Grams ?? 0));
+
+    /// <summary>Tells the player that a vehicle has begun a wait that only they can end. Making room for others and then waiting on isn't news.</summary>
+    internal void RaiseNeedsPlayer(Vehicle vehicle, Standing wait)
+    {
+        var lastCommandMs = _commands.Count > 0 ? _commands[^1].AtMs : 0;
+        if (_alerts.Exists(a => a.Vehicle == vehicle.Id && a.AtMs >= lastCommandMs && a.Wait?.Step == wait.Step && a.Wait?.Reason == wait.Reason)) return;
+        Raise(new Alert(NowMs, AlertKind.NeedsPlayer, vehicle.Id, null, vehicle.Tank?.Grams ?? 0, wait));
+    }
+
+    private void Raise(Alert alert)
+    {
+        _alerts.Add(alert);
+        Events.RequestStop();
+    }
 
     /// <summary>The step added last, whether or not it is done.</summary>
     public StepId LastStep => new(_stepsAdded);

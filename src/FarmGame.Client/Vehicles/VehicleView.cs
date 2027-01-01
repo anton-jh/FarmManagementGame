@@ -32,7 +32,8 @@ public sealed partial class VehicleView : Node3D
     /// <summary>Places everything for the simulation's current time, and turns its lamps on or off.</summary>
     /// <param name="lampLight">How strongly lamps show at this time of day.</param>
     /// <param name="speed">Simulated seconds per real second while the game runs.</param>
-    public void Update(float lampLight, int speed)
+    /// <param name="isSkipping">Whether the game skips to a time.</param>
+    public void Update(float lampLight, int speed, bool isSkipping)
     {
         AddNew();
         for (var i = 0; i < _vehicles.Count; i++)
@@ -41,7 +42,7 @@ public sealed partial class VehicleView : Node3D
             _vehicles[i].Visible = OnMap(vehicle) is not null;
             if (!_vehicles[i].Visible) continue;
             _vehicles[i].Transform = Place(vehicle.PoseAt(_simulation.NowMs));
-            _lamps[i].Update(_vehicles[i], _simulation.NowMs, lampLight, speed);
+            _lamps[i].Update(_vehicles[i], _simulation.NowMs, lampLight, speed, isSkipping);
         }
         for (var i = 0; i < _implements.Count; i++)
         {

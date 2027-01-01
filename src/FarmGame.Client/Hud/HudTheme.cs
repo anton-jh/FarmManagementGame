@@ -148,6 +148,9 @@ public static class HudTheme
         theme.SetStylebox("focus", "LineEdit", new StyleBoxEmpty());
         theme.SetColor("font_color", "LineEdit", Text);
 
+        theme.SetStylebox("background", "ProgressBar", Box(Raised, 0, border: true));
+        theme.SetStylebox("fill", "ProgressBar", Box(JobDone, 0, border: false));
+
         theme.SetTypeVariation(PlanToggle, "Button");
         var planToggled = Box(Later, 5, border: false);
         planToggled.ContentMarginLeft = planToggled.ContentMarginRight = 11;

@@ -56,6 +56,6 @@ public sealed partial class DevRun(DevOptions options, GameClock clock, GroundTi
         _frameMs.Sort();
         _simulationMs.Sort();
         GD.Print(string.Create(CultureInfo.InvariantCulture,
-            $"BENCHMARK view={options.ViewHeightMetres} overlay={options.Overlay} speed={clock.Speed} frames={_frameMs.Count} frame ms median={_frameMs[_frameMs.Count / 2]:0.00} p99={_frameMs[(int)(_frameMs.Count * 0.99)]:0.00} max={_frameMs[^1]:0.00} | simulation ms median={_simulationMs[_simulationMs.Count / 2]:0.00} p99={_simulationMs[(int)(_simulationMs.Count * 0.99)]:0.00} behind={_behind} | tiles/frame={(double)_tilesSent / _frameMs.Count:0.0} | triangles={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame)} draws={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)}"));
+            $"BENCHMARK view={options.ViewHeightMetres} overlay={options.Overlay} speed={clock.CurrentSpeed} frames={_frameMs.Count} frame ms median={_frameMs[_frameMs.Count / 2]:0.00} p99={_frameMs[(int)(_frameMs.Count * 0.99)]:0.00} max={_frameMs[^1]:0.00} | simulation ms median={_simulationMs[_simulationMs.Count / 2]:0.00} p99={_simulationMs[(int)(_simulationMs.Count * 0.99)]:0.00} behind={_behind} | tiles/frame={(double)_tilesSent / _frameMs.Count:0.0} | triangles={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame)} draws={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)}"));
     }
 }
